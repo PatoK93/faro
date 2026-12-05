@@ -486,3 +486,6 @@ access.local.md
 *.local.md
 .env.local
 secrets.json
+
+# Private spec and roadmap copies (never commit) / Copias privadas de spec y roadmap (nunca commitear)
+/private/
