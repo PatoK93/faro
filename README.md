@@ -60,6 +60,16 @@ services/                Python AI services (later)
 
 .NET 10 SDK. Tests run with the Microsoft Testing Platform runner (configured in `global.json`).
 
-## Working with AI
+## Project premises
+
+Mandatory for every session, human or AI (full text in `CLAUDE.md`): bilingual docs (English and Spanish); spec and code kept consistent; tool access via `access.local.md` (git-ignored) and CLI logins; branch + pull request for every change.
+
+## Resumen en español
+
+Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: biblioteca de dominio pura (paso 2 del roadmap) con las reglas de reserva BR-01 a BR-12 y aislamiento por tenant. Precios y reembolsos llegan en el paso 3. Para correr los tests: `dotnet test`.
+
+Premisas obligatorias para toda sesión (texto completo en `CLAUDE.md`): documentación en inglés y español; spec y código consistentes; accesos por `access.local.md` (ignorado por git) y login de cada CLI; rama y pull request para cada cambio.
+
+## Working with AI / Trabajo con IA
 
 See `CLAUDE.md` and `docs/ai-workflow.md`.

@@ -1,32 +1,45 @@
-# Faro: guía para Claude Code
+# Faro: guía para Claude Code / Claude Code guide
 
-Proyecto: plataforma SaaS multi-tenant para coworking, en .NET 10. Dominio ficticio, datos sintéticos.
+Proyecto / Project: plataforma SaaS multi-tenant para coworking, en .NET 10. Dominio ficticio, datos sintéticos. / Multi-tenant coworking SaaS on .NET 10. Fictional domain, synthetic data.
 
-## Método de trabajo
+## Premisas obligatorias / Mandatory premises
 
-1. Spec primero: el alcance sale de la spec de Faro (releases, BR-xx, UC-xx, NFR-xx, OD-xx). No inventar reglas.
-2. Plan antes de código, cambios chicos, un tema por commit.
-3. Tests antes de aceptar un cambio: `dotnet test` en verde.
-4. Cada diff lo revisa una persona. Decisiones de arquitectura van en un ADR (`docs/adr/`).
-5. Cada cambio de alcance se anota en la bitácora de la spec.
-6. Nunca secretos, tokens ni datos reales en prompts, código ni commits.
+Leer y respetar en TODA sesión, antes de tocar nada. / Read and follow in EVERY session, before changing anything.
 
-## Convenciones
+1. **Documentación bilingüe (inglés y español).** Código (comentarios XML/de intención), specs, ADRs, README y demás docs llevan ambos idiomas, inglés primero. Identificadores, commits y nombres de ramas, en inglés. /
+   **Bilingual documentation (English and Spanish).** Code (XML/intent comments), specs, ADRs, README and other docs carry both languages, English first. Identifiers, commits and branch names in English.
+2. **Spec y código siempre consistentes.** Si la spec dice una cosa y el código hace otra (o al revés), se ajusta uno u otro, se avisa a Patricio y se anota en la bitácora de la spec / `docs/domain-notes.md`. Nunca dejar la discrepancia abierta. /
+   **Spec and code always consistent.** If the spec says one thing and the code does another (or vice versa), fix one side, tell Patricio, and log it in the spec decision log / `docs/domain-notes.md`. Never leave a mismatch open.
+3. **Accesos a herramientas** (GitHub, Azure, AWS, etc.): se leen de `access.local.md` en la raíz (ignorado por git; plantilla en `docs/access.template.md`). Preferir siempre el login de cada CLI (`gh auth login`, `az login`) y `dotnet user-secrets`; ver `docs/access.md`. Nunca commitear ni repetir secretos en chat, y avisar para rotar si se pega uno real. /
+   **Tool access** (GitHub, Azure, AWS, etc.): read from `access.local.md` at the root (git-ignored; template in `docs/access.template.md`). Always prefer each CLI's login (`gh auth login`, `az login`) and `dotnet user-secrets`; see `docs/access.md`. Never commit or echo secrets in chat; ask for rotation if a real one is pasted.
+4. **Branching obligatorio.** Si la spec/roadmap no dice otra cosa: nada va directo a `main`. Una rama por cambio (`feature/…`, `fix/…`, `bug/…`, `chore/…`, `docs/…`), Pull Request, CI en verde y revisión de Patricio antes del merge. Claude no mergea. /
+   **Mandatory branching.** Unless the spec/roadmap says otherwise: nothing goes straight to `main`. One branch per change (`feature/…`, `fix/…`, `bug/…`, `chore/…`, `docs/…`), Pull Request, green CI and Patricio's review before merge. Claude does not merge.
 
-- Código, identificadores, commits y README en inglés. Docs internas pueden estar en español.
-- Warnings como errores; analizadores en modo `latest-all`. No silenciar reglas sin justificar en `.editorconfig`.
-- Dominio puro: `Faro.Domain` no referencia base de datos, web ni nube.
-- Violación de regla de negocio: `DomainException` con `DomainErrorCode` estable y id de regla (BR-xx).
-- Tiempo siempre por `TimeProvider`. Almacenar en UTC; convertir a la zona de la sede para horarios (OD-01).
-- Ids públicos: GUID aleatorio (BR-41).
+## Dónde está la fuente de verdad / Sources of truth
 
-## Comandos
+- Spec: `D:\Pato\Estudios\Faro especificación del sistema (coworking multi-tenant).pdf` (BR-xx, UC-xx, NFR-xx, OD-xx).
+- Roadmap: `D:\Pato\Estudios\Roadmap de Senior .NET a Tech Lead Arquitecto (IA, Azure, Seguridad, DevOps).pdf`. No construir con conocimientos de pasos que Patricio todavía no hizo. / Do not build with knowledge from roadmap steps not yet done.
+- Paso actual / Current step: **2 terminado** (biblioteca de dominio). Próximo: paso 3 (precios y cancelación).
+
+## Método de trabajo / Working method
+
+1. Spec primero; no inventar reglas. Lo ambiguo va a `docs/domain-notes.md` y se pregunta. / Spec first; do not invent rules. Ambiguities go to `docs/domain-notes.md` and are asked.
+2. Plan antes de código, cambios chicos, un tema por commit. / Plan before code, small changes, one topic per commit.
+3. `dotnet test` en verde antes de aceptar. / Green `dotnet test` before accepting.
+4. Cada diff lo revisa una persona; decisiones de arquitectura en `docs/adr/`. / A human reviews every diff; architecture decisions in `docs/adr/`.
+5. Nunca secretos ni datos reales en prompts, código ni commits. / Never secrets or real data in prompts, code or commits.
+
+## Convenciones técnicas / Technical conventions
+
+- Warnings como errores; analizadores `latest-all`; no silenciar reglas sin justificar en `.editorconfig`. / Warnings as errors; `latest-all` analyzers; no silenced rules without justification in `.editorconfig`.
+- `Faro.Domain` es puro: sin base de datos, web ni nube. / `Faro.Domain` stays pure: no database, web or cloud.
+- Violación de regla de negocio: `DomainException` con `DomainErrorCode` estable e id de regla (BR-xx). / Business rule violation: `DomainException` with stable `DomainErrorCode` and rule id (BR-xx).
+- Tiempo siempre por `TimeProvider`; UTC en almacenamiento, zona de la sede para horarios (OD-01). / Time always through `TimeProvider`; UTC storage, location time zone for opening hours (OD-01).
+- Ids públicos: GUID aleatorio (BR-41). / Public ids: random GUID (BR-41).
+
+## Comandos / Commands
 
 ```
 dotnet build
 dotnet test
 ```
-
-## Alcance actual
-
-Paso 2 del roadmap: biblioteca de dominio (BR-01 a BR-12, BR-40 a BR-42). Precios y cancelación todavía no.
