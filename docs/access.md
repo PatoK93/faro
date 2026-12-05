@@ -1,5 +1,7 @@
 # Cómo manejar accesos / How to handle access
 
+Status: current
+
 ## Recomendación / Recommendation
 
 Evitar copiar credenciales en archivos o prompts. En orden de preferencia: /

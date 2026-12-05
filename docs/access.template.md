@@ -1,5 +1,7 @@
 # Accesos / Access (plantilla / template)
 
+Status: current
+
 Copiar a `access.local.md` en la raíz (ignorado por git) y completar solo lo que haga falta. NO completar secretos aquí si existe una alternativa de `docs/access.md`.
 Copy to `access.local.md` at the repo root (git-ignored) and fill only what is needed. Do NOT put secrets here if an alternative in `docs/access.md` exists.
 

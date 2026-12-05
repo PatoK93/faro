@@ -1,5 +1,7 @@
 # How I work with AI in Faro / Cómo trabajo con IA en Faro
 
+Status: current
+
 **EN:** Cross-cutting method; it works the same with Claude Code, Copilot or Cursor.
 **ES:** Método transversal; sirve igual con Claude Code, Copilot o Cursor.
 

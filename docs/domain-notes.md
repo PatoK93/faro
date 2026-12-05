@@ -1,5 +1,7 @@
 # Domain notes / Notas de dominio: assumptions and gaps in roadmap step 2 / supuestos y huecos del paso 2
 
+Status: current
+
 **EN:** The spec is silent or ambiguous on the points below. These are the choices made in code; confirm or change them and log it in the spec's decision log.
 
 **ES:** La spec no dice nada o es ambigua en los puntos de abajo. Son las decisiones tomadas en el código; confirmarlas o cambiarlas y anotarlo en la bitácora de la spec.
