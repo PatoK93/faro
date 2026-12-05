@@ -480,3 +480,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Local access files (never commit) / Archivos de acceso locales (nunca commitear)
+access.local.md
+*.local.md
+.env.local
+secrets.json
