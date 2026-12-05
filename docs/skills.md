@@ -1,5 +1,7 @@
 # Skills del proyecto / Project skills
 
+Status: current
+
 **EN:** Skills live in `.claude/skills/<name>/SKILL.md` and are versioned with the repo. When a task pattern repeats, create a skill and list it here. Check this list before repeating a task.
 
 **ES:** Los skills viven en `.claude/skills/<nombre>/SKILL.md` y se versionan con el repo. Cuando un patrón de tarea se repite, crear un skill y listarlo acá. Revisar esta lista antes de repetir una tarea.
@@ -8,6 +10,7 @@
 |---|---|---|
 | `faro-change-flow` | Branch, checks, tests, commit, PR; merge only on request. / Rama, chequeos, tests, commit, PR; merge solo si se pide. | 2026-12-05 |
 | `faro-spec-code-sync` | Keep spec, code, tests and domain notes consistent per rule. / Mantener spec, código, tests y notas de dominio consistentes por regla. | 2026-12-05 |
+| `faro-stale-sweep` | Tag/archive stale docs and code at step close; update `docs/INDEX.md`. / Marcar o archivar lo viejo al cerrar un paso; actualizar `docs/INDEX.md`. | 2026-12-05 |
 
 ## Candidates / Candidatos
 

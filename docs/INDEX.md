@@ -1,0 +1,31 @@
+# Docs index / Índice de docs
+
+Status: current
+
+**EN:** Read this first. Open only `current` files you need; skip `superseded` and `archived` unless asked. Update this table whenever a doc is added, superseded or archived.
+
+**ES:** Leer esto primero. Abrir solo los archivos `current` que hagan falta; saltear `superseded` y `archived` salvo pedido. Actualizar esta tabla al agregar, reemplazar o archivar un doc.
+
+## Tags / Etiquetas
+
+| Where / Dónde | Tag / Etiqueta | Meaning / Significado |
+|---|---|---|
+| Docs (line 3) | `Status: current` | Valid, read when relevant. / Vigente, leer si aplica. |
+| Docs | `Status: superseded → <path> (since <step/date>)` | Replaced; read the target instead. / Reemplazado; leer el destino. |
+| Docs | `Status: archived` | History only; lives in `docs/archive/`. / Solo historia; vive en `docs/archive/`. |
+| Code / Código | `[Obsolete]` + `DEPRECATED(<step> → <replacement>)` | Do not use or extend; grep `DEPRECATED`. / No usar ni extender; buscar `DEPRECATED`. |
+
+## Files / Archivos
+
+| File / Archivo | Status | Summary / Resumen |
+|---|---|---|
+| `CLAUDE.md` | current | Mandatory premises and conventions. / Premisas y convenciones obligatorias. |
+| `README.md` | current | Project overview, release map. / Resumen y mapa de releases. |
+| `docs/INDEX.md` | current | This index. / Este índice. |
+| `docs/adr/ADR-000-domain-and-scope.md` | current | Why this domain and scope. / Por qué este dominio y alcance. |
+| `docs/domain-notes.md` | current | Spec gaps and assumptions (step 2). / Huecos y supuestos de la spec (paso 2). |
+| `docs/ai-workflow.md` | current | Method for working with AI. / Método de trabajo con IA. |
+| `docs/access.md` | current | How to handle tool access. / Manejo de accesos. |
+| `docs/access.template.md` | current | Template for `access.local.md`. / Plantilla de `access.local.md`. |
+| `docs/skills.md` | current | Project skills list. / Lista de skills. |
+| `docs/archive/` | archived | Old material; do not read by default. / Material viejo; no leer por defecto. |
