@@ -1,0 +1,43 @@
+namespace Faro.Domain;
+
+/// <summary>End customer of a tenant. Aggregate root.</summary>
+public sealed class Member
+{
+    public Member(MemberId id, TenantId tenantId, string name, string email, string? document = null, PlanId? planId = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+
+        Id = id;
+        TenantId = tenantId;
+        Name = name;
+        Email = email;
+        Document = document;
+        PlanId = planId;
+    }
+
+    public MemberId Id { get; }
+
+    public TenantId TenantId { get; }
+
+    public string Name { get; }
+
+    public string Email { get; }
+
+    public string? Document { get; }
+
+    public PlanId? PlanId { get; }
+
+    public int NoShowCount { get; private set; }
+
+    /// <summary>Booking block end (BR-31). The blocking policy itself arrives with the cancellation release.</summary>
+    public DateTimeOffset? BlockedUntil { get; private set; }
+
+    public bool IsBlockedAt(DateTimeOffset now) => BlockedUntil is { } until && now < until;
+
+    public void RegisterNoShow() => NoShowCount++;
+
+    public void BlockUntil(DateTimeOffset until) => BlockedUntil = until.ToUniversalTime();
+
+    public void Unblock() => BlockedUntil = null;
+}

@@ -1,0 +1,61 @@
+namespace Faro.Domain;
+
+/// <summary>Stable, typed error codes: one per violated business rule (UC-01, UC-12).</summary>
+public enum DomainErrorCode
+{
+    // Reservations and availability
+    InvalidDuration,              // BR-02
+    DurationExceedsMaximum,       // BR-03
+    OutsideOpeningHours,          // BR-04
+    TooSoon,                      // BR-05
+    TooFarInAdvance,              // BR-05
+    SpaceNotAvailable,            // BR-06
+    SpaceUnderMaintenance,        // BR-07
+    MemberHasOverlappingBooking,  // BR-08
+    BookingExpired,               // BR-09, BR-10
+    MemberBlocked,                // BR-10
+    CheckInTooEarly,              // BR-11
+    CheckInWindowClosed,          // BR-11
+    CapacityExceeded,             // BR-12
+
+    // Multi-tenant
+    CrossTenantOperation,         // BR-40
+    TenantSuspended,              // BR-42
+
+    // State machine and lookups
+    InvalidStateTransition,
+    SpaceNotFound,
+    LocationNotFound,
+}
+
+/// <summary>A business rule was violated. Carries a stable code and the rule id (for example "BR-06").</summary>
+public sealed class DomainException : Exception
+{
+    public DomainException()
+    {
+        Rule = string.Empty;
+    }
+
+    public DomainException(string message)
+        : base(message)
+    {
+        Rule = string.Empty;
+    }
+
+    public DomainException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+        Rule = string.Empty;
+    }
+
+    public DomainException(DomainErrorCode code, string rule, string message)
+        : base(message)
+    {
+        Code = code;
+        Rule = rule;
+    }
+
+    public DomainErrorCode Code { get; }
+
+    public string Rule { get; }
+}

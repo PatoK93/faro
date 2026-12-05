@@ -1,0 +1,190 @@
+namespace Faro.Domain;
+
+/// <summary>What the caller asks for. Attendees only limits meeting rooms (BR-12).</summary>
+public sealed record BookingRequest(SpaceId SpaceId, TimeInterval Interval, int Attendees = 1);
+
+/// <summary>
+/// Domain service that enforces the reservation rules BR-01 to BR-12 plus tenant isolation (BR-40, BR-42).
+/// It is pure: callers load the relevant bookings and pass them in, so there is no I/O here.
+/// </summary>
+public sealed class BookingScheduler(TimeProvider clock)
+{
+    public static readonly TimeSpan Slot = TimeSpan.FromMinutes(30);                        // BR-02
+    public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(8);                    // BR-03
+    public static readonly TimeSpan HalfDay = TimeSpan.FromHours(4);                        // BR-03
+    public static readonly TimeSpan MinLeadTime = TimeSpan.FromMinutes(15);                 // BR-05
+    public static readonly TimeSpan MaxLeadTime = TimeSpan.FromDays(60);                    // BR-05
+
+    /// <summary>UC-01: creates a Pending booking or throws a typed <see cref="DomainException"/>.</summary>
+    public Booking Create(
+        Tenant tenant,
+        Member member,
+        BookingRequest request,
+        IEnumerable<Booking> bookingsOfSpace,
+        IEnumerable<Booking> bookingsOfMember)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(bookingsOfSpace);
+        ArgumentNullException.ThrowIfNull(bookingsOfMember);
+
+        var now = clock.GetUtcNow();
+        var space = tenant.GetSpace(request.SpaceId);
+
+        EnsureSameTenant(tenant, member.TenantId);
+        EnsureTenantActive(tenant);
+        EnsureNotInMaintenance(space);
+        EnsureMemberNotBlocked(member, now);
+        EnsureDuration(space, request.Interval);
+        EnsureOpen(tenant.GetLocation(space.LocationId), request.Interval);
+        EnsureLeadTime(request.Interval, now);
+        EnsureCapacity(space, request.Attendees);
+        EnsureSpaceFree(tenant, space, request.Interval, bookingsOfSpace, now, ignore: null);
+        EnsureMemberFree(member, request.Interval, bookingsOfMember, now, ignore: null);
+
+        return Booking.CreatePending(tenant.Id, space.Id, member.Id, request.Interval, request.Attendees, now);
+    }
+
+    /// <summary>BR-10: confirming needs a non-blocked member and a space that is still available.</summary>
+    public void Confirm(Tenant tenant, Member member, Booking booking, IEnumerable<Booking> bookingsOfSpace)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(booking);
+        ArgumentNullException.ThrowIfNull(bookingsOfSpace);
+
+        var now = clock.GetUtcNow();
+        EnsureSameTenant(tenant, booking.TenantId);
+        EnsureSameTenant(tenant, member.TenantId);
+        EnsureTenantActive(tenant);
+
+        var space = tenant.GetSpace(booking.SpaceId);
+        EnsureNotInMaintenance(space);
+        EnsureMemberNotBlocked(member, now);
+        EnsureSpaceFree(tenant, space, booking.Interval, bookingsOfSpace, now, ignore: booking.Id);
+
+        booking.Confirm(now);
+    }
+
+    private static void EnsureSameTenant(Tenant tenant, TenantId other)
+    {
+        if (tenant.Id != other)
+        {
+            throw new DomainException(DomainErrorCode.CrossTenantOperation, "BR-40", "Operations cannot cross tenants.");
+        }
+    }
+
+    private static void EnsureTenantActive(Tenant tenant)
+    {
+        if (tenant.Status == TenantStatus.Suspended)
+        {
+            throw new DomainException(DomainErrorCode.TenantSuspended, "BR-42", "The tenant is suspended and accepts no new bookings.");
+        }
+    }
+
+    private static void EnsureNotInMaintenance(Space space)
+    {
+        if (space.Status == SpaceStatus.UnderMaintenance)
+        {
+            throw new DomainException(DomainErrorCode.SpaceUnderMaintenance, "BR-07", "The space is under maintenance.");
+        }
+    }
+
+    private static void EnsureMemberNotBlocked(Member member, DateTimeOffset now)
+    {
+        if (member.IsBlockedAt(now))
+        {
+            throw new DomainException(DomainErrorCode.MemberBlocked, "BR-10", "The member is blocked from booking.");
+        }
+    }
+
+    private static void EnsureDuration(Space space, TimeInterval interval)
+    {
+        var duration = interval.Duration;
+        if (duration < Slot || duration.Ticks % Slot.Ticks != 0)
+        {
+            throw new DomainException(DomainErrorCode.InvalidDuration, "BR-02", "Duration must be at least 30 minutes and a multiple of 30.");
+        }
+
+        if (space.Type == SpaceType.FlexDesk)
+        {
+            if (duration != HalfDay && duration != MaxDuration)
+            {
+                throw new DomainException(DomainErrorCode.DurationExceedsMaximum, "BR-03", "Flex desks are booked for half a day (4 h) or a full day (8 h).");
+            }
+
+            return;
+        }
+
+        if (duration > MaxDuration)
+        {
+            throw new DomainException(DomainErrorCode.DurationExceedsMaximum, "BR-03", "The maximum duration is 8 hours.");
+        }
+    }
+
+    private static void EnsureOpen(Location location, TimeInterval interval)
+    {
+        if (!location.IsOpenDuring(interval))
+        {
+            throw new DomainException(DomainErrorCode.OutsideOpeningHours, "BR-04", "The booking is outside the opening hours of the location.");
+        }
+    }
+
+    private static void EnsureLeadTime(TimeInterval interval, DateTimeOffset now)
+    {
+        if (interval.Start < now + MinLeadTime)
+        {
+            throw new DomainException(DomainErrorCode.TooSoon, "BR-05", "Bookings need at least 15 minutes of notice.");
+        }
+
+        if (interval.Start > now + MaxLeadTime)
+        {
+            throw new DomainException(DomainErrorCode.TooFarInAdvance, "BR-05", "Bookings cannot be made more than 60 days ahead.");
+        }
+    }
+
+    private static void EnsureCapacity(Space space, int attendees)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(attendees, 1);
+        if (space.IsMeetingRoom && attendees > space.Capacity)
+        {
+            throw new DomainException(DomainErrorCode.CapacityExceeded, "BR-12", $"The room holds at most {space.Capacity} attendees.");
+        }
+    }
+
+    // BR-06: no overlap among active bookings; meeting rooms keep the cleaning buffer after each booking.
+    private static void EnsureSpaceFree(
+        Tenant tenant, Space space, TimeInterval interval, IEnumerable<Booking> others, DateTimeOffset now, BookingId? ignore)
+    {
+        var buffer = space.IsMeetingRoom ? tenant.CleaningBuffer : TimeSpan.Zero;
+        var wanted = interval.ExtendEnd(buffer);
+
+        var clash = others.Any(b =>
+            b.SpaceId == space.Id
+            && b.Id != ignore
+            && b.IsActiveAt(now)
+            && b.Interval.ExtendEnd(buffer).Overlaps(wanted));
+
+        if (clash)
+        {
+            throw new DomainException(DomainErrorCode.SpaceNotAvailable, "BR-06", "The space is not available at that time.");
+        }
+    }
+
+    // BR-08: a member cannot hold two overlapping active bookings, even in different spaces.
+    private static void EnsureMemberFree(
+        Member member, TimeInterval interval, IEnumerable<Booking> others, DateTimeOffset now, BookingId? ignore)
+    {
+        var clash = others.Any(b =>
+            b.MemberId == member.Id
+            && b.Id != ignore
+            && b.IsActiveAt(now)
+            && b.Interval.Overlaps(interval));
+
+        if (clash)
+        {
+            throw new DomainException(DomainErrorCode.MemberHasOverlappingBooking, "BR-08", "The member already has a booking at that time.");
+        }
+    }
+}

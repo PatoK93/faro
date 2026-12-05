@@ -1,0 +1,148 @@
+namespace Faro.Domain;
+
+public readonly record struct StatusChange(BookingStatus Status, DateTimeOffset At);
+
+/// <summary>
+/// Reservation of a space by a member. Aggregate root; references Space and Member by id only.
+/// Lifecycle: Pending → Confirmed → CheckedIn → Completed. From Pending: Expired or Cancelled.
+/// From Confirmed: Cancelled or NoShow. Final states never go back.
+/// </summary>
+public sealed class Booking
+{
+    public static readonly TimeSpan PendingLifetime = TimeSpan.FromMinutes(15);          // BR-09
+    public static readonly TimeSpan CheckInOpensBefore = TimeSpan.FromMinutes(15);       // BR-11
+    public static readonly TimeSpan CheckInClosesAfter = TimeSpan.FromMinutes(30);       // BR-11
+
+    private readonly List<StatusChange> _history = [];
+
+    private Booking(BookingId id, TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now)
+    {
+        Id = id;
+        TenantId = tenantId;
+        SpaceId = spaceId;
+        MemberId = memberId;
+        Interval = interval;
+        Attendees = attendees;
+        CreatedAt = now.ToUniversalTime();
+        ExpiresAt = CreatedAt + PendingLifetime;
+        Status = BookingStatus.Pending;
+        _history.Add(new StatusChange(Status, CreatedAt));
+    }
+
+    public BookingId Id { get; }
+
+    public TenantId TenantId { get; }
+
+    public SpaceId SpaceId { get; }
+
+    public MemberId MemberId { get; }
+
+    public TimeInterval Interval { get; }
+
+    public int Attendees { get; }
+
+    public BookingStatus Status { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; }
+
+    /// <summary>Instant after which a Pending booking no longer holds the space (BR-09).</summary>
+    public DateTimeOffset ExpiresAt { get; }
+
+    public string? CancellationReason { get; private set; }
+
+    public IReadOnlyList<StatusChange> History => _history;
+
+    /// <summary>Active = occupies the space: Pending and not expired, Confirmed or CheckedIn (BR-06).</summary>
+    public bool IsActiveAt(DateTimeOffset now) => Status switch
+    {
+        BookingStatus.Pending => now < ExpiresAt,
+        BookingStatus.Confirmed or BookingStatus.CheckedIn => true,
+        _ => false,
+    };
+
+    internal static Booking CreatePending(
+        TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now) =>
+        new(BookingId.New(), tenantId, spaceId, memberId, interval, attendees, now);
+
+    public void Confirm(DateTimeOffset now)
+    {
+        Require(Status == BookingStatus.Pending, BookingStatus.Confirmed);
+        if (now >= ExpiresAt)
+        {
+            throw new DomainException(DomainErrorCode.BookingExpired, "BR-09", "The pending booking has expired and cannot be confirmed.");
+        }
+
+        Move(BookingStatus.Confirmed, now);
+    }
+
+    public void CheckIn(DateTimeOffset now)
+    {
+        Require(Status == BookingStatus.Confirmed, BookingStatus.CheckedIn);
+        if (now < Interval.Start - CheckInOpensBefore)
+        {
+            throw new DomainException(DomainErrorCode.CheckInTooEarly, "BR-11", "Check-in opens 15 minutes before the start.");
+        }
+
+        if (now > Interval.Start + CheckInClosesAfter)
+        {
+            throw new DomainException(DomainErrorCode.CheckInWindowClosed, "BR-11", "Check-in closes 30 minutes after the start.");
+        }
+
+        Move(BookingStatus.CheckedIn, now);
+    }
+
+    public void Complete(DateTimeOffset now)
+    {
+        Require(Status == BookingStatus.CheckedIn, BookingStatus.Completed);
+        Move(BookingStatus.Completed, now);
+    }
+
+    public void Cancel(DateTimeOffset now, string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        Require(Status is BookingStatus.Pending or BookingStatus.Confirmed, BookingStatus.Cancelled);
+        CancellationReason = reason;
+        Move(BookingStatus.Cancelled, now);
+    }
+
+    /// <summary>Pending booking not confirmed in time: releases the space (BR-09).</summary>
+    public void Expire(DateTimeOffset now)
+    {
+        Require(Status == BookingStatus.Pending, BookingStatus.Expired);
+        if (now < ExpiresAt)
+        {
+            throw new DomainException(DomainErrorCode.InvalidStateTransition, "BR-09", "The pending booking has not expired yet.");
+        }
+
+        Move(BookingStatus.Expired, now);
+    }
+
+    /// <summary>Confirmed booking without check-in once the window has closed (BR-11).</summary>
+    public void MarkNoShow(DateTimeOffset now)
+    {
+        Require(Status == BookingStatus.Confirmed, BookingStatus.NoShow);
+        if (now <= Interval.Start + CheckInClosesAfter)
+        {
+            throw new DomainException(DomainErrorCode.InvalidStateTransition, "BR-11", "The check-in window is still open.");
+        }
+
+        Move(BookingStatus.NoShow, now);
+    }
+
+    private void Require(bool allowed, BookingStatus target)
+    {
+        if (!allowed)
+        {
+            throw new DomainException(
+                DomainErrorCode.InvalidStateTransition,
+                "STATE",
+                $"Cannot move a booking from {Status} to {target}.");
+        }
+    }
+
+    private void Move(BookingStatus target, DateTimeOffset now)
+    {
+        Status = target;
+        _history.Add(new StatusChange(target, now.ToUniversalTime()));
+    }
+}

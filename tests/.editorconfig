@@ -1,0 +1,6 @@
+[*.cs]
+# Test method names use underscores for readability.
+dotnet_diagnostic.CA1707.severity = none
+# Tests do not need ConfigureAwait or culture-specific analysis.
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.CA1515.severity = none
