@@ -6,6 +6,9 @@ public readonly record struct StatusChange(BookingStatus Status, DateTimeOffset 
 /// Reservation of a space by a member. Aggregate root; references Space and Member by id only.
 /// Lifecycle: Pending → Confirmed → CheckedIn → Completed. From Pending: Expired or Cancelled.
 /// From Confirmed: Cancelled or NoShow. Final states never go back.
+/// Reserva de un espacio por un miembro. Raíz de agregado; referencia a Space y Member solo por id.
+/// Ciclo de vida: Pendiente → Confirmada → Check-in → Completada. Desde Pendiente: Vencida o Cancelada.
+/// Desde Confirmada: Cancelada o No-show. Los estados finales nunca vuelven atrás.
 /// </summary>
 public sealed class Booking
 {
@@ -45,14 +48,20 @@ public sealed class Booking
 
     public DateTimeOffset CreatedAt { get; }
 
-    /// <summary>Instant after which a Pending booking no longer holds the space (BR-09).</summary>
+    /// <summary>
+    /// Instant after which a Pending booking no longer holds the space (BR-09).
+    /// Instante a partir del cual una reserva Pendiente deja de retener el espacio (BR-09).
+    /// </summary>
     public DateTimeOffset ExpiresAt { get; }
 
     public string? CancellationReason { get; private set; }
 
     public IReadOnlyList<StatusChange> History => _history;
 
-    /// <summary>Active = occupies the space: Pending and not expired, Confirmed or CheckedIn (BR-06).</summary>
+    /// <summary>
+    /// Active = occupies the space: Pending and not expired, Confirmed or CheckedIn (BR-06).
+    /// Activa = ocupa el espacio: Pendiente no vencida, Confirmada o con Check-in (BR-06).
+    /// </summary>
     public bool IsActiveAt(DateTimeOffset now) => Status switch
     {
         BookingStatus.Pending => now < ExpiresAt,
@@ -105,7 +114,10 @@ public sealed class Booking
         Move(BookingStatus.Cancelled, now);
     }
 
-    /// <summary>Pending booking not confirmed in time: releases the space (BR-09).</summary>
+    /// <summary>
+    /// Pending booking not confirmed in time: releases the space (BR-09).
+    /// Reserva Pendiente no confirmada a tiempo: libera el espacio (BR-09).
+    /// </summary>
     public void Expire(DateTimeOffset now)
     {
         Require(Status == BookingStatus.Pending, BookingStatus.Expired);
@@ -117,7 +129,10 @@ public sealed class Booking
         Move(BookingStatus.Expired, now);
     }
 
-    /// <summary>Confirmed booking without check-in once the window has closed (BR-11).</summary>
+    /// <summary>
+    /// Confirmed booking without check-in once the window has closed (BR-11).
+    /// Reserva Confirmada sin check-in una vez cerrada la ventana (BR-11).
+    /// </summary>
     public void MarkNoShow(DateTimeOffset now)
     {
         Require(Status == BookingStatus.Confirmed, BookingStatus.NoShow);

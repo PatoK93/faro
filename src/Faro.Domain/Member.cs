@@ -1,6 +1,9 @@
 namespace Faro.Domain;
 
-/// <summary>End customer of a tenant. Aggregate root.</summary>
+/// <summary>
+/// End customer of a tenant. Aggregate root.
+/// Cliente final de un tenant. Raíz de agregado.
+/// </summary>
 public sealed class Member
 {
     public Member(MemberId id, TenantId tenantId, string name, string email, string? document = null, PlanId? planId = null)
@@ -30,7 +33,10 @@ public sealed class Member
 
     public int NoShowCount { get; private set; }
 
-    /// <summary>Booking block end (BR-31). The blocking policy itself arrives with the cancellation release.</summary>
+    /// <summary>
+    /// Booking block end (BR-31). The blocking policy itself arrives with the cancellation release.
+    /// Fin del bloqueo para reservar (BR-31). La política que bloquea llega con el release de cancelación.
+    /// </summary>
     public DateTimeOffset? BlockedUntil { get; private set; }
 
     public bool IsBlockedAt(DateTimeOffset now) => BlockedUntil is { } until && now < until;
