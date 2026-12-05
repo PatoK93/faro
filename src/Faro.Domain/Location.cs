@@ -1,6 +1,9 @@
 namespace Faro.Domain;
 
-/// <summary>Physical site with address, time zone and opening hours.</summary>
+/// <summary>
+/// Physical site with address, time zone and opening hours.
+/// Local físico con dirección, zona horaria y horario de atención.
+/// </summary>
 public sealed class Location
 {
     internal Location(
@@ -36,7 +39,10 @@ public sealed class Location
 
     public OpeningHours OpeningHours { get; }
 
-    /// <summary>True when the interval fits in one local day inside the opening hours (BR-04).</summary>
+    /// <summary>
+    /// True when the interval fits in one local day inside the opening hours (BR-04).
+    /// Verdadero si el intervalo cabe en un mismo día local dentro del horario de atención (BR-04).
+    /// </summary>
     public bool IsOpenDuring(TimeInterval interval)
     {
         var start = TimeZoneInfo.ConvertTime(interval.Start, TimeZone);

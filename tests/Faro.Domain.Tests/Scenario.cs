@@ -5,6 +5,8 @@ namespace Faro.Domain.Tests;
 /// <summary>
 /// Shared fixture for domain tests. Time is frozen at Monday 2026-12-07 09:00 in Buenos Aires (12:00 UTC).
 /// Opening hours: Monday to Friday 08:00 to 20:00, Saturday 09:00 to 13:00, Sunday closed.
+/// Fixture compartido de los tests de dominio. El tiempo está congelado el lunes 2026-12-07 09:00 en Buenos Aires (12:00 UTC).
+/// Horario de atención: lunes a viernes 08:00 a 20:00, sábado 09:00 a 13:00, domingo cerrado.
 /// </summary>
 internal sealed class Scenario
 {
@@ -52,7 +54,10 @@ internal sealed class Scenario
 
     public Member NewMember() => new(MemberId.New(), Tenant.Id, "Ana Prueba", "ana@example.test");
 
-    /// <summary>Interval in Buenos Aires local time (UTC-3, no DST).</summary>
+    /// <summary>
+    /// Interval in Buenos Aires local time (UTC-3, no DST).
+    /// Intervalo en hora local de Buenos Aires (UTC-3, sin horario de verano).
+    /// </summary>
     public static TimeInterval Local(int day, int startHour, int startMinute, int endHour, int endMinute)
     {
         var offset = TimeSpan.FromHours(-3);
@@ -61,7 +66,10 @@ internal sealed class Scenario
             new DateTimeOffset(2026, 12, day, endHour, endMinute, 0, offset));
     }
 
-    /// <summary>Tuesday 2026-12-08 interval, comfortably inside opening hours and lead time.</summary>
+    /// <summary>
+    /// Tuesday 2026-12-08 interval, comfortably inside opening hours and lead time.
+    /// Intervalo del martes 2026-12-08, bien dentro del horario de atención y la anticipación.
+    /// </summary>
     public static TimeInterval Tuesday(int startHour, int startMinute, int endHour, int endMinute) =>
         Local(8, startHour, startMinute, endHour, endMinute);
 

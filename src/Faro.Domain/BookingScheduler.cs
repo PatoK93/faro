@@ -1,11 +1,16 @@
 namespace Faro.Domain;
 
-/// <summary>What the caller asks for. Attendees only limits meeting rooms (BR-12).</summary>
+/// <summary>
+/// What the caller asks for. Attendees only limits meeting rooms (BR-12).
+/// Lo que pide quien llama. Los asistentes solo limitan las salas de reunión (BR-12).
+/// </summary>
 public sealed record BookingRequest(SpaceId SpaceId, TimeInterval Interval, int Attendees = 1);
 
 /// <summary>
 /// Domain service that enforces the reservation rules BR-01 to BR-12 plus tenant isolation (BR-40, BR-42).
 /// It is pure: callers load the relevant bookings and pass them in, so there is no I/O here.
+/// Servicio de dominio que aplica las reglas de reserva BR-01 a BR-12 más el aislamiento por tenant (BR-40, BR-42).
+/// Es puro: quien llama carga las reservas relevantes y las pasa, así que no hay E/S acá.
 /// </summary>
 public sealed class BookingScheduler(TimeProvider clock)
 {
@@ -15,7 +20,10 @@ public sealed class BookingScheduler(TimeProvider clock)
     public static readonly TimeSpan MinLeadTime = TimeSpan.FromMinutes(15);                 // BR-05
     public static readonly TimeSpan MaxLeadTime = TimeSpan.FromDays(60);                    // BR-05
 
-    /// <summary>UC-01: creates a Pending booking or throws a typed <see cref="DomainException"/>.</summary>
+    /// <summary>
+    /// UC-01: creates a Pending booking or throws a typed <see cref="DomainException"/>.
+    /// UC-01: crea una reserva Pendiente o lanza una <see cref="DomainException"/> tipada.
+    /// </summary>
     public Booking Create(
         Tenant tenant,
         Member member,
@@ -46,7 +54,10 @@ public sealed class BookingScheduler(TimeProvider clock)
         return Booking.CreatePending(tenant.Id, space.Id, member.Id, request.Interval, request.Attendees, now);
     }
 
-    /// <summary>BR-10: confirming needs a non-blocked member and a space that is still available.</summary>
+    /// <summary>
+    /// BR-10: confirming needs a non-blocked member and a space that is still available.
+    /// BR-10: confirmar exige un miembro no bloqueado y un espacio todavía disponible.
+    /// </summary>
     public void Confirm(Tenant tenant, Member member, Booking booking, IEnumerable<Booking> bookingsOfSpace)
     {
         ArgumentNullException.ThrowIfNull(tenant);
@@ -154,6 +165,7 @@ public sealed class BookingScheduler(TimeProvider clock)
     }
 
     // BR-06: no overlap among active bookings; meeting rooms keep the cleaning buffer after each booking.
+    // BR-06: sin solapamiento entre reservas activas; las salas de reunión mantienen el buffer de limpieza después de cada reserva.
     private static void EnsureSpaceFree(
         Tenant tenant, Space space, TimeInterval interval, IEnumerable<Booking> others, DateTimeOffset now, BookingId? ignore)
     {
@@ -173,6 +185,7 @@ public sealed class BookingScheduler(TimeProvider clock)
     }
 
     // BR-08: a member cannot hold two overlapping active bookings, even in different spaces.
+    // BR-08: un miembro no puede tener dos reservas activas solapadas, aunque sean en espacios distintos.
     private static void EnsureMemberFree(
         Member member, TimeInterval interval, IEnumerable<Booking> others, DateTimeOffset now, BookingId? ignore)
     {

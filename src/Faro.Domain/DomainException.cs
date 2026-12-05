@@ -1,9 +1,13 @@
 namespace Faro.Domain;
 
-/// <summary>Stable, typed error codes: one per violated business rule (UC-01, UC-12).</summary>
+/// <summary>
+/// Stable, typed error codes: one per violated business rule (UC-01, UC-12).
+/// Códigos de error tipados y estables: uno por regla de negocio violada (UC-01, UC-12).
+/// </summary>
 public enum DomainErrorCode
 {
     // Reservations and availability
+    // Reservas y disponibilidad
     InvalidDuration,              // BR-02
     DurationExceedsMaximum,       // BR-03
     OutsideOpeningHours,          // BR-04
@@ -23,12 +27,16 @@ public enum DomainErrorCode
     TenantSuspended,              // BR-42
 
     // State machine and lookups
+    // Máquina de estados y búsquedas
     InvalidStateTransition,
     SpaceNotFound,
     LocationNotFound,
 }
 
-/// <summary>A business rule was violated. Carries a stable code and the rule id (for example "BR-06").</summary>
+/// <summary>
+/// A business rule was violated. Carries a stable code and the rule id (for example "BR-06").
+/// Se violó una regla de negocio. Lleva un código estable y el id de la regla (por ejemplo "BR-06").
+/// </summary>
 public sealed class DomainException : Exception
 {
     public DomainException()

@@ -1,6 +1,9 @@
 namespace Faro.Domain;
 
-/// <summary>Bookable resource inside a location.</summary>
+/// <summary>
+/// Bookable resource inside a location.
+/// Recurso reservable dentro de una sede.
+/// </summary>
 public sealed class Space
 {
     internal Space(
@@ -40,7 +43,10 @@ public sealed class Space
 
     public int Capacity { get; }
 
-    /// <summary>Base hourly rate, VAT excluded, in the tenant currency.</summary>
+    /// <summary>
+    /// Base hourly rate, VAT excluded, in the tenant currency.
+    /// Tarifa base por hora, sin IVA, en la moneda del tenant.
+    /// </summary>
     public decimal HourlyRate { get; }
 
     public SpaceAttributes Attributes { get; }

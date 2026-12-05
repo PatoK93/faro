@@ -171,6 +171,7 @@ public sealed class BookingLifecycleTests
     }
 
     // Final states never go back
+    // Los estados finales nunca vuelven atrás
     [Fact]
     public void Final_states_accept_no_further_transitions()
     {

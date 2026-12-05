@@ -1,18 +1,20 @@
-# Domain notes: assumptions and gaps in roadmap step 2
+# Domain notes / Notas de dominio: assumptions and gaps in roadmap step 2 / supuestos y huecos del paso 2
 
-The spec is silent or ambiguous on the points below. These are the choices made in code; confirm or change them and log it in the spec's decision log.
+**EN:** The spec is silent or ambiguous on the points below. These are the choices made in code; confirm or change them and log it in the spec's decision log.
 
-| # | Topic | Choice in code | Rule |
+**ES:** La spec no dice nada o es ambigua en los puntos de abajo. Son las decisiones tomadas en el código; confirmarlas o cambiarlas y anotarlo en la bitácora de la spec.
+
+| # | Topic / Tema | Choice in code / Decisión en el código | Rule / Regla |
 |---|---|---|---|
-| 1 | UC-01 mentions price on creation | Pricing is not implemented yet; bookings are created without price | BR-20 to BR-28 (next release) |
-| 2 | Start alignment | Only the duration must be a multiple of 30 minutes; the start time may be any minute | BR-02 |
-| 3 | Duration for dedicated desks and private offices | Same maximum as rooms and booths (8 h); no half/full-day restriction | BR-03 |
-| 4 | Booking crossing local midnight | Rejected as outside opening hours; opening hours cannot extend to 24:00 | BR-04 |
-| 5 | Cleaning buffer | Applied after meeting rooms only, symmetric on both bookings being compared | BR-06 |
-| 6 | Pending booking after 15 min but before the background job runs | No longer holds the space; cannot be confirmed; the job later marks it Expired | BR-09 |
-| 7 | Cancelling an expired-but-not-yet-marked Pending booking | Allowed | BR-09 |
-| 8 | Attendees | Only validated against capacity for meeting rooms; at least 1 everywhere | BR-12 |
-| 9 | Blocked member (BR-31) | Domain exposes `BlockedUntil` and rejects creation and confirmation; the rule that blocks (3 no-shows in 30 days) comes with the cancellation release | BR-10, BR-31 |
-| 10 | Space relocation on maintenance | Not implemented; defined in v0.8 | BR-07 |
-| 11 | Cross-tenant access | Space not found in the tenant is reported as `SpaceNotFound`; a member or booking of another tenant as `CrossTenantOperation` | BR-40 |
-| 12 | Tenant-level cancellation policy | Not modeled yet | BR-30 to BR-34 |
+| 1 | UC-01 mentions price on creation / UC-01 menciona precio al crear | Pricing not implemented yet; bookings are created without price. / Precios todavía no implementados; las reservas se crean sin precio. | BR-20 to BR-28 (next release / próximo release) |
+| 2 | Start alignment / Alineación del inicio | Only the duration must be a multiple of 30 minutes; the start may be any minute. / Solo la duración debe ser múltiplo de 30 minutos; el inicio puede ser cualquier minuto. | BR-02 |
+| 3 | Duration for dedicated desks and private offices / Duración de escritorios fijos y oficinas privadas | Same maximum as rooms and booths (8 h); no half/full-day restriction. / Mismo máximo que salas y cabinas (8 h); sin restricción de medio día/día completo. | BR-03 |
+| 4 | Booking crossing local midnight / Reserva que cruza la medianoche local | Rejected as outside opening hours; hours cannot extend to 24:00. / Rechazada por fuera de horario; el horario no puede llegar a las 24:00. | BR-04 |
+| 5 | Cleaning buffer / Buffer de limpieza | Applied after meeting rooms only, symmetric on both bookings compared. / Solo después de salas de reunión, simétrico en ambas reservas comparadas. | BR-06 |
+| 6 | Pending booking after 15 min, before the job runs / Pendiente pasados 15 min, antes de que corra la tarea | No longer holds the space and cannot be confirmed; the job later marks it Expired. / Ya no retiene el espacio ni se puede confirmar; la tarea luego la marca Vencida. | BR-09 |
+| 7 | Cancelling an expired-but-not-yet-marked Pending booking / Cancelar una Pendiente vencida pero aún no marcada | Allowed. / Permitido. | BR-09 |
+| 8 | Attendees / Asistentes | Validated against capacity for meeting rooms only; at least 1 everywhere. / Se valida contra la capacidad solo en salas de reunión; mínimo 1 en todos. | BR-12 |
+| 9 | Blocked member / Miembro bloqueado | Domain exposes `BlockedUntil` and rejects creation and confirmation; the blocking rule (3 no-shows in 30 days) comes with the cancellation release. / El dominio expone `BlockedUntil` y rechaza crear y confirmar; la regla que bloquea (3 no-shows en 30 días) llega con el release de cancelación. | BR-10, BR-31 |
+| 10 | Relocation on maintenance / Reubicación por mantenimiento | Not implemented; defined in v0.8 of the spec. / No implementada; se define en v0.8 de la spec. | BR-07 |
+| 11 | Cross-tenant access / Acceso entre tenants | Unknown space in the tenant: `SpaceNotFound`; member or booking of another tenant: `CrossTenantOperation`. / Espacio inexistente en el tenant: `SpaceNotFound`; miembro o reserva de otro tenant: `CrossTenantOperation`. | BR-40 |
+| 12 | Tenant cancellation policy / Política de cancelación del tenant | Not modeled yet. / Todavía no modelada. | BR-30 to BR-34 |

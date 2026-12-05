@@ -14,6 +14,8 @@ Leer y respetar en TODA sesión, antes de tocar nada. / Read and follow in EVERY
    **Tool access** (GitHub, Azure, AWS, etc.): read from `access.local.md` at the root (git-ignored; template in `docs/access.template.md`). Always prefer each CLI's login (`gh auth login`, `az login`) and `dotnet user-secrets`; see `docs/access.md`. Never commit or echo secrets in chat; ask for rotation if a real one is pasted.
 4. **Branching obligatorio.** Si la spec/roadmap no dice otra cosa: nada va directo a `main`. Una rama por cambio (`feature/…`, `fix/…`, `bug/…`, `chore/…`, `docs/…`), Pull Request, CI en verde y revisión de Patricio antes del merge. Claude no mergea. /
    **Mandatory branching.** Unless the spec/roadmap says otherwise: nothing goes straight to `main`. One branch per change (`feature/…`, `fix/…`, `bug/…`, `chore/…`, `docs/…`), Pull Request, green CI and Patricio's review before merge. Claude does not merge.
+5. **Skills para trabajo repetitivo.** A medida que avancemos, buscar patrones que se repitan y convertirlos en skills en `.claude/skills/`, listados en `docs/skills.md` (versionados en el repo). Antes de repetir una tarea, revisar si ya hay un skill y usarlo; proponer uno nuevo al ver el patrón por segunda vez. /
+   **Skills for repetitive work.** As we progress, look for repeating patterns and turn them into skills in `.claude/skills/`, listed in `docs/skills.md` (versioned in the repo). Before repeating a task, check whether a skill exists and use it; propose a new one when a pattern shows up a second time.
 
 ## Dónde está la fuente de verdad / Sources of truth
 
