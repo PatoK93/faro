@@ -8,7 +8,7 @@ description: Standard flow for any change in Faro - branch, bilingual docs check
 1. Start from an up-to-date `main`: `git checkout main` and `git pull`. / Partir de `main` actualizado.
 2. Create a branch `feature/…`, `fix/…`, `bug/…`, `chore/…` or `docs/…` (English, kebab-case). / Crear la rama.
 3. Make small changes; one topic per commit. / Cambios chicos; un tema por commit.
-4. Check premises in `CLAUDE.md`: new comments and docs are bilingual (English first, then Spanish); spec and code agree. / Chequear premisas: docs bilingües y spec consistente con código.
+4. Check premises in `AGENTS.md`: new comments and docs are bilingual (English first, then Spanish); spec and code agree. / Chequear premisas: docs bilingües y spec consistente con código.
 5. Run `dotnet build -c Release` and `dotnet test`; both must be green. / Ambos en verde.
 6. Commit with the attribution line required by the session, push with `-u`. / Commit y push.
 7. Open a PR with `gh pr create` (English + Spanish description). / Abrir PR bilingüe.
