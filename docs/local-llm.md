@@ -43,3 +43,28 @@ Status: current
 
 **EN:** Opens a new Claude Code session on the local model; env vars are restored on exit, so a plain `claude` goes back to the cloud. A running session cannot switch models between cloud and local: exit and relaunch.
 **ES:** Abre una sesión nueva de Claude Code con el modelo local; las variables se restauran al salir, así `claude` a secas vuelve a la nube. Una sesión abierta no puede cambiar entre nube y local: salir y relanzar.
+
+## Agent clients installed / Clientes agénticos instalados
+
+**EN:** Local models with access to the PC (files, terminal) need an agent client:
+- **Claude Code:** `tools/claude-local.ps1` (tested with Ollama `gemma4:12b` and LM Studio `google/gemma-4-12b`: reads files with tools).
+- **VS Code, Cline** (`saoudrizwan.claude-dev`): pick provider Ollama or LM Studio and the model in its settings; paste `AGENTS.md` into its rules. Not configurable from files.
+- **VS Code, Continue** (`Continue.continue`): `~/.continue/config.yaml` has both models (Ollama `gemma4:12b`, LM Studio `google/gemma-4-12b`) with tool use and a rule to read `AGENTS.md`.
+- **LM Studio chat:** MCP server `faro-filesystem` in `~/.lmstudio/mcp.json` (official filesystem server, allowed directory `D:\Faro` only). Enable it in the app's MCP section if it is off.
+
+**ES:** Los modelos locales con acceso a la PC (archivos, terminal) necesitan un cliente agente:
+- **Claude Code:** `tools/claude-local.ps1` (probado con Ollama `gemma4:12b` y LM Studio `google/gemma-4-12b`: lee archivos con herramientas).
+- **VS Code, Cline:** elegir proveedor Ollama o LM Studio y el modelo en sus ajustes; pegar `AGENTS.md` en sus reglas. No se configura por archivo.
+- **VS Code, Continue:** `~/.continue/config.yaml` tiene ambos modelos con herramientas y una regla para leer `AGENTS.md`.
+- **Chat de LM Studio:** servidor MCP `faro-filesystem` en `~/.lmstudio/mcp.json` (servidor oficial de archivos, solo el directorio `D:\Faro`). Activarlo en la sección MCP de la app si está apagado.
+
+## Models on this machine / Modelos en esta máquina
+
+| Backend | Model / Modelo | Notes / Notas |
+|---|---|---|
+| Ollama | `gemma4:12b` (8 GB) | Context 32768 via user env vars. / Contexto 32768 por variables de usuario. |
+| LM Studio | `google/gemma-4-12b` (7.56 GB) | Loaded with 32768 context, full GPU. / Cargado con 32768 de contexto, GPU completa. |
+| LM Studio | `google/gemma-4-e4b` (6.33 GB) | Smaller, not loaded. / Más chico, sin cargar. |
+
+**EN:** Only one 12B model fits in the 12 GB VRAM at a time: unload one backend's model before using the other (`ollama stop gemma4:12b`, `lms unload --all`). The raw API may return empty text with a tiny `max_tokens` because the model spends tokens on reasoning first.
+**ES:** En los 12 GB de VRAM entra un solo modelo de 12B a la vez: descargar el de un backend antes de usar el otro. La API cruda puede devolver texto vacío con un `max_tokens` muy chico porque el modelo gasta tokens razonando primero.
