@@ -1,0 +1,21 @@
+name: Faro MCP servers
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: faro-filesystem
+    command: npx
+    args:
+      - -y
+      - "@modelcontextprotocol/server-filesystem"
+      - "D:\\Faro"
+  - name: faro-git
+    command: uvx
+    args:
+      - mcp-server-git
+      - --repository
+      - "D:\\Faro"
+  - name: playwright
+    command: npx
+    args:
+      - -y
+      - "@playwright/mcp@latest"
