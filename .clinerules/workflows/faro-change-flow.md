@@ -1,0 +1,1 @@
+Read `.claude/skills/faro-change-flow/SKILL.md` and follow it step by step (branch, bilingual check, build and test, commit, push, PR). Never merge unless the user asks. / Leer `.claude/skills/faro-change-flow/SKILL.md` y seguirlo paso a paso. No mergear salvo pedido.

@@ -68,3 +68,20 @@ Status: current
 
 **EN:** Only one 12B model fits in the 12 GB VRAM at a time: unload one backend's model before using the other (`ollama stop gemma4:12b`, `lms unload --all`). The raw API may return empty text with a tiny `max_tokens` because the model spends tokens on reasoning first.
 **ES:** En los 12 GB de VRAM entra un solo modelo de 12B a la vez: descargar el de un backend antes de usar el otro. La API cruda puede devolver texto vacío con un `max_tokens` muy chico porque el modelo gasta tokens razonando primero.
+
+## Parity with Claude Code / Paridad con Claude Code
+
+**EN:** Same rules, playbooks, agents and MCP servers in every client, without duplicating content (single source: `AGENTS.md`, `.claude/skills/`, `.claude/agents/`).
+
+| Piece / Pieza | Claude Code | Cline | Continue | LM Studio chat | Ollama app |
+|---|---|---|---|---|---|
+| Rules (`AGENTS.md`) | `CLAUDE.md` import | `.clinerules/00-faro.md` | `.continue/rules/00-faro.md` | paste in system prompt | n/a |
+| Skills | `.claude/skills/` | `/faro-*.md` workflows | `/faro-*` prompts | paste file | n/a |
+| Agent reviewer | `.claude/agents/` | `/faro-spec-reviewer.md` | `/faro-spec-reviewer` | paste file | n/a |
+| MCP filesystem, git, playwright | n/a (own tools) | global Cline MCP settings | `.continue/mcpServers/faro-mcp.yaml` | `~/.lmstudio/mcp.json` | n/a |
+
+**EN:** Not portable: the Claude app connectors (artifacts, Docs, Chrome, scheduled tasks, session tools) belong to the Claude account and only exist inside Claude Code. Playwright is the portable equivalent of the browser tools. GitHub access goes through `gh` in the terminal (no token in MCP files). Playwright downloads a browser on first use. The Cline and Continue file formats were written from their conventions and not verified in the UI yet: report anything that does not show up.
+
+**ES:** Mismas reglas, playbooks, agentes y servidores MCP en cada cliente, sin duplicar contenido (fuente única: `AGENTS.md`, `.claude/skills/`, `.claude/agents/`).
+
+**ES:** No portable: los conectores de la app de Claude (artifacts, Docs, Chrome, tareas programadas, herramientas de sesión) pertenecen a tu cuenta y solo existen dentro de Claude Code. Playwright es el equivalente portable de las herramientas de navegador. El acceso a GitHub va por `gh` en la terminal (sin tokens en archivos MCP). Playwright descarga un navegador al primer uso. Los formatos de Cline y Continue se escribieron según sus convenciones y todavía no se verificaron en la UI: avisar si algo no aparece.
