@@ -1,0 +1,33 @@
+# Bootstrap: new account or new machine / Cuenta o máquina nueva
+
+Status: current
+
+**EN:** To continue Faro on another Claude account or another PC, open a session in the repo and say: "Levantá Faro" (or "bootstrap Faro"). The skill `.claude/skills/faro-bootstrap/SKILL.md` does the rest. This page explains what lives where.
+**ES:** Para seguir Faro en otra cuenta de Claude u otra PC, abrir una sesión en el repo y decir: "Levantá Faro". La skill `.claude/skills/faro-bootstrap/SKILL.md` hace el resto. Esta página explica qué vive dónde.
+
+## What lives where / Qué vive dónde
+
+| Piece / Pieza | Where / Dónde | Travels with / Viaja con |
+|---|---|---|
+| Rules, skills, agent, docs, wrappers for Cline and Continue / Reglas, skills, agente, docs, envoltorios | Repo (GitHub) | `git clone` |
+| Spec and roadmap copies, `SYNC.md`, `BOOTSTRAP.md`, `machine-config/` | `private/` (git-ignored) | Manual copy of the folder (USB or personal cloud, never git) / Copia manual de la carpeta |
+| Access notes / Notas de acceso | `access.local.md` (git-ignored) | Manual copy; template in `docs/access.template.md` / Copia manual |
+| Spec and roadmap artifacts / Artifacts | Claude account / Cuenta de Claude | Not transferable: recreate from `private/*.txt` or PDFs / No se transfieren: recrear |
+| Connectors (artifacts, Docs, Chrome, scheduled tasks) / Conectores | Claude account | Reconnect by hand / Reconectar a mano |
+| GitHub login | `gh auth login` on each PC / en cada PC | Per machine / Por máquina |
+| Local models and MCP configs / Modelos y configs MCP | PC (`~/.lmstudio`, `~/.continue`, VS Code, Ollama) | Copies in `private/machine-config/`; see `docs/local-llm.md` / Copias en `private/machine-config/` |
+
+## Same PC, other account / Misma PC, otra cuenta
+
+**EN:** Repo, `private/`, access notes, local models and `gh` stay. Only the artifacts and the connectors must be redone.
+**ES:** Quedan el repo, `private/`, los accesos, los modelos locales y `gh`. Solo hay que rehacer artifacts y conectores.
+
+## Other PC, other account / Otra PC, otra cuenta
+
+**EN:** Clone the repo, copy `private/` and `access.local.md` from the main PC, run `gh auth login`, install the .NET SDK from `global.json`, then say "Levantá Faro". Repo paths in `private/machine-config/` assume `D:\Faro`: adjust them if the clone lives elsewhere.
+**ES:** Clonar el repo, copiar `private/` y `access.local.md` desde la PC principal, correr `gh auth login`, instalar el SDK de .NET de `global.json` y decir "Levantá Faro". Las rutas de `private/machine-config/` suponen `D:\Faro`: ajustarlas si el clon está en otro lado.
+
+## Keep it current / Mantenerlo al día
+
+**EN:** When a tool, connector or machine-level file is added or removed, update this page, the skill and `private/BOOTSTRAP.md` in the same change.
+**ES:** Al sumar o quitar una herramienta, conector o archivo de la máquina, actualizar esta página, la skill y `private/BOOTSTRAP.md` en el mismo cambio.

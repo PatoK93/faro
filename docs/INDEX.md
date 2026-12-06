@@ -32,6 +32,7 @@ Status: current
 | `docs/ai-workflow.md` | current | Method for working with AI. / Método de trabajo con IA. |
 | `docs/access.md` | current | How to handle tool access. / Manejo de accesos. |
 | `docs/access.template.md` | current | Template for `access.local.md`. / Plantilla de `access.local.md`. |
+| `docs/bootstrap.md` | current | New account or PC: what lives where and how to say "Levantá Faro". / Cuenta o PC nueva: qué vive dónde y cómo pedir "Levantá Faro". |
 | `docs/skills.md` | current | Project skills list. / Lista de skills. |
 | `private/` (not in git / fuera de git) | current | Local spec and roadmap copies + `SYNC.md`. / Copias locales de spec y roadmap + `SYNC.md`. |
 | `docs/archive/` | archived | Old material; do not read by default. / Material viejo; no leer por defecto. |

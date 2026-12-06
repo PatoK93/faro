@@ -1,0 +1,1 @@
+Read `.claude/skills/faro-bootstrap/SKILL.md` and follow it when Patricio asks to bring Faro up on a new account or machine. / Leer `.claude/skills/faro-bootstrap/SKILL.md` y seguirlo cuando Patricio pida levantar Faro en una cuenta o máquina nueva.

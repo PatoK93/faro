@@ -43,4 +43,4 @@ dotnet test
 
 ## Herramientas / Tools
 
-Claude Code: ver `CLAUDE.md`. Modelos locales: ver `docs/local-llm.md`. / Claude Code: see `CLAUDE.md`. Local models: see `docs/local-llm.md`.
+Cuenta o PC nueva / New account or PC: `docs/bootstrap.md` (skill `faro-bootstrap`). Claude Code: ver `CLAUDE.md`. Modelos locales: ver `docs/local-llm.md`. / Claude Code: see `CLAUDE.md`. Local models: see `docs/local-llm.md`.
