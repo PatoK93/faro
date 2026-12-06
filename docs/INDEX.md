@@ -19,7 +19,10 @@ Status: current
 
 | File / Archivo | Status | Summary / Resumen |
 |---|---|---|
-| `CLAUDE.md` | current | Mandatory premises and conventions. / Premisas y convenciones obligatorias. |
+| `AGENTS.md` | current | Mandatory premises for any model or tool. / Premisas obligatorias para cualquier modelo o herramienta. |
+| `CLAUDE.md` | current | Imports `AGENTS.md`; Claude Code specifics. / Importa `AGENTS.md`; lo propio de Claude Code. |
+| `docs/local-llm.md` | current | Using Ollama / LM Studio models with these premises. / Usar modelos de Ollama / LM Studio con estas premisas. |
+| `.claude/agents/` | current | Project subagents (`faro-spec-reviewer`). / Subagentes del proyecto. |
 | `README.md` | current | Project overview, release map. / Resumen y mapa de releases. |
 | `docs/INDEX.md` | current | This index. / Este índice. |
 | `docs/adr/ADR-000-domain-and-scope.md` | current | Why this domain and scope. / Por qué este dominio y alcance. |
