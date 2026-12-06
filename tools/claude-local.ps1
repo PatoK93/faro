@@ -42,7 +42,7 @@ if (-not (Test-Endpoint $probe)) {
     }
 }
 
-$names = 'ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'
+$names = 'ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS'
 $saved = @{}
 foreach ($n in $names) { $saved[$n] = [Environment]::GetEnvironmentVariable($n, 'Process') }
 
@@ -50,6 +50,9 @@ try {
     $env:ANTHROPIC_BASE_URL = $baseUrl
     $env:ANTHROPIC_AUTH_TOKEN = $token
     $env:ANTHROPIC_API_KEY = ''
+    # Tell Claude Code the real window of the local model (matches OLLAMA_CONTEXT_LENGTH).
+    # Le dice a Claude Code la ventana real del modelo local (igual a OLLAMA_CONTEXT_LENGTH).
+    $env:CLAUDE_CODE_MAX_CONTEXT_TOKENS = '32768'
     Write-Host "Claude Code -> $Backend ($Model). Exit to return to the cloud. / Salir para volver a la nube."
     & claude --model $Model
 }
