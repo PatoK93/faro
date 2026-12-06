@@ -10,6 +10,7 @@ Status: current
 | Piece / Pieza | Where / Dónde | Travels with / Viaja con |
 |---|---|---|
 | Rules, skills, agent, docs, wrappers for Cline and Continue / Reglas, skills, agente, docs, envoltorios | Repo (GitHub) | `git clone` |
+| Labs repo `PatoK93/dotnet-labs` (private, steps 1-3 practice; `D:\dotnet-labs`) / Repo de labs (privado, práctica pasos 1-3) | GitHub | `gh repo clone PatoK93/dotnet-labs` |
 | Spec and roadmap copies, `SYNC.md`, `BOOTSTRAP.md`, `machine-config/` | `private/` (git-ignored) | Manual copy of the folder (USB or personal cloud, never git) / Copia manual de la carpeta |
 | Access notes / Notas de acceso | `access.local.md` (git-ignored) | Manual copy; template in `docs/access.template.md` / Copia manual |
 | Spec and roadmap artifacts / Artifacts | Claude account / Cuenta de Claude | Not transferable: recreate from `private/*.txt` or PDFs / No se transfieren: recrear |
