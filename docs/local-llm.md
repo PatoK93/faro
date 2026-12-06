@@ -28,3 +28,18 @@ Status: current
 - Pedir un plan y revisarlo antes de dejar que edite. / Ask for a plan and review it before letting it edit.
 - Verificar siempre con `dotnet build` y `dotnet test`; los modelos locales cometen más errores. / Always verify with build and tests; local models err more.
 - Revisión con `.claude/agents/faro-spec-reviewer.md` pasada como prompt. / Review by passing `.claude/agents/faro-spec-reviewer.md` as a prompt.
+
+## Setup on this machine / Setup en esta máquina
+
+**EN:** Hardware: RTX 3060 12 GB VRAM, 32 GB RAM. Models: `gemma4:12b` (Ollama, ~8 GB), `gemma-4-E4B-it` Q4_K_M (LM Studio). Ollama user env vars: `OLLAMA_CONTEXT_LENGTH=32768`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` (restart Ollama to apply; check with `ollama ps`).
+**ES:** Hardware: RTX 3060 12 GB VRAM, 32 GB RAM. Modelos: `gemma4:12b` (Ollama, ~8 GB), `gemma-4-E4B-it` Q4_K_M (LM Studio). Variables de usuario de Ollama: las de arriba (reiniciar Ollama para aplicarlas; verificar con `ollama ps`).
+
+## Try a local model from Claude Code / Probar un modelo local desde Claude Code
+
+```powershell
+.\tools\claude-local.ps1
+.\tools\claude-local.ps1 -Backend lmstudio -Model <identifier from lms ls>
+```
+
+**EN:** Opens a new Claude Code session on the local model; env vars are restored on exit, so a plain `claude` goes back to the cloud. A running session cannot switch models between cloud and local: exit and relaunch.
+**ES:** Abre una sesión nueva de Claude Code con el modelo local; las variables se restauran al salir, así `claude` a secas vuelve a la nube. Una sesión abierta no puede cambiar entre nube y local: salir y relanzar.

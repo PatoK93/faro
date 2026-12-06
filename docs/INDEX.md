@@ -22,6 +22,7 @@ Status: current
 | `AGENTS.md` | current | Mandatory premises for any model or tool. / Premisas obligatorias para cualquier modelo o herramienta. |
 | `CLAUDE.md` | current | Imports `AGENTS.md`; Claude Code specifics. / Importa `AGENTS.md`; lo propio de Claude Code. |
 | `docs/local-llm.md` | current | Using Ollama / LM Studio models with these premises. / Usar modelos de Ollama / LM Studio con estas premisas. |
+| `tools/claude-local.ps1` | current | Launcher: Claude Code on a local model, session only. / Lanzador: Claude Code con modelo local, solo esa sesión. |
 | `.claude/agents/` | current | Project subagents (`faro-spec-reviewer`). / Subagentes del proyecto. |
 | `README.md` | current | Project overview, release map. / Resumen y mapa de releases. |
 | `docs/INDEX.md` | current | This index. / Este índice. |
