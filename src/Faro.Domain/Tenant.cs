@@ -45,6 +45,15 @@ public sealed class Tenant
 
     public TenantStatus Status { get; private set; }
 
+    /// <summary>Cancellation policy in force: BR-30 tiers by default. / Política de cancelación vigente: tramos de BR-30 por defecto.</summary>
+    public CancellationPolicy CancellationPolicy { get; private set; } = CancellationPolicy.Default;
+
+    public void ChangeCancellationPolicy(CancellationPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        CancellationPolicy = policy;
+    }
+
     public IReadOnlyList<Location> Locations => _locations;
 
     public IReadOnlyList<Space> Spaces => _spaces;
@@ -74,9 +83,9 @@ public sealed class Tenant
         return space;
     }
 
-    public Plan AddPlan(string name, decimal monthlyPrice, decimal includedRoomHours, decimal discountRate)
+    public Plan AddPlan(string name, decimal monthlyPrice, decimal includedRoomHours, decimal discountRate, decimal? freeCancellationHours = null)
     {
-        var plan = new Plan(PlanId.New(), Id, name, monthlyPrice, includedRoomHours, discountRate);
+        var plan = new Plan(PlanId.New(), Id, name, monthlyPrice, includedRoomHours, discountRate, freeCancellationHours);
         _plans.Add(plan);
         return plan;
     }

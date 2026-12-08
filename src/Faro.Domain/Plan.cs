@@ -6,8 +6,20 @@ namespace Faro.Domain;
 /// </summary>
 public sealed class Plan
 {
-    public Plan(PlanId id, TenantId tenantId, string name, decimal monthlyPrice, decimal includedRoomHours, decimal discountRate)
+    public Plan(
+        PlanId id,
+        TenantId tenantId,
+        string name,
+        decimal monthlyPrice,
+        decimal includedRoomHours,
+        decimal discountRate,
+        decimal? freeCancellationHours = null)
     {
+        if (freeCancellationHours is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(freeCancellationHours));
+        }
+
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentOutOfRangeException.ThrowIfNegative(monthlyPrice);
         ArgumentOutOfRangeException.ThrowIfNegative(includedRoomHours);
@@ -24,6 +36,7 @@ public sealed class Plan
         MonthlyPrice = monthlyPrice;
         IncludedRoomHours = includedRoomHours;
         DiscountRate = discountRate;
+        FreeCancellationHours = freeCancellationHours;
     }
 
     public PlanId Id { get; }
@@ -40,4 +53,7 @@ public sealed class Plan
 
     /// <summary>Discount as a fraction (0.10 = 10%) on the price with surcharge (BR-22). / Descuento como fracción (0.10 = 10%) sobre el precio con recargo (BR-22).</summary>
     public decimal DiscountRate { get; }
+
+    /// <summary>Free cancellation up to this many hours before the start, or null (BR-32: Dedicado = 4). / Cancelación gratuita hasta esta cantidad de horas antes del inicio, o null (BR-32: Dedicado = 4).</summary>
+    public decimal? FreeCancellationHours { get; }
 }

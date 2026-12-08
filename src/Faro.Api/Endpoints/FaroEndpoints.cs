@@ -107,6 +107,11 @@ internal static class FaroEndpoints
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/promo-codes/{p.Code}", p.ToResponse());
         }).WithName("AddPromoCode");
 
+        v1.MapPost("/{tenantId:guid}/members/{memberId:guid}/unblock", (Guid tenantId, Guid memberId, UnblockMemberRequest r, FaroService s) =>
+            TypedResults.Ok(s.UnblockMember(tenantId, memberId, r.Reason).ToResponse()))
+            .WithName("UnblockMember")
+            .WithSummary("Lift a booking block with a recorded reason / Levantar un bloqueo con motivo registrado");
+
         v1.MapPost("/{tenantId:guid}/members", (Guid tenantId, CreateMemberRequest r, FaroService s) =>
         {
             var m = s.AddMember(tenantId, r);
@@ -151,6 +156,14 @@ internal static class FaroEndpoints
             TypedResults.Ok(s.CheckIn(tenantId, bookingId).ToResponse())).WithName("CheckInBooking");
 
         bookings.MapPost("/{bookingId:guid}/cancel", (Guid tenantId, Guid bookingId, CancelBookingRequest r, FaroService s) =>
-            TypedResults.Ok(s.Cancel(tenantId, bookingId, r.Reason).ToResponse())).WithName("CancelBooking");
+            TypedResults.Ok(s.Cancel(tenantId, bookingId, r).ToResponse()))
+            .WithName("CancelBooking")
+            .WithSummary("Cancel and store the refund / Cancelar y guardar el reembolso");
+
+        bookings.MapGet("/{bookingId:guid}/refund-preview", (
+            Guid tenantId, Guid bookingId, FaroService s, CancelBy initiator = CancelBy.Member, OperatorReason? operatorReason = null) =>
+            TypedResults.Ok(s.PreviewRefund(tenantId, bookingId, initiator, operatorReason).ToResponse()))
+            .WithName("PreviewRefund")
+            .WithSummary("Refund if cancelled now, without cancelling / Reembolso si se cancelara ahora, sin cancelar");
     }
 }

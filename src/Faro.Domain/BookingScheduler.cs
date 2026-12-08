@@ -12,9 +12,10 @@ public sealed record BookingRequest(SpaceId SpaceId, TimeInterval Interval, int 
 /// Servicio de dominio que aplica las reglas de reserva BR-01 a BR-12 más el aislamiento por tenant (BR-40, BR-42).
 /// Es puro: quien llama carga las reservas relevantes y las pasa, así que no hay E/S acá.
 /// </summary>
-public sealed class BookingScheduler(TimeProvider clock, PriceCalculator? pricing = null)
+public sealed class BookingScheduler(TimeProvider clock, PriceCalculator? pricing = null, RefundPolicy? refunds = null)
 {
     private readonly PriceCalculator _pricing = pricing ?? new PriceCalculator();
+    private readonly RefundPolicy _refunds = refunds ?? new RefundPolicy();
 
     public static readonly TimeSpan Slot = TimeSpan.FromMinutes(30);                        // BR-02
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(8);                    // BR-03
@@ -135,6 +136,69 @@ public sealed class BookingScheduler(TimeProvider clock, PriceCalculator? pricin
         }
 
         return slots;
+    }
+
+    /// <summary>
+    /// UC-03: refund the member would get if the booking were cancelled now (BR-30, BR-32, BR-33, BR-34). Changes nothing.
+    /// UC-03: reembolso que recibiría el miembro si la reserva se cancelara ahora (BR-30, BR-32, BR-33, BR-34). No cambia nada.
+    /// </summary>
+    public RefundDecision QuoteRefund(Tenant tenant, Member member, Booking booking, CancelInitiator initiator = CancelInitiator.Member)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(booking);
+
+        EnsureSameTenant(tenant, booking.TenantId);
+        EnsureSameTenant(tenant, member.TenantId);
+        if (booking.Status is not (BookingStatus.Pending or BookingStatus.Confirmed))
+        {
+            throw new DomainException(
+                DomainErrorCode.InvalidStateTransition, "STATE", $"Cannot move a booking from {booking.Status} to {BookingStatus.Cancelled}.");
+        }
+
+        return Decide(tenant, member, booking, initiator);
+    }
+
+    /// <summary>
+    /// Cancels the booking and stores the refund decided by the policy (BR-30 to BR-34).
+    /// Cancela la reserva y guarda el reembolso decidido por la política (BR-30 a BR-34).
+    /// </summary>
+    public RefundDecision Cancel(Tenant tenant, Member member, Booking booking, string reason, CancelInitiator initiator = CancelInitiator.Member)
+    {
+        var refund = QuoteRefund(tenant, member, booking, initiator);
+        booking.Cancel(clock.GetUtcNow(), reason, refund);
+        return refund;
+    }
+
+    /// <summary>
+    /// Marks No-show (BR-11): no refund (BR-30) and counts it on the member, who may get blocked (BR-31).
+    /// Marca No-show (BR-11): sin reembolso (BR-30) y lo cuenta en el miembro, que puede quedar bloqueado (BR-31).
+    /// </summary>
+    public void MarkNoShow(Tenant tenant, Member member, Booking booking)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(booking);
+
+        EnsureSameTenant(tenant, booking.TenantId);
+        EnsureSameTenant(tenant, member.TenantId);
+        var now = clock.GetUtcNow();
+        var refund = _refunds.Decide(new RefundContext(
+            BookingStatus.NoShow, booking.Interval.Start - now, booking.Price.Total, CancelInitiator.Member, null, tenant.CancellationPolicy));
+        booking.MarkNoShow(now, refund);
+        member.RegisterNoShow(now);
+    }
+
+    private RefundDecision Decide(Tenant tenant, Member member, Booking booking, CancelInitiator initiator)
+    {
+        var plan = member.PlanId is { } planId ? tenant.GetPlan(planId) : null;
+        return _refunds.Decide(new RefundContext(
+            booking.Status,
+            booking.Interval.Start - clock.GetUtcNow(),
+            booking.Price.Total,
+            initiator,
+            plan?.FreeCancellationHours,
+            tenant.CancellationPolicy));
     }
 
     // BR-24: unknown, outside its validity or out of uses means the booking is not priced with it.

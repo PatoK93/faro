@@ -65,6 +65,9 @@ public sealed class Booking
 
     public string? CancellationReason { get; private set; }
 
+    /// <summary>Refund decided when the booking was cancelled or marked No-show; null before that (BR-30 to BR-34). / Reembolso decidido al cancelar o marcar No-show; null antes de eso (BR-30 a BR-34).</summary>
+    public RefundDecision? Refund { get; private set; }
+
     public IReadOnlyList<StatusChange> History => _history;
 
     /// <summary>
@@ -122,11 +125,12 @@ public sealed class Booking
         Move(BookingStatus.Completed, now);
     }
 
-    public void Cancel(DateTimeOffset now, string reason)
+    public void Cancel(DateTimeOffset now, string reason, RefundDecision? refund = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         Require(Status is BookingStatus.Pending or BookingStatus.Confirmed, BookingStatus.Cancelled);
         CancellationReason = reason;
+        Refund = refund;
         Move(BookingStatus.Cancelled, now);
     }
 
@@ -149,7 +153,7 @@ public sealed class Booking
     /// Confirmed booking without check-in once the window has closed (BR-11).
     /// Reserva Confirmada sin check-in una vez cerrada la ventana (BR-11).
     /// </summary>
-    public void MarkNoShow(DateTimeOffset now)
+    public void MarkNoShow(DateTimeOffset now, RefundDecision? refund = null)
     {
         Require(Status == BookingStatus.Confirmed, BookingStatus.NoShow);
         if (now <= Interval.Start + CheckInClosesAfter)
@@ -157,6 +161,7 @@ public sealed class Booking
             throw new DomainException(DomainErrorCode.InvalidStateTransition, "BR-11", "The check-in window is still open.");
         }
 
+        Refund = refund;
         Move(BookingStatus.NoShow, now);
     }
 

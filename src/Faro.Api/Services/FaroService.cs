@@ -191,7 +191,7 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
 
         lock (store.Gate)
         {
-            return Find(tenantId).AddPlan(r.Name, r.MonthlyPrice, r.IncludedRoomHours, r.DiscountRate);
+            return Find(tenantId).AddPlan(r.Name, r.MonthlyPrice, r.IncludedRoomHours, r.DiscountRate, r.FreeCancellationHours);
         }
     }
 
@@ -327,15 +327,50 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
         }
     }
 
-    public Booking Cancel(Guid tenantId, Guid bookingId, string reason)
+    public Booking Cancel(Guid tenantId, Guid bookingId, CancelBookingRequest r)
     {
+        var initiator = ToInitiator(r);
         lock (store.Gate)
         {
-            var booking = FindBooking(Find(tenantId), bookingId);
-            booking.Cancel(clock.GetUtcNow(), reason);
+            var tenant = Find(tenantId);
+            var booking = FindBooking(tenant, bookingId);
+            scheduler.Cancel(tenant, store.Members[booking.MemberId], booking, r.Reason, initiator);
             return booking;
         }
     }
+
+    /// <summary>UC-03: refund if the booking were cancelled now, without cancelling. / UC-03: reembolso si la reserva se cancelara ahora, sin cancelarla.</summary>
+    public RefundDecision PreviewRefund(Guid tenantId, Guid bookingId, CancelBy initiator, OperatorReason? operatorReason)
+    {
+        var who = ToInitiator(initiator, operatorReason);
+        lock (store.Gate)
+        {
+            var tenant = Find(tenantId);
+            var booking = FindBooking(tenant, bookingId);
+            return scheduler.QuoteRefund(tenant, store.Members[booking.MemberId], booking, who);
+        }
+    }
+
+    /// <summary>BR-31: reception lifts a block with the reason on record. / BR-31: recepción levanta un bloqueo con el motivo registrado.</summary>
+    public Member UnblockMember(Guid tenantId, Guid memberId, string reason)
+    {
+        lock (store.Gate)
+        {
+            var member = FindMember(Find(tenantId), memberId);
+            member.Unblock(reason, clock.GetUtcNow());
+            return member;
+        }
+    }
+
+    private static CancelInitiator ToInitiator(CancelBookingRequest r) => ToInitiator(r.Initiator, r.OperatorReason);
+
+    private static CancelInitiator ToInitiator(CancelBy initiator, OperatorReason? operatorReason) => (initiator, operatorReason) switch
+    {
+        (CancelBy.Member, _) => CancelInitiator.Member,
+        (CancelBy.Operator, OperatorReason.Maintenance) => CancelInitiator.OperatorMaintenance,
+        (CancelBy.Operator, OperatorReason.ForceMajeure) => CancelInitiator.OperatorForceMajeure,
+        _ => throw new BadHttpRequestException("An operator cancellation needs operatorReason (Maintenance or ForceMajeure)."),
+    };
 
     /// <summary>
     /// BR-09: expires every Pending booking past its deadline. BR-11: marks No-show every Confirmed booking
@@ -359,8 +394,7 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
                 .ToList();
             foreach (var b in missed)
             {
-                b.MarkNoShow(now);
-                store.Members[b.MemberId].RegisterNoShow();
+                scheduler.MarkNoShow(store.Tenants[b.TenantId], store.Members[b.MemberId], b);
             }
 
             return new SweepResult(overdue.Count, missed.Count);
