@@ -10,6 +10,8 @@ namespace Faro.Api.Services;
 /// Servicio de aplicación, una instancia por request (scoped). Usa el store y el scheduler singleton,
 /// nunca al revés: un singleton que guarda un servicio scoped es el bug clásico de ciclos de vida.
 /// </summary>
+internal sealed record SweepResult(int Expired, int NoShows);
+
 internal sealed partial class FaroService(FaroStore store, BookingScheduler scheduler, TimeProvider clock, ILogger<FaroService> logger)
 {
     public Tenant CreateTenant(CreateTenantRequest r)
@@ -295,10 +297,12 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
     }
 
     /// <summary>
-    /// BR-09: expires every Pending booking past its deadline. Returns how many.
-    /// BR-09: vence toda reserva Pendiente pasada de su plazo. Devuelve cuántas.
+    /// BR-09: expires every Pending booking past its deadline. BR-11: marks No-show every Confirmed booking
+    /// whose check-in window closed, and counts it on the member. Returns how many of each.
+    /// BR-09: vence toda reserva Pendiente pasada de su plazo. BR-11: marca No-show toda reserva Confirmada
+    /// cuya ventana de check-in cerró, y lo suma al miembro. Devuelve cuántas de cada una.
     /// </summary>
-    public int ExpireOverdue()
+    public SweepResult SweepOverdue()
     {
         var now = clock.GetUtcNow();
         lock (store.Gate)
@@ -309,7 +313,16 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
                 b.Expire(now);
             }
 
-            return overdue.Count;
+            var missed = store.Bookings
+                .Where(b => b.Status == BookingStatus.Confirmed && now > b.Interval.Start + Booking.CheckInClosesAfter)
+                .ToList();
+            foreach (var b in missed)
+            {
+                b.MarkNoShow(now);
+                store.Members[b.MemberId].RegisterNoShow();
+            }
+
+            return new SweepResult(overdue.Count, missed.Count);
         }
     }
 

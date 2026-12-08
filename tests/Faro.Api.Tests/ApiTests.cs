@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Faro.Api.Tests;
@@ -184,5 +185,28 @@ public sealed class ApiTests : IDisposable
         }
 
         status.ShouldBe("Expired");
+    }
+
+    [Fact]
+    public async Task Sweeper_marks_no_show_when_the_check_in_window_closes_and_counts_it_on_the_member()
+    {
+        var s = await _factory.SeedAsync(_http);
+        var created = await _http.PostAsJsonAsync($"{s.Url}/bookings", ApiFactory.Booking(s, s.Room, s.Member, 10), ApiFactory.Json);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        (await _http.PostAsync($"{s.Url}/bookings/{id}/confirm", null)).EnsureSuccessStatusCode();
+
+        // Booking starts Tuesday 10:00 local (13:00 UTC); the window closes 30 minutes later.
+        _factory.Clock.Advance(TimeSpan.FromHours(25) + TimeSpan.FromMinutes(31));
+
+        var status = "Confirmed";
+        for (var i = 0; i < 100 && status == "Confirmed"; i++)
+        {
+            await Task.Delay(50);
+            status = (await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}")).GetProperty("status").GetString();
+        }
+
+        status.ShouldBe("NoShow");
+        var store = _factory.Services.GetRequiredService<Faro.Api.Services.FaroStore>();
+        store.Members[new Faro.Domain.MemberId(s.Member)].NoShowCount.ShouldBe(1);
     }
 }

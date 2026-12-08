@@ -47,7 +47,7 @@ flowchart LR
 | Filters / Filtros | Spaces: `type`, `minCapacity`, `includeInactive`. Bookings (UC-14): `memberId`, `status`, `from` and `to` (on the start of the booking: `from` included, `to` excluded). | Simple and combinable; `from`/`to` mean "starts in this window". / Simples y combinables; `from`/`to` significan "empieza en esta ventana". |
 | Correlation / Correlación | `X-Correlation-Id` is accepted (letters, digits, `-`, `_`, `.`, up to 64) or generated, echoed in the response, added to Problem Details (`correlationId`) and to the logging scope with `TenantId`. | Follow one request across log lines; the id never carries free text. / Seguir una request entre líneas de log; el id no lleva texto libre. |
 | Pagination / Paginación | `page` (from 1) and `pageSize` (1 to 100, default 20); answer `{ items, page, pageSize, total }`. | Bounded responses. / Respuestas acotadas. |
-| Background / Segundo plano | `PendingBookingSweeper` expires Pending bookings after 15 min (BR-09). | The rule needs someone to apply it when nobody calls. / La regla necesita que alguien la aplique cuando nadie llama. |
+| Background / Segundo plano | `PendingBookingSweeper` expires Pending bookings after 15 min (BR-09) and marks No-show the Confirmed ones 30 min after the start without check-in (BR-11), counting it on the member. | The rule needs someone to apply it when nobody calls. / La regla necesita que alguien la aplique cuando nadie llama. |
 
 ## Status codes / Códigos de estado
 
