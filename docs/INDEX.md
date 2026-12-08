@@ -34,5 +34,5 @@ Status: current
 | `docs/access.template.md` | current | Template for `access.local.md`. / Plantilla de `access.local.md`. |
 | `docs/bootstrap.md` | current | New account or PC: what lives where and how to say "Levantá Faro". / Cuenta o PC nueva: qué vive dónde y cómo pedir "Levantá Faro". |
 | `docs/skills.md` | current | Project skills list. / Lista de skills. |
-| `private/` (not in git / fuera de git) | current | Local spec and roadmap copies + `SYNC.md` + `GAPS.md` (topics outside the roadmap / temas fuera del roadmap). / Copias locales de spec y roadmap + `SYNC.md`. |
+| `private/` (not in git / fuera de git) | current | Local spec and roadmap copies + `SYNC.md` + `GAPS.md` (topics outside the roadmap / temas fuera del roadmap) + `market-2026-12-08/` (stage 4 market data / datos de mercado de la etapa 4). / Copias locales de spec y roadmap + `SYNC.md`. |
 | `docs/archive/` | archived | Old material; do not read by default. / Material viejo; no leer por defecto. |
