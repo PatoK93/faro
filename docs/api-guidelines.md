@@ -47,6 +47,8 @@ flowchart LR
 
 ## Status codes / Códigos de estado
 
+**EN:** Approved by Patricio on 2026-12-08 (domain note 17): standing rule. **ES:** Aprobado por Patricio el 2026-12-08 (nota 17 de dominio): regla vigente.
+
 | Code | When / Cuándo |
 |---|---|
 | 200 / 201 | OK / created with `Location`. |
