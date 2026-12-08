@@ -40,8 +40,12 @@ flowchart LR
 | Concurrency / Concurrencia | Every read-modify-write holds `FaroStore.Gate`. | No double booking (BR-06) until step 6 moves it to the database. / Sin doble reserva (BR-06) hasta que el paso 6 lo lleve a la base. |
 | Options | `RateLimiting` and `Expiration` sections, validated at startup. | Fails fast on bad config. / Falla rápido con configuración mala. |
 | Logging | JSON console, `LoggerMessage` source generator, never personal data. | Machine readable; cheap when disabled. / Legible por máquinas; barato si está apagado. |
-| Rate limit | Fixed window per client IP, 429 + `Retry-After`. | Protects the API; per tenant limits come with identity (step 10). / Protege la API; límites por tenant llegan con identidad (paso 10). |
+| Rate limit | Fixed window per client IP (the client is identified by IP until identity arrives in step 10), 429 + `Retry-After`. | Protects the API; per tenant limits come with identity (step 10). / Protege la API; límites por tenant llegan con identidad (paso 10). |
 | Idempotency / Idempotencia | `POST .../bookings` accepts `Idempotency-Key`: same key and body replays the first answer (`Idempotency-Replayed: true`); same key with another body is 422. | A retried POST after a timeout must not book twice. / Un POST reintentado tras un timeout no debe reservar dos veces. |
+| Catalog / Catálogo (UC-10) | `PUT` edits name, capacity, rate, attributes (spaces) or name, address, hours (locations); `DELETE` is a logical delete (`Inactive`, 204): the item leaves default listings (`includeInactive=true` brings it back), takes no new bookings (409 `SpaceInactive` / `LocationInactive`) and keeps its existing bookings. Space type and location time zone never change. | History and bookings stay valid; the time zone anchors every booking. / El historial y las reservas siguen válidos; la zona horaria ancla toda reserva. |
+| Availability / Disponibilidad (UC-11) | `GET .../availability?date=&durationMinutes=&spaceId=` or `&type=` (exactly one). 30-minute start grid, local date of the location, answers in the location offset, sorted by start. Applies BR-01 to BR-07; not the member rules (BR-08, BR-10). | One predictable grid for clients (BR-02). / Una grilla predecible para los clientes (BR-02). |
+| Filters / Filtros | Spaces: `type`, `minCapacity`, `includeInactive`. Bookings (UC-14): `memberId`, `status`, `from` and `to` (on the start of the booking: `from` included, `to` excluded). | Simple and combinable; `from`/`to` mean "starts in this window". / Simples y combinables; `from`/`to` significan "empieza en esta ventana". |
+| Correlation / Correlación | `X-Correlation-Id` is accepted (letters, digits, `-`, `_`, `.`, up to 64) or generated, echoed in the response, added to Problem Details (`correlationId`) and to the logging scope with `TenantId`. | Follow one request across log lines; the id never carries free text. / Seguir una request entre líneas de log; el id no lleva texto libre. |
 | Pagination / Paginación | `page` (from 1) and `pageSize` (1 to 100, default 20); answer `{ items, page, pageSize, total }`. | Bounded responses. / Respuestas acotadas. |
 | Background / Segundo plano | `PendingBookingSweeper` expires Pending bookings after 15 min (BR-09). | The rule needs someone to apply it when nobody calls. / La regla necesita que alguien la aplique cuando nadie llama. |
 
@@ -52,11 +56,11 @@ flowchart LR
 | Code | When / Cuándo |
 |---|---|
 | 200 / 201 | OK / created with `Location`. |
-| 400 | Malformed body, failed validation, bad query. / Cuerpo mal formado, validación o query inválida. |
+| 400 | Malformed body, failed validation, bad query (for example `to` before `from`, or availability without exactly one of `spaceId`/`type`). / Cuerpo mal formado, validación o query inválida. |
 | 401 | Not authenticated. Not used yet (step 10). / Sin autenticar. Todavía no se usa (paso 10). |
 | 403 | Authenticated but not allowed: `TenantSuspended`, `MemberBlocked`, `CrossTenantOperation`. / Autenticado pero no permitido. |
 | 404 | Resource does not exist in this tenant (`NotFound`, `SpaceNotFound`, `LocationNotFound`). |
-| 409 | Valid request, but it clashes with the current state: `SpaceNotAvailable`, `MemberHasOverlappingBooking`, `SpaceUnderMaintenance`, `InvalidStateTransition`, `BookingExpired`, check-in window errors. / Pedido válido que choca con el estado actual. |
+| 409 | Valid request, but it clashes with the current state: `SpaceNotAvailable`, `MemberHasOverlappingBooking`, `SpaceUnderMaintenance`, `SpaceInactive`, `LocationInactive`, `InvalidStateTransition`, `BookingExpired`, check-in window errors. / Pedido válido que choca con el estado actual. |
 | 422 | Well formed, but breaks a business rule of the request itself: duration, opening hours, lead time, capacity, idempotency key reuse. / Bien formado pero rompe una regla del pedido mismo. |
 | 429 | Rate limit exceeded. |
 | 500 | Bug; the body never carries internal detail. / Bug; el cuerpo no lleva detalle interno. |
@@ -66,5 +70,5 @@ flowchart LR
 
 ## Known limits / Límites conocidos
 
-**EN:** In-memory data (lost on restart), no authentication (step 10), no pricing (step 3 is not part of this API yet), output caching, gRPC and GraphQL not built: see `private/GAPS.md`.
+**EN:** In-memory data (lost on restart), no authentication (step 10), no pricing (step 3 is not part of this API yet), no booking price in UC-12, output caching, gRPC and GraphQL not built: see `private/GAPS.md`. NFR-01 (availability p95 under 300 ms) is checked by a test on in-memory data with 40 spaces, not on a real database.
 **ES:** Datos en memoria (se pierden al reiniciar), sin autenticación (paso 10), sin precios (el paso 3 todavía no está en esta API), output caching, gRPC y GraphQL sin construir: ver `private/GAPS.md`.

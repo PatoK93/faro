@@ -21,7 +21,25 @@ Out of scope on purpose: real payments, real tax integrations, physical access c
 
 `src/Faro.Domain` is a plain class library with no database and no web layer. It implements the booking rules BR-01 to BR-12 plus tenant isolation (BR-40 to BR-42) and the booking lifecycle (Pending, Confirmed, CheckedIn, Completed, Expired, Cancelled, NoShow).
 
-`src/Faro.Api` (v0.5) exposes it over HTTP: tenants, locations, spaces, members and bookings (create, confirm, check-in, cancel, list). OpenAPI at `/openapi/v1.json`, validation, Problem Details, URL versioning, structured logging, rate limiting, idempotent booking creation and a background task that expires unconfirmed bookings. Data lives in memory until step 6. Conventions and the request journey diagram: [docs/api-guidelines.md](docs/api-guidelines.md). Try it with `src/Faro.Api/faro.http`.
+`src/Faro.Api` (v0.5) exposes it over HTTP: tenants, locations, spaces, members and bookings (create, confirm, check-in, cancel, list). OpenAPI at `/openapi/v1.json`, validation, Problem Details, URL versioning, structured logging, rate limiting, idempotent booking creation and a background task that expires unconfirmed bookings. Data lives in memory until step 6. Conventions and status codes: [docs/api-guidelines.md](docs/api-guidelines.md). Try it with `src/Faro.Api/faro.http`.
+
+Request journey / Recorrido de una request:
+
+```mermaid
+flowchart LR
+    C[Client] --> K[Kestrel]
+    K --> CO[Correlation id + log scope]
+    CO --> EX[Exception handler<br/>errors to Problem Details]
+    EX --> RL[Rate limiter<br/>429 when over the limit]
+    RL --> RT[Routing<br/>api/v1/tenants/...]
+    RT --> VB[Model binding +<br/>validation: 400]
+    VB --> H[Endpoint handler]
+    H --> S[FaroService scoped]
+    S --> D[BookingScheduler<br/>domain rules BR-xx]
+    D --> ST[FaroStore singleton<br/>under lock]
+```
+
+Covers UC-10 (catalog with edit, logical delete and filters), UC-11 (availability), UC-12 (create, confirm, cancel), UC-13 (expiry task) and UC-14 (bookings by member, status and date).
 
 Not yet: pricing (BR-20 to BR-28) and refunds (BR-30 to BR-34), a real database, authentication.
 

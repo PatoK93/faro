@@ -25,19 +25,22 @@ public sealed class Location
         Address = address;
         TimeZone = timeZone;
         OpeningHours = openingHours;
+        Status = LocationStatus.Active;
     }
 
     public LocationId Id { get; }
 
     public TenantId TenantId { get; }
 
-    public string Name { get; }
+    public string Name { get; private set; }
 
-    public string Address { get; }
+    public string Address { get; private set; }
 
     public TimeZoneInfo TimeZone { get; }
 
-    public OpeningHours OpeningHours { get; }
+    public OpeningHours OpeningHours { get; private set; }
+
+    public LocationStatus Status { get; private set; }
 
     /// <summary>
     /// True when the interval fits in one local day inside the opening hours (BR-04).
@@ -54,4 +57,27 @@ public sealed class Location
 
         return OpeningHours.Contains(start.DayOfWeek, TimeOnly.FromTimeSpan(start.TimeOfDay), TimeOnly.FromTimeSpan(end.TimeOfDay));
     }
+
+    /// <summary>
+    /// UC-10: edits the catalog data. The time zone does not change (it anchors every booking).
+    /// UC-10: edita los datos del catálogo. La zona horaria no cambia (ancla todas las reservas).
+    /// </summary>
+    public void Update(string name, string address, OpeningHours openingHours)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        ArgumentNullException.ThrowIfNull(openingHours);
+
+        Name = name;
+        Address = address;
+        OpeningHours = openingHours;
+    }
+
+    /// <summary>
+    /// UC-10: logical delete. Its spaces take no new bookings.
+    /// UC-10: baja lógica. Sus espacios no admiten reservas nuevas.
+    /// </summary>
+    public void Deactivate() => Status = LocationStatus.Inactive;
+
+    public void Activate() => Status = LocationStatus.Active;
 }

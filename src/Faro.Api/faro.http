@@ -104,5 +104,31 @@ Content-Type: application/json
 ### 404: unknown tenant
 GET {{host}}/api/v1/tenants/00000000-0000-0000-0000-000000000001
 
+### Catalog / Catálogo (UC-10)
+GET {{host}}/api/v1/tenants/{{tenantId}}/spaces?type=MeetingRoom&minCapacity=4
+
+###
+PUT {{host}}/api/v1/tenants/{{tenantId}}/spaces/{{spaceId}}
+Content-Type: application/json
+
+{ "name": "Room A (renovated)", "capacity": 8, "hourlyRate": 5500, "attributes": "Screen" }
+
+###
+GET {{host}}/api/v1/tenants/{{tenantId}}/locations
+
+###
+# Logical delete: 204, the space leaves the listing and takes no new bookings
+DELETE {{host}}/api/v1/tenants/{{tenantId}}/spaces/{{spaceId}}
+
+### Availability / Disponibilidad (UC-11): one space or every space of a type
+GET {{host}}/api/v1/tenants/{{tenantId}}/availability?spaceId={{spaceId}}&date=2027-01-12&durationMinutes=60
+
+###
+GET {{host}}/api/v1/tenants/{{tenantId}}/availability?type=MeetingRoom&date=2027-01-12&durationMinutes=120
+
+### My bookings by date / Mis reservas por fecha (UC-14)
+GET {{host}}/api/v1/tenants/{{tenantId}}/bookings?memberId={{memberId}}&from=2027-01-12T00:00:00-03:00&to=2027-01-13T00:00:00-03:00
+X-Correlation-Id: demo-trace-1
+
 ### OpenAPI document / Documento OpenAPI
 GET {{host}}/openapi/v1.json

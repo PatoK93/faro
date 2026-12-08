@@ -28,15 +28,67 @@ internal static class FaroEndpoints
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/locations/{l.Id}", l.ToResponse());
         }).WithName("AddLocation");
 
+        var locations = v1.MapGroup("/{tenantId:guid}/locations");
+
+        locations.MapGet("/", (Guid tenantId, FaroService s, bool includeInactive = false, [Range(1, int.MaxValue)] int page = 1, [Range(1, 100)] int pageSize = 20) =>
+        {
+            var (items, total) = s.ListLocations(tenantId, includeInactive, page, pageSize);
+            return TypedResults.Ok(new PagedResult<LocationResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
+        }).WithName("ListLocations");
+
+        locations.MapGet("/{locationId:guid}", (Guid tenantId, Guid locationId, FaroService s) =>
+            TypedResults.Ok(s.GetLocation(tenantId, locationId).ToResponse())).WithName("GetLocation");
+
+        locations.MapPut("/{locationId:guid}", (Guid tenantId, Guid locationId, UpdateLocationRequest r, FaroService s) =>
+            TypedResults.Ok(s.UpdateLocation(tenantId, locationId, r).ToResponse())).WithName("UpdateLocation");
+
+        locations.MapDelete("/{locationId:guid}", (Guid tenantId, Guid locationId, FaroService s) =>
+        {
+            s.DeactivateLocation(tenantId, locationId);
+            return TypedResults.NoContent();
+        }).WithName("DeactivateLocation").WithSummary("Logical delete / Baja lógica");
+
+        var spaces = v1.MapGroup("/{tenantId:guid}/spaces");
+
+        spaces.MapGet("/{spaceId:guid}", (Guid tenantId, Guid spaceId, FaroService s) =>
+            TypedResults.Ok(s.GetSpace(tenantId, spaceId).ToResponse())).WithName("GetSpace");
+
+        spaces.MapPut("/{spaceId:guid}", (Guid tenantId, Guid spaceId, UpdateSpaceRequest r, FaroService s) =>
+            TypedResults.Ok(s.UpdateSpace(tenantId, spaceId, r).ToResponse())).WithName("UpdateSpace");
+
+        spaces.MapDelete("/{spaceId:guid}", (Guid tenantId, Guid spaceId, FaroService s) =>
+        {
+            s.DeactivateSpace(tenantId, spaceId);
+            return TypedResults.NoContent();
+        }).WithName("DeactivateSpace").WithSummary("Logical delete / Baja lógica");
+
+        v1.MapGet("/{tenantId:guid}/availability", (
+            Guid tenantId,
+            FaroService s,
+            DateOnly date,
+            Guid? spaceId,
+            SpaceType? type,
+            [Range(30, 480)] int durationMinutes = 60) =>
+            TypedResults.Ok(s.Availability(tenantId, spaceId, type, date, durationMinutes)))
+            .WithName("Availability")
+            .WithSummary("Free slots for a space or a type on a local date / Franjas libres de un espacio o tipo en una fecha local");
+
         v1.MapPost("/{tenantId:guid}/spaces", (Guid tenantId, CreateSpaceRequest r, FaroService s) =>
         {
             var sp = s.AddSpace(tenantId, r);
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/spaces/{sp.Id}", sp.ToResponse());
         }).WithName("AddSpace");
 
-        v1.MapGet("/{tenantId:guid}/spaces", (Guid tenantId, FaroService s, [Range(1, int.MaxValue)] int page = 1, [Range(1, 100)] int pageSize = 20) =>
+        v1.MapGet("/{tenantId:guid}/spaces", (
+            Guid tenantId,
+            FaroService s,
+            SpaceType? type,
+            [Range(1, 500)] int? minCapacity,
+            bool includeInactive = false,
+            [Range(1, int.MaxValue)] int page = 1,
+            [Range(1, 100)] int pageSize = 20) =>
         {
-            var (items, total) = s.ListSpaces(tenantId, page, pageSize);
+            var (items, total) = s.ListSpaces(tenantId, type, minCapacity, includeInactive, page, pageSize);
             return TypedResults.Ok(new PagedResult<SpaceResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
         }).WithName("ListSpaces");
 
@@ -60,9 +112,17 @@ internal static class FaroEndpoints
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/bookings/{booking.Id}", booking);
         }).WithName("CreateBooking").WithSummary("Create a pending booking; optional Idempotency-Key header / Crear reserva pendiente; cabecera Idempotency-Key opcional");
 
-        bookings.MapGet("/", (Guid tenantId, FaroService s, BookingStatus? status, [Range(1, int.MaxValue)] int page = 1, [Range(1, 100)] int pageSize = 20) =>
+        bookings.MapGet("/", (
+            Guid tenantId,
+            FaroService s,
+            Guid? memberId,
+            BookingStatus? status,
+            DateTimeOffset? from,
+            DateTimeOffset? to,
+            [Range(1, int.MaxValue)] int page = 1,
+            [Range(1, 100)] int pageSize = 20) =>
         {
-            var (items, total) = s.ListBookings(tenantId, status, page, pageSize);
+            var (items, total) = s.ListBookings(tenantId, memberId, status, from, to, page, pageSize);
             return TypedResults.Ok(new PagedResult<BookingResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
         }).WithName("ListBookings");
 

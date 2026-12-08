@@ -42,10 +42,11 @@ public sealed class BookingScheduler(TimeProvider clock)
 
         EnsureSameTenant(tenant, member.TenantId);
         EnsureTenantActive(tenant);
-        EnsureNotInMaintenance(space);
+        var location = tenant.GetLocation(space.LocationId);
+        EnsureBookable(space, location);
         EnsureMemberNotBlocked(member, now);
         EnsureDuration(space, request.Interval);
-        EnsureOpen(tenant.GetLocation(space.LocationId), request.Interval);
+        EnsureOpen(location, request.Interval);
         EnsureLeadTime(request.Interval, now);
         EnsureCapacity(space, request.Attendees);
         EnsureSpaceFree(tenant, space, request.Interval, bookingsOfSpace, now, ignore: null);
@@ -71,11 +72,56 @@ public sealed class BookingScheduler(TimeProvider clock)
         EnsureTenantActive(tenant);
 
         var space = tenant.GetSpace(booking.SpaceId);
-        EnsureNotInMaintenance(space);
+        EnsureBookable(space, tenant.GetLocation(space.LocationId));
         EnsureMemberNotBlocked(member, now);
         EnsureSpaceFree(tenant, space, booking.Interval, bookingsOfSpace, now, ignore: booking.Id);
 
         booking.Confirm(now);
+    }
+
+    /// <summary>
+    /// UC-11: free start times of one space on a local date for a given duration, on a 30-minute grid,
+    /// applying BR-01 to BR-07 (not the member rules). Sorted by start. An invalid duration throws.
+    /// UC-11: horarios de inicio libres de un espacio en una fecha local para una duración dada, en grilla de 30 minutos,
+    /// aplicando BR-01 a BR-07 (sin las reglas del miembro). Ordenados por inicio. Una duración inválida lanza error.
+    /// </summary>
+    public IReadOnlyList<TimeInterval> FreeSlots(
+        Tenant tenant, SpaceId spaceId, DateOnly localDate, TimeSpan duration, IEnumerable<Booking> bookingsOfSpace)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(bookingsOfSpace);
+
+        var now = clock.GetUtcNow();
+        var space = tenant.GetSpace(spaceId);
+        var location = tenant.GetLocation(space.LocationId);
+        EnsureTenantActive(tenant);
+        EnsureBookable(space, location);
+        EnsureDurationValue(space, duration);
+
+        var others = bookingsOfSpace.ToList();
+        var slots = new List<TimeInterval>();
+        var first = localDate.ToDateTime(TimeOnly.MinValue);
+        var last = first.AddDays(1);
+        for (var local = first; local < last; local = local.AddMinutes(Slot.TotalMinutes))
+        {
+            // Skips local times that do not exist (clock change). / Saltea horas locales que no existen (cambio de horario).
+            if (location.TimeZone.IsInvalidTime(local))
+            {
+                continue;
+            }
+
+            var start = new DateTimeOffset(local, location.TimeZone.GetUtcOffset(local));
+            var interval = new TimeInterval(start, start + duration);
+            if (location.IsOpenDuring(interval)
+                && interval.Start >= now + MinLeadTime
+                && interval.Start <= now + MaxLeadTime
+                && IsSpaceFree(tenant, space, interval, others, now))
+            {
+                slots.Add(interval);
+            }
+        }
+
+        return slots;
     }
 
     private static void EnsureSameTenant(Tenant tenant, TenantId other)
@@ -94,8 +140,18 @@ public sealed class BookingScheduler(TimeProvider clock)
         }
     }
 
-    private static void EnsureNotInMaintenance(Space space)
+    private static void EnsureBookable(Space space, Location location)
     {
+        if (location.Status == LocationStatus.Inactive)
+        {
+            throw new DomainException(DomainErrorCode.LocationInactive, "UC-10", "The location was deactivated and takes no new bookings.");
+        }
+
+        if (space.Status == SpaceStatus.Inactive)
+        {
+            throw new DomainException(DomainErrorCode.SpaceInactive, "UC-10", "The space was deactivated and takes no new bookings.");
+        }
+
         if (space.Status == SpaceStatus.UnderMaintenance)
         {
             throw new DomainException(DomainErrorCode.SpaceUnderMaintenance, "BR-07", "The space is under maintenance.");
@@ -110,9 +166,10 @@ public sealed class BookingScheduler(TimeProvider clock)
         }
     }
 
-    private static void EnsureDuration(Space space, TimeInterval interval)
+    private static void EnsureDuration(Space space, TimeInterval interval) => EnsureDurationValue(space, interval.Duration);
+
+    private static void EnsureDurationValue(Space space, TimeSpan duration)
     {
-        var duration = interval.Duration;
         if (duration < Slot || duration.Ticks % Slot.Ticks != 0)
         {
             throw new DomainException(DomainErrorCode.InvalidDuration, "BR-02", "Duration must be at least 30 minutes and a multiple of 30.");
@@ -169,19 +226,23 @@ public sealed class BookingScheduler(TimeProvider clock)
     private static void EnsureSpaceFree(
         Tenant tenant, Space space, TimeInterval interval, IEnumerable<Booking> others, DateTimeOffset now, BookingId? ignore)
     {
+        if (!IsSpaceFree(tenant, space, interval, others, now, ignore))
+        {
+            throw new DomainException(DomainErrorCode.SpaceNotAvailable, "BR-06", "The space is not available at that time.");
+        }
+    }
+
+    private static bool IsSpaceFree(
+        Tenant tenant, Space space, TimeInterval interval, IEnumerable<Booking> others, DateTimeOffset now, BookingId? ignore = null)
+    {
         var buffer = space.IsMeetingRoom ? tenant.CleaningBuffer : TimeSpan.Zero;
         var wanted = interval.ExtendEnd(buffer);
 
-        var clash = others.Any(b =>
+        return !others.Any(b =>
             b.SpaceId == space.Id
             && b.Id != ignore
             && b.IsActiveAt(now)
             && b.Interval.ExtendEnd(buffer).Overlaps(wanted));
-
-        if (clash)
-        {
-            throw new DomainException(DomainErrorCode.SpaceNotAvailable, "BR-06", "The space is not available at that time.");
-        }
     }
 
     // BR-08: a member cannot hold two overlapping active bookings, even in different spaces.
