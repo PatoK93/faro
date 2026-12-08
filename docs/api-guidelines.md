@@ -70,5 +70,5 @@ flowchart LR
 
 ## Known limits / Límites conocidos
 
-**EN:** In-memory data (lost on restart), no authentication (step 10), no pricing (step 3 is not part of this API yet), output caching, gRPC and GraphQL not built: see `private/GAPS.md`. NFR-01 (availability p95 under 300 ms) is checked by a test on in-memory data with 40 spaces, not on a real database.
-**ES:** Datos en memoria (se pierden al reiniciar), sin autenticación (paso 10), sin precios (el paso 3 todavía no está en esta API), output caching, gRPC y GraphQL sin construir: ver `private/GAPS.md`.
+**EN:** In-memory data (lost on restart), no authentication (step 10), output caching, gRPC and GraphQL not built: see `private/GAPS.md`. NFR-01 (availability p95 under 300 ms) is checked by a test on in-memory data with 40 spaces, not on a real database.
+**ES:** Datos en memoria (se pierden al reiniciar), sin autenticación (paso 10), output caching, gRPC y GraphQL sin construir: ver `private/GAPS.md`.
