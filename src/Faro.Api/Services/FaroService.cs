@@ -54,6 +54,46 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
         }
     }
 
+    public (IReadOnlyList<Location> Items, int Total) ListLocations(Guid tenantId, bool includeInactive, int page, int pageSize)
+    {
+        lock (store.Gate)
+        {
+            var all = Find(tenantId).Locations.Where(l => includeInactive || l.Status == LocationStatus.Active).ToList();
+            return ([.. all.Skip((page - 1) * pageSize).Take(pageSize)], all.Count);
+        }
+    }
+
+    public Location GetLocation(Guid tenantId, Guid locationId)
+    {
+        lock (store.Gate)
+        {
+            return Find(tenantId).GetLocation(new LocationId(locationId));
+        }
+    }
+
+    public Location UpdateLocation(Guid tenantId, Guid locationId, UpdateLocationRequest r)
+    {
+        if (r.Close <= r.Open)
+        {
+            throw new BadHttpRequestException("Close must be after Open.");
+        }
+
+        lock (store.Gate)
+        {
+            var location = Find(tenantId).GetLocation(new LocationId(locationId));
+            location.Update(r.Name, r.Address, OpeningHours.Uniform(r.OpenDays, r.Open, r.Close));
+            return location;
+        }
+    }
+
+    public void DeactivateLocation(Guid tenantId, Guid locationId)
+    {
+        lock (store.Gate)
+        {
+            Find(tenantId).GetLocation(new LocationId(locationId)).Deactivate();
+        }
+    }
+
     public Space AddSpace(Guid tenantId, CreateSpaceRequest r)
     {
         lock (store.Gate)
@@ -62,12 +102,81 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
         }
     }
 
-    public (IReadOnlyList<Space> Items, int Total) ListSpaces(Guid tenantId, int page, int pageSize)
+    public (IReadOnlyList<Space> Items, int Total) ListSpaces(
+        Guid tenantId, SpaceType? type, int? minCapacity, bool includeInactive, int page, int pageSize)
     {
         lock (store.Gate)
         {
-            var all = Find(tenantId).Spaces;
+            var all = Find(tenantId).Spaces
+                .Where(sp => (type is null || sp.Type == type)
+                    && (minCapacity is null || sp.Capacity >= minCapacity)
+                    && (includeInactive || sp.Status != SpaceStatus.Inactive))
+                .ToList();
             return ([.. all.Skip((page - 1) * pageSize).Take(pageSize)], all.Count);
+        }
+    }
+
+    public Space GetSpace(Guid tenantId, Guid spaceId)
+    {
+        lock (store.Gate)
+        {
+            return Find(tenantId).GetSpace(new SpaceId(spaceId));
+        }
+    }
+
+    public Space UpdateSpace(Guid tenantId, Guid spaceId, UpdateSpaceRequest r)
+    {
+        lock (store.Gate)
+        {
+            var space = Find(tenantId).GetSpace(new SpaceId(spaceId));
+            space.Update(r.Name, r.Capacity, r.HourlyRate, r.Attributes);
+            return space;
+        }
+    }
+
+    public void DeactivateSpace(Guid tenantId, Guid spaceId)
+    {
+        lock (store.Gate)
+        {
+            Find(tenantId).GetSpace(new SpaceId(spaceId)).Deactivate();
+        }
+    }
+
+    /// <summary>
+    /// UC-11: free slots for one space, or for every active space of a type, on a local date.
+    /// UC-11: franjas libres de un espacio, o de todos los espacios activos de un tipo, en una fecha local.
+    /// </summary>
+    public AvailabilityResponse Availability(Guid tenantId, Guid? spaceId, SpaceType? type, DateOnly date, int durationMinutes)
+    {
+        if ((spaceId is null) == (type is null))
+        {
+            throw new BadHttpRequestException("Give exactly one of spaceId or type.");
+        }
+
+        lock (store.Gate)
+        {
+            var tenant = Find(tenantId);
+            var spaces = spaceId is { } id
+                ? [tenant.GetSpace(new SpaceId(id))]
+                : tenant.Spaces
+                    .Where(sp => sp.Type == type
+                        && sp.Status == SpaceStatus.Active
+                        && tenant.GetLocation(sp.LocationId).Status == LocationStatus.Active)
+                    .ToList();
+
+            var duration = TimeSpan.FromMinutes(durationMinutes);
+            var result = new List<SpaceAvailabilityResponse>();
+            foreach (var space in spaces)
+            {
+                var zone = tenant.GetLocation(space.LocationId).TimeZone;
+                var booked = store.Bookings.Where(b => b.TenantId == tenant.Id && b.SpaceId == space.Id);
+                var slots = scheduler.FreeSlots(tenant, space.Id, date, duration, booked)
+                    .Select(i => new SlotResponse(TimeZoneInfo.ConvertTime(i.Start, zone), TimeZoneInfo.ConvertTime(i.End, zone)))
+                    .ToList();
+                result.Add(new SpaceAvailabilityResponse(space.Id.Value, space.Name, space.LocationId.Value, zone.Id, slots));
+            }
+
+            return new AvailabilityResponse(date, durationMinutes, result);
         }
     }
 
@@ -130,13 +239,23 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
         }
     }
 
-    public (IReadOnlyList<Booking> Items, int Total) ListBookings(Guid tenantId, BookingStatus? status, int page, int pageSize)
+    public (IReadOnlyList<Booking> Items, int Total) ListBookings(
+        Guid tenantId, Guid? memberId, BookingStatus? status, DateTimeOffset? from, DateTimeOffset? to, int page, int pageSize)
     {
+        if (from is { } f && to is { } t && t <= f)
+        {
+            throw new BadHttpRequestException("'to' must be after 'from'.");
+        }
+
         lock (store.Gate)
         {
             var tenant = Find(tenantId);
             var all = store.Bookings
-                .Where(b => b.TenantId == tenant.Id && (status is null || b.Status == status))
+                .Where(b => b.TenantId == tenant.Id
+                    && (memberId is null || b.MemberId.Value == memberId)
+                    && (status is null || b.Status == status)
+                    && (from is null || b.Interval.Start >= from)
+                    && (to is null || b.Interval.Start < to))
                 .OrderBy(b => b.Interval.Start)
                 .ToList();
             return ([.. all.Skip((page - 1) * pageSize).Take(pageSize)], all.Count);

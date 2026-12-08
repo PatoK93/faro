@@ -32,7 +32,13 @@ builder.Services.AddHostedService<PendingBookingSweeper>();
 
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
-    c.ProblemDetails.Extensions["traceId"] = c.HttpContext.TraceIdentifier);
+    {
+        c.ProblemDetails.Extensions["traceId"] = c.HttpContext.TraceIdentifier;
+        if (c.HttpContext.Items[CorrelationMiddleware.ItemKey] is string correlationId)
+        {
+            c.ProblemDetails.Extensions["correlationId"] = correlationId;
+        }
+    });
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 
 builder.Services.AddApiVersioning(o =>
@@ -70,6 +76,7 @@ var app = builder.Build();
 
 // Pipeline order matters: errors first, then limits, then endpoints.
 // El orden del pipeline importa: primero errores, después límites, después endpoints.
+app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();

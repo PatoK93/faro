@@ -37,19 +37,19 @@ public sealed class Space
 
     public LocationId LocationId { get; }
 
-    public string Name { get; }
+    public string Name { get; private set; }
 
     public SpaceType Type { get; }
 
-    public int Capacity { get; }
+    public int Capacity { get; private set; }
 
     /// <summary>
     /// Base hourly rate, VAT excluded, in the tenant currency.
     /// Tarifa base por hora, sin IVA, en la moneda del tenant.
     /// </summary>
-    public decimal HourlyRate { get; }
+    public decimal HourlyRate { get; private set; }
 
-    public SpaceAttributes Attributes { get; }
+    public SpaceAttributes Attributes { get; private set; }
 
     public SpaceStatus Status { get; private set; }
 
@@ -58,4 +58,28 @@ public sealed class Space
     public void StartMaintenance() => Status = SpaceStatus.UnderMaintenance;
 
     public void EndMaintenance() => Status = SpaceStatus.Active;
+
+    /// <summary>
+    /// UC-10: edits the catalog data. Type and location do not change; existing bookings keep their data.
+    /// UC-10: edita los datos del catálogo. El tipo y la sede no cambian; las reservas existentes conservan sus datos.
+    /// </summary>
+    public void Update(string name, int capacity, decimal hourlyRate, SpaceAttributes attributes)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(hourlyRate);
+
+        Name = name;
+        Capacity = capacity;
+        HourlyRate = hourlyRate;
+        Attributes = attributes;
+    }
+
+    /// <summary>
+    /// UC-10: logical delete. Bookings already made stay as they are.
+    /// UC-10: baja lógica. Las reservas ya hechas quedan como están.
+    /// </summary>
+    public void Deactivate() => Status = SpaceStatus.Inactive;
+
+    public void Activate() => Status = SpaceStatus.Active;
 }

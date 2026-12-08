@@ -18,6 +18,7 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
         {
             DomainException d => FromDomain(d),
             NotFoundException n => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Resource not found", Detail = n.Message, Type = "urn:faro:problem:not-found" },
+            BadHttpRequestException b => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "Bad request", Detail = b.Message, Type = "urn:faro:problem:bad-request" },
             IdempotencyKeyReuseException i => new ProblemDetails { Status = StatusCodes.Status422UnprocessableEntity, Title = "Idempotency key reused", Detail = i.Message, Type = "urn:faro:problem:idempotency-key-reuse" },
             _ => null,
         };
@@ -46,6 +47,8 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
         DomainErrorCode.SpaceNotAvailable
             or DomainErrorCode.MemberHasOverlappingBooking
             or DomainErrorCode.SpaceUnderMaintenance
+            or DomainErrorCode.SpaceInactive
+            or DomainErrorCode.LocationInactive
             or DomainErrorCode.BookingExpired
             or DomainErrorCode.InvalidStateTransition
             or DomainErrorCode.CheckInTooEarly

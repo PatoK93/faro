@@ -23,12 +23,25 @@ public sealed record CreateLocationRequest(
     TimeOnly Open,
     TimeOnly Close);
 
-public sealed record LocationResponse(Guid Id, string Name, string Address, string TimeZone);
+public sealed record UpdateLocationRequest(
+    [property: Required, StringLength(100)] string Name,
+    [property: Required, StringLength(200)] string Address,
+    [property: Required, MinLength(1)] System.Collections.ObjectModel.Collection<DayOfWeek> OpenDays,
+    TimeOnly Open,
+    TimeOnly Close);
+
+public sealed record LocationResponse(Guid Id, string Name, string Address, string TimeZone, LocationStatus Status);
 
 public sealed record CreateSpaceRequest(
     Guid LocationId,
     [property: Required, StringLength(100)] string Name,
     SpaceType Type,
+    [property: Range(1, 500)] int Capacity,
+    [property: Range(0, 1_000_000)] decimal HourlyRate,
+    SpaceAttributes Attributes = SpaceAttributes.None);
+
+public sealed record UpdateSpaceRequest(
+    [property: Required, StringLength(100)] string Name,
     [property: Range(1, 500)] int Capacity,
     [property: Range(0, 1_000_000)] decimal HourlyRate,
     SpaceAttributes Attributes = SpaceAttributes.None);
@@ -63,6 +76,13 @@ public sealed record BookingResponse(
     DateTimeOffset ExpiresAt,
     string? CancellationReason);
 
+public sealed record SlotResponse(DateTimeOffset Start, DateTimeOffset End);
+
+/// <summary>Free slots of one space, in the time zone of its location. / Franjas libres de un espacio, en la zona horaria de su sede.</summary>
+public sealed record SpaceAvailabilityResponse(Guid SpaceId, string SpaceName, Guid LocationId, string TimeZone, IReadOnlyList<SlotResponse> Slots);
+
+public sealed record AvailabilityResponse(DateOnly Date, int DurationMinutes, IReadOnlyList<SpaceAvailabilityResponse> Spaces);
+
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
 
 internal static class Mapping
@@ -70,7 +90,7 @@ internal static class Mapping
     public static TenantResponse ToResponse(this Tenant t) =>
         new(t.Id.Value, t.Name, t.Currency, t.VatRate, (int)t.CleaningBuffer.TotalMinutes, t.Status);
 
-    public static LocationResponse ToResponse(this Location l) => new(l.Id.Value, l.Name, l.Address, l.TimeZone.Id);
+    public static LocationResponse ToResponse(this Location l) => new(l.Id.Value, l.Name, l.Address, l.TimeZone.Id, l.Status);
 
     public static SpaceResponse ToResponse(this Space s) =>
         new(s.Id.Value, s.LocationId.Value, s.Name, s.Type, s.Capacity, s.HourlyRate, s.Attributes, s.Status);

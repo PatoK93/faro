@@ -31,6 +31,10 @@ public enum DomainErrorCode
     InvalidStateTransition,
     SpaceNotFound,
     LocationNotFound,
+
+    // Catalog (UC-10) / Catálogo (UC-10)
+    SpaceInactive,
+    LocationInactive,
 }
 
 /// <summary>

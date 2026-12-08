@@ -25,6 +25,17 @@ public enum SpaceStatus
 {
     Active,
     UnderMaintenance,
+
+    /// <summary>Logical delete (UC-10): kept for history, takes no new bookings. / Baja lógica (UC-10): se conserva por historial, no admite reservas nuevas.</summary>
+    Inactive,
+}
+
+public enum LocationStatus
+{
+    Active,
+
+    /// <summary>Logical delete (UC-10). / Baja lógica (UC-10).</summary>
+    Inactive,
 }
 
 [Flags]
