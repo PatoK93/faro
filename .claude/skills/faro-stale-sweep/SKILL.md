@@ -10,4 +10,5 @@ description: Sweep and tag stale docs and code in Faro when a roadmap step close
 3. Code: add `[Obsolete]` and a `DEPRECATED(<step> → <replacement>)` comment (bilingual); remove dead code when no consumer remains. / Código: marcar o borrar lo muerto.
 4. Split files that grew large into focused ones. / Partir archivos que crecieron.
 5. Update `docs/INDEX.md` (status and summary per file). / Actualizar el índice.
-6. Run `dotnet build` and `dotnet test`; open a PR via `faro-change-flow`. / Build, tests y PR.
+6. Update `private/GAPS.md` (tick topics seen, add topics left uncovered), the roadmap (artifact, `.txt`, PDF) and "Paso actual" in `AGENTS.md` (premise 8). / Actualizar `private/GAPS.md`, el roadmap (artifact, `.txt`, PDF) y "Paso actual" en `AGENTS.md` (premisa 8).
+7. Run `dotnet build` and `dotnet test`; open a PR via `faro-change-flow`. / Build, tests y PR.
