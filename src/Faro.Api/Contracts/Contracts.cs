@@ -56,6 +56,14 @@ public sealed record CreateMemberRequest(
 
 public sealed record MemberResponse(Guid Id, string Name, string Email, Guid? PlanId, int NoShowCount, DateTimeOffset? BlockedUntil);
 
+/// <summary>Tenant cancellation policy tiers in hours (BR-30). / Tramos de la política de cancelación del tenant en horas (BR-30).</summary>
+public sealed record CancellationPolicyRequest(
+    [property: Range(0, 8760)] decimal FullRefundBeyondHours,
+    [property: Range(0, 8760)] decimal PartialRefundFromHours,
+    [property: Range(0, 1)] decimal PartialRate);
+
+public sealed record CancellationPolicyResponse(decimal FullRefundBeyondHours, decimal PartialRefundFromHours, decimal PartialRate);
+
 public sealed record UnblockMemberRequest([property: Required, StringLength(200)] string Reason);
 
 public sealed record CreatePlanRequest(
@@ -146,6 +154,9 @@ internal static class Mapping
         new(s.Id.Value, s.LocationId.Value, s.Name, s.Type, s.Capacity, s.HourlyRate, s.Attributes, s.Status);
 
     public static MemberResponse ToResponse(this Member m) => new(m.Id.Value, m.Name, m.Email, m.PlanId?.Value, m.NoShowCount, m.BlockedUntil);
+
+    public static CancellationPolicyResponse ToResponse(this CancellationPolicy p) =>
+        new((decimal)p.FullRefundBeyond.TotalHours, (decimal)p.PartialRefundFrom.TotalHours, p.PartialRate);
 
     public static RefundResponse ToResponse(this RefundDecision r) => new(r.Rate, r.Amount, r.Rule, r.Explanation);
 

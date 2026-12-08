@@ -103,6 +103,12 @@ Content-Type: application/json
 
 { "reason": "Maintenance", "initiator": "Operator", "operatorReason": "Maintenance" }
 
+### 9e. Tenant cancellation policy (BR-30)
+PUT {{host}}/api/v1/tenants/{{tenantId}}/cancellation-policy
+Content-Type: application/json
+
+{ "fullRefundBeyondHours": 24, "partialRefundFromHours": 2, "partialRate": 0.5 }
+
 ### 9d. Lift a no-show block
 POST {{host}}/api/v1/tenants/{{tenantId}}/members/{{memberId}}/unblock
 Content-Type: application/json

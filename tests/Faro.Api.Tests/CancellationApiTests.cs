@@ -91,6 +91,33 @@ public sealed class CancellationApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Tenant_policy_has_defaults_can_be_changed_and_drives_the_refund()
+    {
+        var s = await _factory.SeedAsync(_http);
+        var defaults = await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/cancellation-policy");
+        defaults.GetProperty("fullRefundBeyondHours").GetDecimal().ShouldBe(24m);
+        defaults.GetProperty("partialRate").GetDecimal().ShouldBe(0.5m);
+
+        (await _http.PutAsJsonAsync($"{s.Url}/cancellation-policy", new { fullRefundBeyondHours = 48, partialRefundFromHours = 4, partialRate = 0.3 }, ApiFactory.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var id = await ConfirmedBoothAsync(s, s.Member); // 25 h of notice: now in the partial tier
+        var preview = await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}/refund-preview");
+        preview.GetProperty("amount").GetDecimal().ShouldBe(348.48m);
+    }
+
+    [Fact]
+    public async Task Invalid_tenant_policy_is_a_400()
+    {
+        var s = await _factory.SeedAsync(_http);
+
+        (await _http.PutAsJsonAsync($"{s.Url}/cancellation-policy", new { fullRefundBeyondHours = 2, partialRefundFromHours = 2, partialRate = 0.5 }, ApiFactory.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await _http.PutAsJsonAsync($"{s.Url}/cancellation-policy", new { fullRefundBeyondHours = 24, partialRefundFromHours = 2, partialRate = 1.5 }, ApiFactory.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Unblock_needs_a_reason_and_clears_the_block()
     {
         var s = await _factory.SeedAsync(_http);

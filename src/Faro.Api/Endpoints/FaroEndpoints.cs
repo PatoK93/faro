@@ -92,6 +92,15 @@ internal static class FaroEndpoints
             return TypedResults.Ok(new PagedResult<SpaceResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
         }).WithName("ListSpaces");
 
+        v1.MapGet("/{tenantId:guid}/cancellation-policy", (Guid tenantId, FaroService s) =>
+            TypedResults.Ok(s.GetCancellationPolicy(tenantId).ToResponse()))
+            .WithName("GetCancellationPolicy");
+
+        v1.MapPut("/{tenantId:guid}/cancellation-policy", (Guid tenantId, CancellationPolicyRequest r, FaroService s) =>
+            TypedResults.Ok(s.SetCancellationPolicy(tenantId, r).ToResponse()))
+            .WithName("SetCancellationPolicy")
+            .WithSummary("Set the refund tiers of the tenant / Definir los tramos de reembolso del tenant");
+
         v1.MapPost("/{tenantId:guid}/plans", (Guid tenantId, CreatePlanRequest r, FaroService s) =>
         {
             var p = s.AddPlan(tenantId, r);

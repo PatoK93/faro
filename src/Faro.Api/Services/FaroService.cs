@@ -182,6 +182,31 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
         }
     }
 
+    public CancellationPolicy GetCancellationPolicy(Guid tenantId)
+    {
+        lock (store.Gate)
+        {
+            return Find(tenantId).CancellationPolicy;
+        }
+    }
+
+    /// <summary>BR-30: the tenant sets its refund tiers. / BR-30: el tenant define sus tramos de reembolso.</summary>
+    public CancellationPolicy SetCancellationPolicy(Guid tenantId, CancellationPolicyRequest r)
+    {
+        if (r.FullRefundBeyondHours <= r.PartialRefundFromHours)
+        {
+            throw new BadHttpRequestException("FullRefundBeyondHours must be greater than PartialRefundFromHours.");
+        }
+
+        var policy = new CancellationPolicy(
+            TimeSpan.FromHours((double)r.FullRefundBeyondHours), TimeSpan.FromHours((double)r.PartialRefundFromHours), r.PartialRate);
+        lock (store.Gate)
+        {
+            Find(tenantId).ChangeCancellationPolicy(policy);
+            return policy;
+        }
+    }
+
     public Plan AddPlan(Guid tenantId, CreatePlanRequest r)
     {
         if (r.IncludedRoomHours % 0.5m != 0)
