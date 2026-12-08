@@ -21,6 +21,7 @@ public enum DomainErrorCode
     CheckInTooEarly,              // BR-11
     CheckInWindowClosed,          // BR-11
     CapacityExceeded,             // BR-12
+    InvalidAttendees,             // BR-12
 
     // Multi-tenant
     CrossTenantOperation,         // BR-40

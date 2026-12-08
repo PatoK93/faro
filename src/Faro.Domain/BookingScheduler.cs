@@ -214,7 +214,11 @@ public sealed class BookingScheduler(TimeProvider clock)
 
     private static void EnsureCapacity(Space space, int attendees)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(attendees, 1);
+        if (attendees < 1)
+        {
+            throw new DomainException(DomainErrorCode.InvalidAttendees, "BR-12", "A booking needs at least 1 attendee.");
+        }
+
         if (space.IsMeetingRoom && attendees > space.Capacity)
         {
             throw new DomainException(DomainErrorCode.CapacityExceeded, "BR-12", $"The room holds at most {space.Capacity} attendees.");
