@@ -17,14 +17,17 @@ In scope across all releases: tenants and locations, space catalog, availability
 
 Out of scope on purpose: real payments, real tax integrations, physical access control, a native mobile app, full accounting.
 
-## Current state: roadmap step 2, pure domain library
+## Current state: roadmap step 5, REST API on the domain library
 
 `src/Faro.Domain` is a plain class library with no database and no web layer. It implements the booking rules BR-01 to BR-12 plus tenant isolation (BR-40 to BR-42) and the booking lifecycle (Pending, Confirmed, CheckedIn, Completed, Expired, Cancelled, NoShow).
 
-Not yet: pricing (BR-20 to BR-28) and refunds (BR-30 to BR-34), which arrive with the next release.
+`src/Faro.Api` (v0.5) exposes it over HTTP: tenants, locations, spaces, members and bookings (create, confirm, check-in, cancel, list). OpenAPI at `/openapi/v1.json`, validation, Problem Details, URL versioning, structured logging, rate limiting, idempotent booking creation and a background task that expires unconfirmed bookings. Data lives in memory until step 6. Conventions and the request journey diagram: [docs/api-guidelines.md](docs/api-guidelines.md). Try it with `src/Faro.Api/faro.http`.
+
+Not yet: pricing (BR-20 to BR-28) and refunds (BR-30 to BR-34), a real database, authentication.
 
 ```powershell
 dotnet test
+dotnet run --project src/Faro.Api
 ```
 
 ## Release map
@@ -51,7 +54,9 @@ Each release matches a step of the learning roadmap.
 
 ```
 src/Faro.Domain          Pure domain library
+src/Faro.Api             ASP.NET Core minimal API (v0.5)
 tests/Faro.Domain.Tests  xUnit v3 + Shouldly
+tests/Faro.Api.Tests     In-memory HTTP tests (WebApplicationFactory)
 docs/                    ADRs, design notes, AI workflow
 services/                Python AI services (later)
 ```
@@ -66,7 +71,7 @@ Mandatory for every session, human or AI (full text in `AGENTS.md`): bilingual d
 
 ## Resumen en español
 
-Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: biblioteca de dominio pura (paso 2 del roadmap) con las reglas de reserva BR-01 a BR-12 y aislamiento por tenant. Precios y reembolsos llegan en el paso 3. Para correr los tests: `dotnet test`.
+Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: API REST (paso 5 del roadmap, `src/Faro.Api`) sobre la biblioteca de dominio, con OpenAPI, validación, Problem Details, versionado, rate limiting e idempotencia; datos en memoria hasta el paso 6. Convenciones y diagrama del recorrido de una request en `docs/api-guidelines.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
 
 Premisas obligatorias para toda sesión (texto completo en `AGENTS.md`): documentación en inglés y español; spec y código consistentes; accesos por `access.local.md` (ignorado por git) y login de cada CLI; rama y pull request para cada cambio; el trabajo repetitivo se convierte en skills versionados (`.claude/skills/`, `docs/skills.md`); lo viejo se marca (`Status:`, `DEPRECATED`) y se indexa en `docs/INDEX.md`.
 
