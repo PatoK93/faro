@@ -23,7 +23,7 @@ Proyecto / Project: Faro, plataforma SaaS multi-tenant para coworking, .NET 10. 
 ## Fuentes de verdad / Sources of truth
 
 - Spec: `private/faro-spec.txt` (BR-xx, UC-xx, NFR-xx, OD-xx). Roadmap: `private/roadmap.txt`. No construir con conocimientos de pasos que Patricio no hizo. / Do not build with knowledge from steps Patricio has not done.
-- Paso actual / Current step: **5 en curso** (API v0.5 y paso 3 mergeados en `main`; pendiente tu revisión y cierre). Labs 1 a 4 en `dotnet-labs`. / **5 in progress** (API v0.5 and step 3 merged in `main`; pending your review and close). Labs 1 to 4 in `dotnet-labs`.
+- Paso actual / Current step: **5B** (Patricio lo estudia; el código se hace cuando avise; front en este repo). Paso 5 cerrado el 2026-12-08. Labs 1 a 4 en `dotnet-labs`. / **5B** (Patricio is studying it; code when told; front in this repo). Step 5 closed 2026-12-08. Labs 1 to 4 in `dotnet-labs`.
 
 ## Método / Method
 
