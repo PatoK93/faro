@@ -39,9 +39,9 @@ flowchart LR
     D --> ST[FaroStore singleton<br/>under lock]
 ```
 
-Covers UC-10 (catalog with edit, logical delete and filters), UC-11 (availability), UC-12 (create, confirm, cancel), UC-13 (expiry task) and UC-14 (bookings by member, status and date).
+Prices every booking (plans, promo codes, peak, included hours, VAT: see [docs/design-notes.md](docs/design-notes.md)). Covers UC-10 (catalog with edit, logical delete and filters), UC-11 (availability), UC-12 (create, confirm, cancel with refund, tenant cancellation policy), UC-13 (expiry task) and UC-14 (bookings by member, status and date).
 
-Not yet: pricing (BR-20 to BR-28) and refunds (BR-30 to BR-34), a real database, authentication.
+Refunds follow BR-30 to BR-34 (first matching rule wins) and three no-shows in 30 days block a member (BR-31). Not yet: a real database, authentication.
 
 ```powershell
 dotnet test

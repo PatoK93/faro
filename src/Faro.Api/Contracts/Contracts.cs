@@ -51,18 +51,67 @@ public sealed record SpaceResponse(
 
 public sealed record CreateMemberRequest(
     [property: Required, StringLength(100)] string Name,
-    [property: Required, EmailAddress] string Email);
+    [property: Required, EmailAddress] string Email,
+    Guid? PlanId = null);
 
-public sealed record MemberResponse(Guid Id, string Name, string Email);
+public sealed record MemberResponse(Guid Id, string Name, string Email, Guid? PlanId, int NoShowCount, DateTimeOffset? BlockedUntil);
+
+/// <summary>Tenant cancellation policy tiers in hours (BR-30). / Tramos de la política de cancelación del tenant en horas (BR-30).</summary>
+public sealed record CancellationPolicyRequest(
+    [property: Range(0, 8760)] decimal FullRefundBeyondHours,
+    [property: Range(0, 8760)] decimal PartialRefundFromHours,
+    [property: Range(0, 1)] decimal PartialRate);
+
+public sealed record CancellationPolicyResponse(decimal FullRefundBeyondHours, decimal PartialRefundFromHours, decimal PartialRate);
+
+public sealed record UnblockMemberRequest([property: Required, StringLength(200)] string Reason);
+
+public sealed record CreatePlanRequest(
+    [property: Required, StringLength(100)] string Name,
+    [property: Range(0, 100_000_000)] decimal MonthlyPrice,
+    [property: Range(0, 744)] decimal IncludedRoomHours,
+    [property: Range(0, 1)] decimal DiscountRate,
+    [property: Range(0, 720)] decimal? FreeCancellationHours = null);
+
+public sealed record PlanResponse(
+    Guid Id, string Name, decimal MonthlyPrice, decimal IncludedRoomHours, decimal DiscountRate, decimal? FreeCancellationHours);
+
+public sealed record CreatePromoCodeRequest(
+    [property: Required, StringLength(40)] string Code,
+    [property: Range(0.0001, 1)] decimal DiscountRate,
+    DateTimeOffset ValidFrom,
+    DateTimeOffset ValidUntil,
+    [property: Range(1, 1_000_000)] int MaxUses);
+
+public sealed record PromoCodeResponse(string Code, decimal DiscountRate, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil, int MaxUses, int Uses);
 
 public sealed record CreateBookingRequest(
     Guid MemberId,
     Guid SpaceId,
     DateTimeOffset Start,
     DateTimeOffset End,
-    [property: Range(1, 500)] int Attendees = 1);
+    [property: Range(1, 500)] int Attendees = 1,
+    [property: StringLength(40)] string? PromoCode = null);
 
-public sealed record CancelBookingRequest([property: Required, StringLength(200)] string Reason);
+/// <summary>Who cancels. Operator needs an operator reason (BR-33). Declared in the body until identity arrives in step 10. / Quién cancela. Operator exige un motivo de operador (BR-33). Se declara en el cuerpo hasta que llegue la identidad en el paso 10.</summary>
+public enum CancelBy
+{
+    Member,
+    Operator,
+}
+
+public enum OperatorReason
+{
+    Maintenance,
+    ForceMajeure,
+}
+
+public sealed record CancelBookingRequest(
+    [property: Required, StringLength(200)] string Reason,
+    CancelBy Initiator = CancelBy.Member,
+    OperatorReason? OperatorReason = null);
+
+public sealed record RefundResponse(decimal Rate, decimal Amount, string Rule, string Explanation);
 
 public sealed record BookingResponse(
     Guid Id,
@@ -74,7 +123,16 @@ public sealed record BookingResponse(
     BookingStatus Status,
     DateTimeOffset CreatedAt,
     DateTimeOffset ExpiresAt,
-    string? CancellationReason);
+    string? CancellationReason,
+    string? PromoCode,
+    PriceResponse Price,
+    RefundResponse? Refund);
+
+public sealed record PriceLineResponse(PriceStepKind Kind, string Description, decimal Amount);
+
+/// <summary>Price with every step (BR-25); lines add up exactly to Total. / Precio con cada paso (BR-25); las líneas suman exactamente Total.</summary>
+public sealed record PriceResponse(
+    Currency Currency, IReadOnlyList<PriceLineResponse> Lines, decimal NetAmount, decimal VatAmount, decimal Total, decimal IncludedHoursCovered);
 
 public sealed record SlotResponse(DateTimeOffset Start, DateTimeOffset End);
 
@@ -95,8 +153,20 @@ internal static class Mapping
     public static SpaceResponse ToResponse(this Space s) =>
         new(s.Id.Value, s.LocationId.Value, s.Name, s.Type, s.Capacity, s.HourlyRate, s.Attributes, s.Status);
 
-    public static MemberResponse ToResponse(this Member m) => new(m.Id.Value, m.Name, m.Email);
+    public static MemberResponse ToResponse(this Member m) => new(m.Id.Value, m.Name, m.Email, m.PlanId?.Value, m.NoShowCount, m.BlockedUntil);
+
+    public static CancellationPolicyResponse ToResponse(this CancellationPolicy p) =>
+        new((decimal)p.FullRefundBeyond.TotalHours, (decimal)p.PartialRefundFrom.TotalHours, p.PartialRate);
+
+    public static RefundResponse ToResponse(this RefundDecision r) => new(r.Rate, r.Amount, r.Rule, r.Explanation);
+
+    public static PlanResponse ToResponse(this Plan p) => new(p.Id.Value, p.Name, p.MonthlyPrice, p.IncludedRoomHours, p.DiscountRate, p.FreeCancellationHours);
+
+    public static PromoCodeResponse ToResponse(this PromoCode p) => new(p.Code, p.DiscountRate, p.ValidFrom, p.ValidUntil, p.MaxUses, p.Uses);
+
+    public static PriceResponse ToResponse(this PriceBreakdown p) =>
+        new(p.Currency, [.. p.Lines.Select(l => new PriceLineResponse(l.Kind, l.Description, l.Amount))], p.NetAmount, p.VatAmount, p.Total, p.IncludedHoursCovered);
 
     public static BookingResponse ToResponse(this Booking b) =>
-        new(b.Id.Value, b.SpaceId.Value, b.MemberId.Value, b.Interval.Start, b.Interval.End, b.Attendees, b.Status, b.CreatedAt, b.ExpiresAt, b.CancellationReason);
+        new(b.Id.Value, b.SpaceId.Value, b.MemberId.Value, b.Interval.Start, b.Interval.End, b.Attendees, b.Status, b.CreatedAt, b.ExpiresAt, b.CancellationReason, b.PromoCode, b.Price.ToResponse(), b.Refund?.ToResponse());
 }

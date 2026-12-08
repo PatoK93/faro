@@ -94,6 +94,27 @@ Content-Type: application/json
 
 { "reason": "Plans changed" }
 
+### 9b. Refund preview (does not cancel)
+GET {{host}}/api/v1/tenants/{{tenantId}}/bookings/{{bookingId}}/refund-preview
+
+### 9c. Operator cancels (100% refund)
+POST {{host}}/api/v1/tenants/{{tenantId}}/bookings/{{bookingId}}/cancel
+Content-Type: application/json
+
+{ "reason": "Maintenance", "initiator": "Operator", "operatorReason": "Maintenance" }
+
+### 9e. Tenant cancellation policy (BR-30)
+PUT {{host}}/api/v1/tenants/{{tenantId}}/cancellation-policy
+Content-Type: application/json
+
+{ "fullRefundBeyondHours": 24, "partialRefundFromHours": 2, "partialRate": 0.5 }
+
+### 9d. Lift a no-show block
+POST {{host}}/api/v1/tenants/{{tenantId}}/members/{{memberId}}/unblock
+Content-Type: application/json
+
+{ "reason": "Documented medical reason" }
+
 ### Errors to provoke / Errores para provocar
 ### 400 validation: empty name
 POST {{host}}/api/v1/tenants
@@ -103,6 +124,26 @@ Content-Type: application/json
 
 ### 404: unknown tenant
 GET {{host}}/api/v1/tenants/00000000-0000-0000-0000-000000000001
+
+### Plan, promo code and a member with a plan / Plan, código y miembro con plan
+# @name plan
+POST {{host}}/api/v1/tenants/{{tenantId}}/plans
+Content-Type: application/json
+
+{ "name": "Equipo", "monthlyPrice": 90000, "includedRoomHours": 2, "discountRate": 0.2 }
+
+###
+POST {{host}}/api/v1/tenants/{{tenantId}}/promo-codes
+Content-Type: application/json
+
+{ "code": "VERANO10", "discountRate": 0.1, "validFrom": "2026-12-01T00:00:00Z", "validUntil": "2027-03-01T00:00:00Z", "maxUses": 100 }
+
+###
+# A booking with "promoCode": "VERANO10" in the body returns the price with every step
+POST {{host}}/api/v1/tenants/{{tenantId}}/members
+Content-Type: application/json
+
+{ "name": "Beto Prueba", "email": "beto@example.test", "planId": "{{plan.response.body.id}}" }
 
 ### Catalog / Catálogo (UC-10)
 GET {{host}}/api/v1/tenants/{{tenantId}}/spaces?type=MeetingRoom&minCapacity=4

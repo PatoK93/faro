@@ -10,6 +10,8 @@ namespace Faro.Api.Services;
 /// Servicio de aplicación, una instancia por request (scoped). Usa el store y el scheduler singleton,
 /// nunca al revés: un singleton que guarda un servicio scoped es el bug clásico de ciclos de vida.
 /// </summary>
+internal sealed record SweepResult(int Expired, int NoShows);
+
 internal sealed partial class FaroService(FaroStore store, BookingScheduler scheduler, TimeProvider clock, ILogger<FaroService> logger)
 {
     public Tenant CreateTenant(CreateTenantRequest r)
@@ -180,12 +182,78 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
         }
     }
 
+    public CancellationPolicy GetCancellationPolicy(Guid tenantId)
+    {
+        lock (store.Gate)
+        {
+            return Find(tenantId).CancellationPolicy;
+        }
+    }
+
+    /// <summary>BR-30: the tenant sets its refund tiers. / BR-30: el tenant define sus tramos de reembolso.</summary>
+    public CancellationPolicy SetCancellationPolicy(Guid tenantId, CancellationPolicyRequest r)
+    {
+        if (r.FullRefundBeyondHours <= r.PartialRefundFromHours)
+        {
+            throw new BadHttpRequestException("FullRefundBeyondHours must be greater than PartialRefundFromHours.");
+        }
+
+        var policy = new CancellationPolicy(
+            TimeSpan.FromHours((double)r.FullRefundBeyondHours), TimeSpan.FromHours((double)r.PartialRefundFromHours), r.PartialRate);
+        lock (store.Gate)
+        {
+            Find(tenantId).ChangeCancellationPolicy(policy);
+            return policy;
+        }
+    }
+
+    public Plan AddPlan(Guid tenantId, CreatePlanRequest r)
+    {
+        if (r.IncludedRoomHours % 0.5m != 0)
+        {
+            throw new BadHttpRequestException("IncludedRoomHours must be a multiple of 0.5.");
+        }
+
+        lock (store.Gate)
+        {
+            return Find(tenantId).AddPlan(r.Name, r.MonthlyPrice, r.IncludedRoomHours, r.DiscountRate, r.FreeCancellationHours);
+        }
+    }
+
+    public IReadOnlyList<Plan> ListPlans(Guid tenantId)
+    {
+        lock (store.Gate)
+        {
+            return [.. Find(tenantId).Plans];
+        }
+    }
+
+    public PromoCode AddPromoCode(Guid tenantId, CreatePromoCodeRequest r)
+    {
+        if (r.ValidUntil <= r.ValidFrom)
+        {
+            throw new BadHttpRequestException("ValidUntil must be after ValidFrom.");
+        }
+
+        lock (store.Gate)
+        {
+            var tenant = Find(tenantId);
+            if (tenant.FindPromoCode(r.Code) is not null)
+            {
+                throw new ConflictException($"The promo code {r.Code.Trim().ToUpperInvariant()} already exists.");
+            }
+
+            return tenant.AddPromoCode(r.Code, r.DiscountRate, r.ValidFrom, r.ValidUntil, r.MaxUses);
+        }
+    }
+
     public Member AddMember(Guid tenantId, CreateMemberRequest r)
     {
         lock (store.Gate)
         {
             var tenant = Find(tenantId);
-            var member = new Member(MemberId.New(), tenant.Id, r.Name, r.Email);
+            PlanId? planId = r.PlanId is { } p ? tenant.GetPlan(new PlanId(p)).Id : null;
+            var member = new Member(MemberId.New(), tenant.Id, r.Name, r.Email, planId: planId);
             store.Members[member.Id] = member;
             return member;
         }
@@ -215,7 +283,7 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
             var booking = scheduler.Create(
                 tenant,
                 member,
-                new BookingRequest(new SpaceId(r.SpaceId), interval, r.Attendees),
+                new BookingRequest(new SpaceId(r.SpaceId), interval, r.Attendees, r.PromoCode),
                 store.Bookings.Where(b => b.TenantId == tenant.Id && b.SpaceId.Value == r.SpaceId),
                 store.Bookings.Where(b => b.TenantId == tenant.Id && b.MemberId == member.Id));
 
@@ -284,21 +352,58 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
         }
     }
 
-    public Booking Cancel(Guid tenantId, Guid bookingId, string reason)
+    public Booking Cancel(Guid tenantId, Guid bookingId, CancelBookingRequest r)
     {
+        var initiator = ToInitiator(r);
         lock (store.Gate)
         {
-            var booking = FindBooking(Find(tenantId), bookingId);
-            booking.Cancel(clock.GetUtcNow(), reason);
+            var tenant = Find(tenantId);
+            var booking = FindBooking(tenant, bookingId);
+            scheduler.Cancel(tenant, store.Members[booking.MemberId], booking, r.Reason, initiator);
             return booking;
         }
     }
 
+    /// <summary>UC-03: refund if the booking were cancelled now, without cancelling. / UC-03: reembolso si la reserva se cancelara ahora, sin cancelarla.</summary>
+    public RefundDecision PreviewRefund(Guid tenantId, Guid bookingId, CancelBy initiator, OperatorReason? operatorReason)
+    {
+        var who = ToInitiator(initiator, operatorReason);
+        lock (store.Gate)
+        {
+            var tenant = Find(tenantId);
+            var booking = FindBooking(tenant, bookingId);
+            return scheduler.QuoteRefund(tenant, store.Members[booking.MemberId], booking, who);
+        }
+    }
+
+    /// <summary>BR-31: reception lifts a block with the reason on record. / BR-31: recepción levanta un bloqueo con el motivo registrado.</summary>
+    public Member UnblockMember(Guid tenantId, Guid memberId, string reason)
+    {
+        lock (store.Gate)
+        {
+            var member = FindMember(Find(tenantId), memberId);
+            member.Unblock(reason, clock.GetUtcNow());
+            return member;
+        }
+    }
+
+    private static CancelInitiator ToInitiator(CancelBookingRequest r) => ToInitiator(r.Initiator, r.OperatorReason);
+
+    private static CancelInitiator ToInitiator(CancelBy initiator, OperatorReason? operatorReason) => (initiator, operatorReason) switch
+    {
+        (CancelBy.Member, _) => CancelInitiator.Member,
+        (CancelBy.Operator, OperatorReason.Maintenance) => CancelInitiator.OperatorMaintenance,
+        (CancelBy.Operator, OperatorReason.ForceMajeure) => CancelInitiator.OperatorForceMajeure,
+        _ => throw new BadHttpRequestException("An operator cancellation needs operatorReason (Maintenance or ForceMajeure)."),
+    };
+
     /// <summary>
-    /// BR-09: expires every Pending booking past its deadline. Returns how many.
-    /// BR-09: vence toda reserva Pendiente pasada de su plazo. Devuelve cuántas.
+    /// BR-09: expires every Pending booking past its deadline. BR-11: marks No-show every Confirmed booking
+    /// whose check-in window closed, and counts it on the member. Returns how many of each.
+    /// BR-09: vence toda reserva Pendiente pasada de su plazo. BR-11: marca No-show toda reserva Confirmada
+    /// cuya ventana de check-in cerró, y lo suma al miembro. Devuelve cuántas de cada una.
     /// </summary>
-    public int ExpireOverdue()
+    public SweepResult SweepOverdue()
     {
         var now = clock.GetUtcNow();
         lock (store.Gate)
@@ -309,7 +414,15 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
                 b.Expire(now);
             }
 
-            return overdue.Count;
+            var missed = store.Bookings
+                .Where(b => b.Status == BookingStatus.Confirmed && now > b.Interval.Start + Booking.CheckInClosesAfter)
+                .ToList();
+            foreach (var b in missed)
+            {
+                scheduler.MarkNoShow(store.Tenants[b.TenantId], store.Members[b.MemberId], b);
+            }
+
+            return new SweepResult(overdue.Count, missed.Count);
         }
     }
 

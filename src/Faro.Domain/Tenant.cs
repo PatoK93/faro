@@ -8,6 +8,8 @@ public sealed class Tenant
 {
     private readonly List<Location> _locations = [];
     private readonly List<Space> _spaces = [];
+    private readonly List<Plan> _plans = [];
+    private readonly List<PromoCode> _promoCodes = [];
 
     public Tenant(TenantId id, string name, Currency currency, decimal vatRate = 0.21m, int cleaningBufferMinutes = 10)
     {
@@ -43,9 +45,22 @@ public sealed class Tenant
 
     public TenantStatus Status { get; private set; }
 
+    /// <summary>Cancellation policy in force: BR-30 tiers by default. / Política de cancelación vigente: tramos de BR-30 por defecto.</summary>
+    public CancellationPolicy CancellationPolicy { get; private set; } = CancellationPolicy.Default;
+
+    public void ChangeCancellationPolicy(CancellationPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        CancellationPolicy = policy;
+    }
+
     public IReadOnlyList<Location> Locations => _locations;
 
     public IReadOnlyList<Space> Spaces => _spaces;
+
+    public IReadOnlyList<Plan> Plans => _plans;
+
+    public IReadOnlyList<PromoCode> PromoCodes => _promoCodes;
 
     public Location AddLocation(string name, string address, TimeZoneInfo timeZone, OpeningHours openingHours)
     {
@@ -67,6 +82,36 @@ public sealed class Tenant
         _spaces.Add(space);
         return space;
     }
+
+    public Plan AddPlan(string name, decimal monthlyPrice, decimal includedRoomHours, decimal discountRate, decimal? freeCancellationHours = null)
+    {
+        var plan = new Plan(PlanId.New(), Id, name, monthlyPrice, includedRoomHours, discountRate, freeCancellationHours);
+        _plans.Add(plan);
+        return plan;
+    }
+
+    public PromoCode AddPromoCode(string code, decimal discountRate, DateTimeOffset validFrom, DateTimeOffset validUntil, int maxUses)
+    {
+        var promo = new PromoCode(code, discountRate, validFrom, validUntil, maxUses);
+        if (_promoCodes.Exists(p => p.Code == promo.Code))
+        {
+            throw new ArgumentException($"The promo code {promo.Code} already exists in this tenant.", nameof(code));
+        }
+
+        _promoCodes.Add(promo);
+        return promo;
+    }
+
+    public Plan GetPlan(PlanId id) =>
+        _plans.Find(p => p.Id == id)
+        ?? throw new DomainException(DomainErrorCode.PlanNotFound, "BR-40", $"Plan {id} does not exist in this tenant.");
+
+    /// <summary>
+    /// Finds a promo code by text, ignoring case; null when it does not exist.
+    /// Busca un código promocional por texto, sin distinguir mayúsculas; null si no existe.
+    /// </summary>
+    public PromoCode? FindPromoCode(string code) =>
+        _promoCodes.Find(p => string.Equals(p.Code, code?.Trim(), StringComparison.OrdinalIgnoreCase));
 
     public Location GetLocation(LocationId id) =>
         _locations.Find(l => l.Id == id)

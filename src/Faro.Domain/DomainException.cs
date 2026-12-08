@@ -21,6 +21,7 @@ public enum DomainErrorCode
     CheckInTooEarly,              // BR-11
     CheckInWindowClosed,          // BR-11
     CapacityExceeded,             // BR-12
+    InvalidAttendees,             // BR-12
 
     // Multi-tenant
     CrossTenantOperation,         // BR-40
@@ -35,6 +36,11 @@ public enum DomainErrorCode
     // Catalog (UC-10) / Catálogo (UC-10)
     SpaceInactive,
     LocationInactive,
+
+    // Pricing (BR-22 to BR-24) / Precios (BR-22 a BR-24)
+    PlanNotFound,
+    PromoCodeInvalid,             // BR-24
+    PromoCodeExhausted,           // BR-24
 }
 
 /// <summary>

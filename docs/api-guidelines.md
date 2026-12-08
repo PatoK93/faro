@@ -46,8 +46,10 @@ flowchart LR
 | Availability / Disponibilidad (UC-11) | `GET .../availability?date=&durationMinutes=&spaceId=` or `&type=` (exactly one). 30-minute start grid, local date of the location, answers in the location offset, sorted by start. Applies BR-01 to BR-07; not the member rules (BR-08, BR-10). | One predictable grid for clients (BR-02). / Una grilla predecible para los clientes (BR-02). |
 | Filters / Filtros | Spaces: `type`, `minCapacity`, `includeInactive`. Bookings (UC-14): `memberId`, `status`, `from` and `to` (on the start of the booking: `from` included, `to` excluded). | Simple and combinable; `from`/`to` mean "starts in this window". / Simples y combinables; `from`/`to` significan "empieza en esta ventana". |
 | Correlation / Correlación | `X-Correlation-Id` is accepted (letters, digits, `-`, `_`, `.`, up to 64) or generated, echoed in the response, added to Problem Details (`correlationId`) and to the logging scope with `TenantId`. | Follow one request across log lines; the id never carries free text. / Seguir una request entre líneas de log; el id no lleva texto libre. |
+| Refund / Reembolso | `POST .../bookings/{id}/cancel` stores `refund` (rate, amount, rule, explanation); `GET .../refund-preview` quotes without cancelling; `GET/PUT .../cancellation-policy` reads and sets the tenant tiers; `POST .../members/{id}/unblock` lifts a no-show block with a reason. `initiator`/`operatorReason` in the cancel body until step 10. | The client shows the refund before and after cancelling. / El cliente muestra el reembolso antes y después de cancelar. |
+| Price / Precio | Every booking carries `price` with one line per step (`Base`, `PeakSurcharge`, `IncludedHours`, `Discount`, `Vat`, `Rounding`) that add up exactly to `total`; `netAmount` is the price without VAT. Plans (`/plans`), promo codes (`/promo-codes`) and `planId` on members feed it. Design: `docs/design-notes.md`. | Clients show the breakdown without recalculating anything. / Los clientes muestran el desglose sin recalcular nada. |
 | Pagination / Paginación | `page` (from 1) and `pageSize` (1 to 100, default 20); answer `{ items, page, pageSize, total }`. | Bounded responses. / Respuestas acotadas. |
-| Background / Segundo plano | `PendingBookingSweeper` expires Pending bookings after 15 min (BR-09). | The rule needs someone to apply it when nobody calls. / La regla necesita que alguien la aplique cuando nadie llama. |
+| Background / Segundo plano | `PendingBookingSweeper` expires Pending bookings after 15 min (BR-09) and marks No-show the Confirmed ones 30 min after the start without check-in (BR-11), counting it on the member. | The rule needs someone to apply it when nobody calls. / La regla necesita que alguien la aplique cuando nadie llama. |
 
 ## Status codes / Códigos de estado
 
@@ -70,5 +72,5 @@ flowchart LR
 
 ## Known limits / Límites conocidos
 
-**EN:** In-memory data (lost on restart), no authentication (step 10), no pricing (step 3 is not part of this API yet), no booking price in UC-12, output caching, gRPC and GraphQL not built: see `private/GAPS.md`. NFR-01 (availability p95 under 300 ms) is checked by a test on in-memory data with 40 spaces, not on a real database.
-**ES:** Datos en memoria (se pierden al reiniciar), sin autenticación (paso 10), sin precios (el paso 3 todavía no está en esta API), output caching, gRPC y GraphQL sin construir: ver `private/GAPS.md`.
+**EN:** In-memory data (lost on restart), no authentication (step 10), output caching, gRPC and GraphQL not built: see `private/GAPS.md`. NFR-01 (availability p95 under 300 ms) is checked by a test on in-memory data with 40 spaces, not on a real database.
+**ES:** Datos en memoria (se pierden al reiniciar), sin autenticación (paso 10), output caching, gRPC y GraphQL sin construir: ver `private/GAPS.md`.

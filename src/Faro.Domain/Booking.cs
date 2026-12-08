@@ -18,7 +18,8 @@ public sealed class Booking
 
     private readonly List<StatusChange> _history = [];
 
-    private Booking(BookingId id, TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now)
+    private Booking(
+        BookingId id, TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now, PriceBreakdown price, string? promoCode)
     {
         Id = id;
         TenantId = tenantId;
@@ -26,6 +27,8 @@ public sealed class Booking
         MemberId = memberId;
         Interval = interval;
         Attendees = attendees;
+        Price = price;
+        PromoCode = promoCode;
         CreatedAt = now.ToUniversalTime();
         ExpiresAt = CreatedAt + PendingLifetime;
         Status = BookingStatus.Pending;
@@ -44,6 +47,12 @@ public sealed class Booking
 
     public int Attendees { get; }
 
+    /// <summary>Price calculated at creation with the breakdown of every step (UC-01, BR-25). / Precio calculado al crear, con el desglose de cada paso (UC-01, BR-25).</summary>
+    public PriceBreakdown Price { get; }
+
+    /// <summary>Promo code applied to the price, counted as used when the booking is confirmed (BR-24). / Código promocional aplicado al precio; cuenta como usado al confirmar la reserva (BR-24).</summary>
+    public string? PromoCode { get; }
+
     public BookingStatus Status { get; private set; }
 
     public DateTimeOffset CreatedAt { get; }
@@ -55,6 +64,9 @@ public sealed class Booking
     public DateTimeOffset ExpiresAt { get; }
 
     public string? CancellationReason { get; private set; }
+
+    /// <summary>Refund decided when the booking was cancelled or marked No-show; null before that (BR-30 to BR-34). / Reembolso decidido al cancelar o marcar No-show; null antes de eso (BR-30 a BR-34).</summary>
+    public RefundDecision? Refund { get; private set; }
 
     public IReadOnlyList<StatusChange> History => _history;
 
@@ -70,8 +82,15 @@ public sealed class Booking
     };
 
     internal static Booking CreatePending(
-        TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now) =>
-        new(BookingId.New(), tenantId, spaceId, memberId, interval, attendees, now);
+        TenantId tenantId,
+        SpaceId spaceId,
+        MemberId memberId,
+        TimeInterval interval,
+        int attendees,
+        DateTimeOffset now,
+        PriceBreakdown price,
+        string? promoCode) =>
+        new(BookingId.New(), tenantId, spaceId, memberId, interval, attendees, now, price, promoCode);
 
     public void Confirm(DateTimeOffset now)
     {
@@ -106,11 +125,12 @@ public sealed class Booking
         Move(BookingStatus.Completed, now);
     }
 
-    public void Cancel(DateTimeOffset now, string reason)
+    public void Cancel(DateTimeOffset now, string reason, RefundDecision? refund = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         Require(Status is BookingStatus.Pending or BookingStatus.Confirmed, BookingStatus.Cancelled);
         CancellationReason = reason;
+        Refund = refund;
         Move(BookingStatus.Cancelled, now);
     }
 
@@ -133,7 +153,7 @@ public sealed class Booking
     /// Confirmed booking without check-in once the window has closed (BR-11).
     /// Reserva Confirmada sin check-in una vez cerrada la ventana (BR-11).
     /// </summary>
-    public void MarkNoShow(DateTimeOffset now)
+    public void MarkNoShow(DateTimeOffset now, RefundDecision? refund = null)
     {
         Require(Status == BookingStatus.Confirmed, BookingStatus.NoShow);
         if (now <= Interval.Start + CheckInClosesAfter)
@@ -141,6 +161,7 @@ public sealed class Booking
             throw new DomainException(DomainErrorCode.InvalidStateTransition, "BR-11", "The check-in window is still open.");
         }
 
+        Refund = refund;
         Move(BookingStatus.NoShow, now);
     }
 

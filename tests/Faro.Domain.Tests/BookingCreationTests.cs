@@ -297,7 +297,7 @@ public sealed class BookingCreationTests
     [Fact]
     public void Attendees_must_be_at_least_one()
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => _s.Book(_s.Room, Scenario.Tuesday(10, 0, 11, 0), attendees: 0));
+        ShouldFail(() => _s.Book(_s.Room, Scenario.Tuesday(10, 0, 11, 0), attendees: 0), DomainErrorCode.InvalidAttendees, "BR-12");
     }
 
     // BR-10 at creation

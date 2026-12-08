@@ -4,7 +4,7 @@ namespace Faro.Domain;
 /// What the caller asks for. Attendees only limits meeting rooms (BR-12).
 /// Lo que pide quien llama. Los asistentes solo limitan las salas de reunión (BR-12).
 /// </summary>
-public sealed record BookingRequest(SpaceId SpaceId, TimeInterval Interval, int Attendees = 1);
+public sealed record BookingRequest(SpaceId SpaceId, TimeInterval Interval, int Attendees = 1, string? PromoCode = null);
 
 /// <summary>
 /// Domain service that enforces the reservation rules BR-01 to BR-12 plus tenant isolation (BR-40, BR-42).
@@ -12,8 +12,11 @@ public sealed record BookingRequest(SpaceId SpaceId, TimeInterval Interval, int 
 /// Servicio de dominio que aplica las reglas de reserva BR-01 a BR-12 más el aislamiento por tenant (BR-40, BR-42).
 /// Es puro: quien llama carga las reservas relevantes y las pasa, así que no hay E/S acá.
 /// </summary>
-public sealed class BookingScheduler(TimeProvider clock)
+public sealed class BookingScheduler(TimeProvider clock, PriceCalculator? pricing = null, RefundPolicy? refunds = null)
 {
+    private readonly PriceCalculator _pricing = pricing ?? new PriceCalculator();
+    private readonly RefundPolicy _refunds = refunds ?? new RefundPolicy();
+
     public static readonly TimeSpan Slot = TimeSpan.FromMinutes(30);                        // BR-02
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(8);                    // BR-03
     public static readonly TimeSpan HalfDay = TimeSpan.FromHours(4);                        // BR-03
@@ -50,9 +53,13 @@ public sealed class BookingScheduler(TimeProvider clock)
         EnsureLeadTime(request.Interval, now);
         EnsureCapacity(space, request.Attendees);
         EnsureSpaceFree(tenant, space, request.Interval, bookingsOfSpace, now, ignore: null);
-        EnsureMemberFree(member, request.Interval, bookingsOfMember, now, ignore: null);
+        var memberBookings = bookingsOfMember.ToList();
+        EnsureMemberFree(member, request.Interval, memberBookings, now, ignore: null);
 
-        return Booking.CreatePending(tenant.Id, space.Id, member.Id, request.Interval, request.Attendees, now);
+        var promo = ResolvePromo(tenant, request.PromoCode, now);
+        var price = Price(tenant, member, space, location, request.Interval, promo, memberBookings, now);
+
+        return Booking.CreatePending(tenant.Id, space.Id, member.Id, request.Interval, request.Attendees, now, price, promo?.Code);
     }
 
     /// <summary>
@@ -76,7 +83,14 @@ public sealed class BookingScheduler(TimeProvider clock)
         EnsureMemberNotBlocked(member, now);
         EnsureSpaceFree(tenant, space, booking.Interval, bookingsOfSpace, now, ignore: booking.Id);
 
+        var promo = booking.PromoCode is null ? null : tenant.FindPromoCode(booking.PromoCode);
+        if (promo is { HasUsesLeft: false })
+        {
+            throw new DomainException(DomainErrorCode.PromoCodeExhausted, "BR-24", $"The promo code {promo.Code} reached its usage cap.");
+        }
+
         booking.Confirm(now);
+        promo?.Redeem();
     }
 
     /// <summary>
@@ -122,6 +136,128 @@ public sealed class BookingScheduler(TimeProvider clock)
         }
 
         return slots;
+    }
+
+    /// <summary>
+    /// UC-03: refund the member would get if the booking were cancelled now (BR-30, BR-32, BR-33, BR-34). Changes nothing.
+    /// UC-03: reembolso que recibiría el miembro si la reserva se cancelara ahora (BR-30, BR-32, BR-33, BR-34). No cambia nada.
+    /// </summary>
+    public RefundDecision QuoteRefund(Tenant tenant, Member member, Booking booking, CancelInitiator initiator = CancelInitiator.Member)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(booking);
+
+        EnsureSameTenant(tenant, booking.TenantId);
+        EnsureSameTenant(tenant, member.TenantId);
+        if (booking.Status is not (BookingStatus.Pending or BookingStatus.Confirmed))
+        {
+            throw new DomainException(
+                DomainErrorCode.InvalidStateTransition, "STATE", $"Cannot move a booking from {booking.Status} to {BookingStatus.Cancelled}.");
+        }
+
+        return Decide(tenant, member, booking, initiator);
+    }
+
+    /// <summary>
+    /// Cancels the booking and stores the refund decided by the policy (BR-30 to BR-34).
+    /// Cancela la reserva y guarda el reembolso decidido por la política (BR-30 a BR-34).
+    /// </summary>
+    public RefundDecision Cancel(Tenant tenant, Member member, Booking booking, string reason, CancelInitiator initiator = CancelInitiator.Member)
+    {
+        var refund = QuoteRefund(tenant, member, booking, initiator);
+        booking.Cancel(clock.GetUtcNow(), reason, refund);
+        return refund;
+    }
+
+    /// <summary>
+    /// Marks No-show (BR-11): no refund (BR-30) and counts it on the member, who may get blocked (BR-31).
+    /// Marca No-show (BR-11): sin reembolso (BR-30) y lo cuenta en el miembro, que puede quedar bloqueado (BR-31).
+    /// </summary>
+    public void MarkNoShow(Tenant tenant, Member member, Booking booking)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(booking);
+
+        EnsureSameTenant(tenant, booking.TenantId);
+        EnsureSameTenant(tenant, member.TenantId);
+        var now = clock.GetUtcNow();
+        var refund = _refunds.Decide(new RefundContext(
+            BookingStatus.NoShow, booking.Interval.Start - now, booking.Price.Total, CancelInitiator.Member, null, tenant.CancellationPolicy));
+        booking.MarkNoShow(now, refund);
+        member.RegisterNoShow(now);
+    }
+
+    private RefundDecision Decide(Tenant tenant, Member member, Booking booking, CancelInitiator initiator)
+    {
+        var plan = member.PlanId is { } planId ? tenant.GetPlan(planId) : null;
+        return _refunds.Decide(new RefundContext(
+            booking.Status,
+            booking.Interval.Start - clock.GetUtcNow(),
+            booking.Price.Total,
+            initiator,
+            plan?.FreeCancellationHours,
+            tenant.CancellationPolicy));
+    }
+
+    // BR-24: unknown, outside its validity or out of uses means the booking is not priced with it.
+    // BR-24: código desconocido, fuera de vigencia o sin usos disponibles: la reserva no se cotiza con él.
+    private static PromoCode? ResolvePromo(Tenant tenant, string? code, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return null;
+        }
+
+        var promo = tenant.FindPromoCode(code);
+        if (promo is null || !promo.IsValidAt(now))
+        {
+            throw new DomainException(DomainErrorCode.PromoCodeInvalid, "BR-24", "The promo code does not exist or is not valid now.");
+        }
+
+        if (!promo.HasUsesLeft)
+        {
+            throw new DomainException(DomainErrorCode.PromoCodeExhausted, "BR-24", $"The promo code {promo.Code} reached its usage cap.");
+        }
+
+        return promo;
+    }
+
+    private PriceBreakdown Price(
+        Tenant tenant, Member member, Space space, Location location, TimeInterval interval, PromoCode? promo, List<Booking> memberBookings, DateTimeOffset now)
+    {
+        var plan = member.PlanId is { } planId ? tenant.GetPlan(planId) : null;
+        var remaining = plan is null ? 0m : Math.Max(0m, plan.IncludedRoomHours - IncludedHoursUsed(tenant, member, memberBookings, interval, location, now));
+        return _pricing.Calculate(new PricingInput(
+            tenant.Currency,
+            space.HourlyRate,
+            space.IsMeetingRoom,
+            interval,
+            location.TimeZone,
+            tenant.VatRate,
+            plan?.DiscountRate ?? 0m,
+            promo?.DiscountRate ?? 0m,
+            promo?.Code,
+            remaining));
+    }
+
+    // BR-23: hours already covered this calendar month (local time of the location of the new booking).
+    // Pending (not expired), Confirmed, CheckedIn, Completed and NoShow count; Cancelled and Expired give them back.
+    // BR-23: horas ya cubiertas en el mes calendario (hora local de la sede de la nueva reserva).
+    // Cuentan Pendiente (no vencida), Confirmada, Check-in, Completada y No-show; Cancelada y Vencida las devuelven.
+    private static decimal IncludedHoursUsed(
+        Tenant tenant, Member member, IEnumerable<Booking> bookings, TimeInterval interval, Location location, DateTimeOffset now)
+    {
+        var zone = location.TimeZone;
+        var month = TimeZoneInfo.ConvertTime(interval.Start, zone);
+        return bookings
+            .Where(b => b.MemberId == member.Id
+                && (b.IsActiveAt(now) || b.Status is BookingStatus.Completed or BookingStatus.NoShow)
+                && TimeZoneInfo.ConvertTime(b.Interval.Start, zone) is var start
+                && start.Year == month.Year
+                && start.Month == month.Month)
+            .Sum(b => b.Price.IncludedHoursCovered);
     }
 
     private static void EnsureSameTenant(Tenant tenant, TenantId other)
@@ -214,7 +350,11 @@ public sealed class BookingScheduler(TimeProvider clock)
 
     private static void EnsureCapacity(Space space, int attendees)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(attendees, 1);
+        if (attendees < 1)
+        {
+            throw new DomainException(DomainErrorCode.InvalidAttendees, "BR-12", "A booking needs at least 1 attendee.");
+        }
+
         if (space.IsMeetingRoom && attendees > space.Capacity)
         {
             throw new DomainException(DomainErrorCode.CapacityExceeded, "BR-12", $"The room holds at most {space.Capacity} attendees.");
