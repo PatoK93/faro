@@ -1,0 +1,75 @@
+using Faro.Domain;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Faro.Api.Infrastructure;
+
+/// <summary>
+/// Global error handling: turns domain and lookup failures into RFC 9457 Problem Details.
+/// Anything else is left to the default handler (500 with no internal detail).
+/// Manejo global de errores: convierte fallas de dominio y de búsqueda en Problem Details (RFC 9457).
+/// Todo lo demás lo resuelve el manejador por defecto (500 sin detalle interno).
+/// </summary>
+internal sealed partial class ProblemExceptionHandler(IProblemDetailsService problems, ILogger<ProblemExceptionHandler> logger) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        ProblemDetails? problem = exception switch
+        {
+            DomainException d => FromDomain(d),
+            NotFoundException n => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Resource not found", Detail = n.Message, Type = "urn:faro:problem:not-found" },
+            IdempotencyKeyReuseException i => new ProblemDetails { Status = StatusCodes.Status422UnprocessableEntity, Title = "Idempotency key reused", Detail = i.Message, Type = "urn:faro:problem:idempotency-key-reuse" },
+            _ => null,
+        };
+
+        if (problem is null)
+        {
+            return false;
+        }
+
+        var status = problem.Status ?? StatusCodes.Status500InternalServerError;
+        var kind = exception.GetType();
+        LogHandled(logger, kind, status);
+
+        httpContext.Response.StatusCode = status;
+        return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem, Exception = exception }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Status by kind of failure: 404 missing, 403 not allowed, 409 clashes with current state, 422 well formed but breaks a rule.
+    /// Estado según el tipo de falla: 404 no existe, 403 no permitido, 409 choca con el estado actual, 422 bien formado pero rompe una regla.
+    /// </summary>
+    internal static int StatusFor(DomainErrorCode code) => code switch
+    {
+        DomainErrorCode.SpaceNotFound or DomainErrorCode.LocationNotFound => StatusCodes.Status404NotFound,
+        DomainErrorCode.CrossTenantOperation or DomainErrorCode.TenantSuspended or DomainErrorCode.MemberBlocked => StatusCodes.Status403Forbidden,
+        DomainErrorCode.SpaceNotAvailable
+            or DomainErrorCode.MemberHasOverlappingBooking
+            or DomainErrorCode.SpaceUnderMaintenance
+            or DomainErrorCode.BookingExpired
+            or DomainErrorCode.InvalidStateTransition
+            or DomainErrorCode.CheckInTooEarly
+            or DomainErrorCode.CheckInWindowClosed => StatusCodes.Status409Conflict,
+        _ => StatusCodes.Status422UnprocessableEntity,
+    };
+
+    private static ProblemDetails FromDomain(DomainException d)
+    {
+        var problem = new ProblemDetails
+        {
+            Status = StatusFor(d.Code),
+            Title = "A business rule was violated",
+            Detail = d.Message,
+            Type = "urn:faro:problem:" + Kebab(d.Code.ToString()),
+        };
+        problem.Extensions["code"] = d.Code.ToString();
+        problem.Extensions["rule"] = d.Rule;
+        return problem;
+    }
+
+    private static string Kebab(string pascal) =>
+        string.Concat(pascal.Select((c, i) => i > 0 && char.IsUpper(c) ? "-" + char.ToLowerInvariant(c) : char.ToLowerInvariant(c).ToString()));
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Handled {ExceptionType} as HTTP {Status}")]
+    private static partial void LogHandled(ILogger logger, Type exceptionType, int status);
+}

@@ -28,6 +28,7 @@ Status: current
 | `README.md` | current | Project overview, release map. / Resumen y mapa de releases. |
 | `docs/INDEX.md` | current | This index. / Este índice. |
 | `docs/adr/ADR-000-domain-and-scope.md` | current | Why this domain and scope. / Por qué este dominio y alcance. |
+| `docs/api-guidelines.md` | current | REST API conventions with their why, request journey, status codes (step 5). / Convenciones de la API REST con su porqué, recorrido de una request, códigos de estado (paso 5). |
 | `docs/domain-notes.md` | current | Spec gaps and assumptions (step 2). / Huecos y supuestos de la spec (paso 2). |
 | `docs/ai-workflow.md` | current | Method for working with AI. / Método de trabajo con IA. |
 | `docs/access.md` | current | How to handle tool access. / Manejo de accesos. |

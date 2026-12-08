@@ -1,0 +1,10 @@
+[*.cs]
+# Justified for HTTP integration tests / Justificado para tests de integración HTTP:
+# string URLs read better than Uri objects in tests (CA2234); DTO records are created by JSON, not `new` (CA1812);
+# one-off arrays in fixtures (CA1861); helpers stay instance methods for readability (CA1822);
+# in-memory server calls finish instantly, so cancellation tokens add noise (xUnit1051).
+dotnet_diagnostic.CA2234.severity = none
+dotnet_diagnostic.CA1812.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.xUnit1051.severity = none

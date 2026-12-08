@@ -1,0 +1,108 @@
+### Faro API v1: try it by hand / probarla a mano
+### Run / Correr: dotnet run --project src/Faro.Api   (Visual Studio, Rider or VS Code REST Client)
+### Change the port to the one printed at startup. / Cambiá el puerto por el que imprime al arrancar.
+
+@host = http://localhost:5000
+
+### 1. Tenant
+# @name tenant
+POST {{host}}/api/v1/tenants
+Content-Type: application/json
+
+{ "name": "Nido Cowork", "currency": "Ars" }
+
+###
+@tenantId = {{tenant.response.body.id}}
+
+### 2. Location (Mon-Fri 08:00-20:00, Buenos Aires)
+# @name location
+POST {{host}}/api/v1/tenants/{{tenantId}}/locations
+Content-Type: application/json
+
+{
+  "name": "Palermo",
+  "address": "Calle Falsa 123",
+  "timeZone": "America/Argentina/Buenos_Aires",
+  "openDays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+  "open": "08:00:00",
+  "close": "20:00:00"
+}
+
+###
+@locationId = {{location.response.body.id}}
+
+### 3. Space
+# @name space
+POST {{host}}/api/v1/tenants/{{tenantId}}/spaces
+Content-Type: application/json
+
+{ "locationId": "{{locationId}}", "name": "Room A", "type": "MeetingRoom", "capacity": 6, "hourlyRate": 5000 }
+
+###
+@spaceId = {{space.response.body.id}}
+
+### 4. Member
+# @name member
+POST {{host}}/api/v1/tenants/{{tenantId}}/members
+Content-Type: application/json
+
+{ "name": "Ana Prueba", "email": "ana@example.test" }
+
+###
+@memberId = {{member.response.body.id}}
+
+### 5. Booking (edit the dates: it needs 15 min to 60 days of notice, inside opening hours)
+### Reserva (editá las fechas: pide de 15 min a 60 días de anticipación y horario de atención)
+# @name booking
+POST {{host}}/api/v1/tenants/{{tenantId}}/bookings
+Content-Type: application/json
+Idempotency-Key: demo-001
+
+{
+  "memberId": "{{memberId}}",
+  "spaceId": "{{spaceId}}",
+  "start": "2027-01-12T10:00:00-03:00",
+  "end": "2027-01-12T11:00:00-03:00",
+  "attendees": 4
+}
+
+###
+@bookingId = {{booking.response.body.id}}
+
+### 6. Same call again: replays the first answer (Idempotency-Replayed: true)
+POST {{host}}/api/v1/tenants/{{tenantId}}/bookings
+Content-Type: application/json
+Idempotency-Key: demo-001
+
+{
+  "memberId": "{{memberId}}",
+  "spaceId": "{{spaceId}}",
+  "start": "2027-01-12T10:00:00-03:00",
+  "end": "2027-01-12T11:00:00-03:00",
+  "attendees": 4
+}
+
+### 7. Confirm within 15 minutes, or the sweeper expires it (BR-09)
+POST {{host}}/api/v1/tenants/{{tenantId}}/bookings/{{bookingId}}/confirm
+
+### 8. List, paginated and filtered
+GET {{host}}/api/v1/tenants/{{tenantId}}/bookings?status=Confirmed&page=1&pageSize=20
+
+### 9. Cancel
+POST {{host}}/api/v1/tenants/{{tenantId}}/bookings/{{bookingId}}/cancel
+Content-Type: application/json
+
+{ "reason": "Plans changed" }
+
+### Errors to provoke / Errores para provocar
+### 400 validation: empty name
+POST {{host}}/api/v1/tenants
+Content-Type: application/json
+
+{ "name": "", "currency": "Ars" }
+
+### 404: unknown tenant
+GET {{host}}/api/v1/tenants/00000000-0000-0000-0000-000000000001
+
+### OpenAPI document / Documento OpenAPI
+GET {{host}}/openapi/v1.json
