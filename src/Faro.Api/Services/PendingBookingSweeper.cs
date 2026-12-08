@@ -1,0 +1,58 @@
+using Faro.Api.Infrastructure;
+using Microsoft.Extensions.Options;
+
+namespace Faro.Api.Services;
+
+/// <summary>
+/// Background task: expires Pending bookings nobody confirmed (BR-09).
+/// A hosted service is a singleton, so it opens a scope per tick to use the scoped service.
+/// Tarea en segundo plano: vence reservas Pendientes que nadie confirmó (BR-09).
+/// Un servicio hospedado es singleton, así que abre un scope por vuelta para usar el servicio scoped.
+/// </summary>
+internal sealed partial class PendingBookingSweeper(
+    IServiceScopeFactory scopes,
+    TimeProvider clock,
+    IOptions<ExpirationOptions> options,
+    ILogger<PendingBookingSweeper> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(options.Value.SweepSeconds), clock);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            {
+                Sweep();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal shutdown. / Apagado normal.
+        }
+    }
+
+    private void Sweep()
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var expired = scope.ServiceProvider.GetRequiredService<FaroService>().ExpireOverdue();
+            if (expired > 0)
+            {
+                LogExpired(logger, expired);
+            }
+        }
+#pragma warning disable CA1031 // A failed sweep must not kill the loop; it is logged and retried next tick. / Una vuelta fallida no debe matar el ciclo: se registra y se reintenta.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogFailed(logger, ex);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Expired {Count} pending bookings")]
+    private static partial void LogExpired(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Pending booking sweep failed")]
+    private static partial void LogFailed(ILogger logger, Exception ex);
+}
