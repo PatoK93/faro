@@ -24,6 +24,27 @@ internal sealed class NotFoundException : Exception
 }
 
 /// <summary>
+/// The request clashes with data that already exists (for example a duplicated promo code). Maps to 409.
+/// El pedido choca con datos que ya existen (por ejemplo un código promocional repetido). Se mapea a 409.
+/// </summary>
+internal sealed class ConflictException : Exception
+{
+    public ConflictException()
+    {
+    }
+
+    public ConflictException(string message)
+        : base(message)
+    {
+    }
+
+    public ConflictException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>
 /// Same Idempotency-Key reused with a different payload. Maps to 422.
 /// Misma Idempotency-Key reutilizada con otro contenido. Se mapea a 422.
 /// </summary>

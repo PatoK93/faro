@@ -92,6 +92,21 @@ internal static class FaroEndpoints
             return TypedResults.Ok(new PagedResult<SpaceResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
         }).WithName("ListSpaces");
 
+        v1.MapPost("/{tenantId:guid}/plans", (Guid tenantId, CreatePlanRequest r, FaroService s) =>
+        {
+            var p = s.AddPlan(tenantId, r);
+            return TypedResults.Created($"/api/v1/tenants/{tenantId}/plans/{p.Id}", p.ToResponse());
+        }).WithName("AddPlan");
+
+        v1.MapGet("/{tenantId:guid}/plans", (Guid tenantId, FaroService s) =>
+            TypedResults.Ok(s.ListPlans(tenantId).Select(p => p.ToResponse()))).WithName("ListPlans");
+
+        v1.MapPost("/{tenantId:guid}/promo-codes", (Guid tenantId, CreatePromoCodeRequest r, FaroService s) =>
+        {
+            var p = s.AddPromoCode(tenantId, r);
+            return TypedResults.Created($"/api/v1/tenants/{tenantId}/promo-codes/{p.Code}", p.ToResponse());
+        }).WithName("AddPromoCode");
+
         v1.MapPost("/{tenantId:guid}/members", (Guid tenantId, CreateMemberRequest r, FaroService s) =>
         {
             var m = s.AddMember(tenantId, r);

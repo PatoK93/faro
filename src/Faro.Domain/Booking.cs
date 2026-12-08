@@ -18,7 +18,8 @@ public sealed class Booking
 
     private readonly List<StatusChange> _history = [];
 
-    private Booking(BookingId id, TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now)
+    private Booking(
+        BookingId id, TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now, PriceBreakdown price, string? promoCode)
     {
         Id = id;
         TenantId = tenantId;
@@ -26,6 +27,8 @@ public sealed class Booking
         MemberId = memberId;
         Interval = interval;
         Attendees = attendees;
+        Price = price;
+        PromoCode = promoCode;
         CreatedAt = now.ToUniversalTime();
         ExpiresAt = CreatedAt + PendingLifetime;
         Status = BookingStatus.Pending;
@@ -43,6 +46,12 @@ public sealed class Booking
     public TimeInterval Interval { get; }
 
     public int Attendees { get; }
+
+    /// <summary>Price calculated at creation with the breakdown of every step (UC-01, BR-25). / Precio calculado al crear, con el desglose de cada paso (UC-01, BR-25).</summary>
+    public PriceBreakdown Price { get; }
+
+    /// <summary>Promo code applied to the price, counted as used when the booking is confirmed (BR-24). / Código promocional aplicado al precio; cuenta como usado al confirmar la reserva (BR-24).</summary>
+    public string? PromoCode { get; }
 
     public BookingStatus Status { get; private set; }
 
@@ -70,8 +79,15 @@ public sealed class Booking
     };
 
     internal static Booking CreatePending(
-        TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now) =>
-        new(BookingId.New(), tenantId, spaceId, memberId, interval, attendees, now);
+        TenantId tenantId,
+        SpaceId spaceId,
+        MemberId memberId,
+        TimeInterval interval,
+        int attendees,
+        DateTimeOffset now,
+        PriceBreakdown price,
+        string? promoCode) =>
+        new(BookingId.New(), tenantId, spaceId, memberId, interval, attendees, now, price, promoCode);
 
     public void Confirm(DateTimeOffset now)
     {

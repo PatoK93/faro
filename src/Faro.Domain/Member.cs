@@ -29,9 +29,12 @@ public sealed class Member
 
     public string? Document { get; }
 
-    public PlanId? PlanId { get; }
+    public PlanId? PlanId { get; private set; }
 
     public int NoShowCount { get; private set; }
+
+    /// <summary>Changes or removes the plan (BR-22, BR-23). / Cambia o quita el plan (BR-22, BR-23).</summary>
+    public void ChangePlan(PlanId? planId) => PlanId = planId;
 
     /// <summary>
     /// Booking block end (BR-31). The blocking policy itself arrives with the cancellation release.

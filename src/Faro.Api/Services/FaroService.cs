@@ -182,12 +182,53 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
         }
     }
 
+    public Plan AddPlan(Guid tenantId, CreatePlanRequest r)
+    {
+        if (r.IncludedRoomHours % 0.5m != 0)
+        {
+            throw new BadHttpRequestException("IncludedRoomHours must be a multiple of 0.5.");
+        }
+
+        lock (store.Gate)
+        {
+            return Find(tenantId).AddPlan(r.Name, r.MonthlyPrice, r.IncludedRoomHours, r.DiscountRate);
+        }
+    }
+
+    public IReadOnlyList<Plan> ListPlans(Guid tenantId)
+    {
+        lock (store.Gate)
+        {
+            return [.. Find(tenantId).Plans];
+        }
+    }
+
+    public PromoCode AddPromoCode(Guid tenantId, CreatePromoCodeRequest r)
+    {
+        if (r.ValidUntil <= r.ValidFrom)
+        {
+            throw new BadHttpRequestException("ValidUntil must be after ValidFrom.");
+        }
+
+        lock (store.Gate)
+        {
+            var tenant = Find(tenantId);
+            if (tenant.FindPromoCode(r.Code) is not null)
+            {
+                throw new ConflictException($"The promo code {r.Code.Trim().ToUpperInvariant()} already exists.");
+            }
+
+            return tenant.AddPromoCode(r.Code, r.DiscountRate, r.ValidFrom, r.ValidUntil, r.MaxUses);
+        }
+    }
+
     public Member AddMember(Guid tenantId, CreateMemberRequest r)
     {
         lock (store.Gate)
         {
             var tenant = Find(tenantId);
-            var member = new Member(MemberId.New(), tenant.Id, r.Name, r.Email);
+            PlanId? planId = r.PlanId is { } p ? tenant.GetPlan(new PlanId(p)).Id : null;
+            var member = new Member(MemberId.New(), tenant.Id, r.Name, r.Email, planId: planId);
             store.Members[member.Id] = member;
             return member;
         }
@@ -217,7 +258,7 @@ internal sealed partial class FaroService(FaroStore store, BookingScheduler sche
             var booking = scheduler.Create(
                 tenant,
                 member,
-                new BookingRequest(new SpaceId(r.SpaceId), interval, r.Attendees),
+                new BookingRequest(new SpaceId(r.SpaceId), interval, r.Attendees, r.PromoCode),
                 store.Bookings.Where(b => b.TenantId == tenant.Id && b.SpaceId.Value == r.SpaceId),
                 store.Bookings.Where(b => b.TenantId == tenant.Id && b.MemberId == member.Id));
 

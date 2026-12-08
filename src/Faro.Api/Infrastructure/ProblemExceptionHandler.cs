@@ -18,6 +18,7 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
         {
             DomainException d => FromDomain(d),
             NotFoundException n => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Resource not found", Detail = n.Message, Type = "urn:faro:problem:not-found" },
+            ConflictException c => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = c.Message, Type = "urn:faro:problem:conflict" },
             BadHttpRequestException b => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "Bad request", Detail = b.Message, Type = "urn:faro:problem:bad-request" },
             IdempotencyKeyReuseException i => new ProblemDetails { Status = StatusCodes.Status422UnprocessableEntity, Title = "Idempotency key reused", Detail = i.Message, Type = "urn:faro:problem:idempotency-key-reuse" },
             _ => null,
@@ -42,11 +43,12 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
     /// </summary>
     internal static int StatusFor(DomainErrorCode code) => code switch
     {
-        DomainErrorCode.SpaceNotFound or DomainErrorCode.LocationNotFound => StatusCodes.Status404NotFound,
+        DomainErrorCode.SpaceNotFound or DomainErrorCode.LocationNotFound or DomainErrorCode.PlanNotFound => StatusCodes.Status404NotFound,
         DomainErrorCode.CrossTenantOperation or DomainErrorCode.TenantSuspended or DomainErrorCode.MemberBlocked => StatusCodes.Status403Forbidden,
         DomainErrorCode.SpaceNotAvailable
             or DomainErrorCode.MemberHasOverlappingBooking
             or DomainErrorCode.SpaceUnderMaintenance
+            or DomainErrorCode.PromoCodeExhausted
             or DomainErrorCode.SpaceInactive
             or DomainErrorCode.LocationInactive
             or DomainErrorCode.BookingExpired
