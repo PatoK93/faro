@@ -121,13 +121,17 @@ public sealed class CancellationApiTests : IDisposable
     public async Task Unblock_needs_a_reason_and_clears_the_block()
     {
         var s = await _factory.SeedAsync(_http);
-        var store = _factory.Services.GetRequiredService<Faro.Api.Services.FaroStore>();
-        var member = store.Members[new Faro.Domain.MemberId(s.Member)];
-        member.RegisterNoShow(ApiFactory.Now);
-        member.RegisterNoShow(ApiFactory.Now);
-        member.RegisterNoShow(ApiFactory.Now);
+        var blocked = await _factory.InDbAsync(s.Tenant, async db =>
+        {
+            var member = db.Members.Single(m => m.Id == new Faro.Domain.MemberId(s.Member));
+            member.RegisterNoShow(ApiFactory.Now);
+            member.RegisterNoShow(ApiFactory.Now);
+            member.RegisterNoShow(ApiFactory.Now);
+            await db.SaveChangesAsync();
+            return member.BlockedUntil;
+        });
 
-        member.BlockedUntil.ShouldNotBeNull();
+        blocked.ShouldNotBeNull();
 
         (await _http.PostAsJsonAsync($"{s.Url}/members/{s.Member}/unblock", new { reason = "" }, ApiFactory.Json))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);

@@ -33,3 +33,8 @@ Status: current
 
 **EN:** When a tool, connector or machine-level file is added or removed, update this page, the skill and `private/BOOTSTRAP.md` in the same change.
 **ES:** Al sumar o quitar una herramienta, conector o archivo de la máquina, actualizar esta página, la skill y `private/BOOTSTRAP.md` en el mismo cambio.
+
+## Data tools (step 6) / Herramientas de datos
+
+**EN:** SQL Server on the machine (Windows login) and Memurai (Redis-compatible, `winget install --id Memurai.MemuraiDeveloper -e --source winget`) on `localhost:6379`; `dotnet tool restore` brings `dotnet-ef`. Connection strings live in configuration (`appsettings.Development.json` has the local, secret-free one). CI needs the repository secret `CI_SQL_SA_PASSWORD`.
+**ES:** SQL Server en la máquina (login de Windows) y Memurai en `localhost:6379`; `dotnet tool restore` trae `dotnet-ef`. Las cadenas de conexión viven en la configuración. El CI necesita el secreto de repositorio `CI_SQL_SA_PASSWORD`.

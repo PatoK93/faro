@@ -36,7 +36,7 @@ flowchart LR
     VB --> H[Endpoint handler]
     H --> S[FaroService scoped]
     S --> D[BookingScheduler<br/>domain rules BR-xx]
-    D --> ST[FaroStore singleton<br/>under lock]
+    D --> ST[FaroDbContext scoped<br/>SQL Server]
 ```
 
 Prices every booking (plans, promo codes, peak, included hours, VAT: see [docs/design-notes.md](docs/design-notes.md)). Covers UC-10 (catalog with edit, logical delete and filters), UC-11 (availability), UC-12 (create, confirm, cancel with refund, tenant cancellation policy), UC-13 (expiry task) and UC-14 (bookings by member, status and date).
@@ -63,6 +63,7 @@ Each release matches a step of the learning roadmap.
 | 3 | Pricing and cancellation with a justified pattern (BR-20 to BR-33) |
 | 5 | REST API: OpenAPI, validation, Problem Details, versioning, rate limiting |
 | 5B | Angular front end with four screens and a generated client (delivered, v0.5.1) |
+| 6 | SQL Server + EF Core, tenant isolation, no double booking, Redis cache (delivered, v0.6; [ADR-002](docs/adr/ADR-002-persistence-and-double-booking.md), [queries](docs/queries.md)) |
 | 6 | SQL Server, EF Core, tenant isolation, no double booking under concurrency, Redis cache |
 | 7 | Unit, integration and architecture tests in CI |
 | 8 | Modular monolith, ADRs, C4 diagrams |

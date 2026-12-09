@@ -6,6 +6,15 @@ namespace Faro.Domain;
 /// </summary>
 public sealed class Location
 {
+    // Parameterless constructor for the persistence layer (EF Core materializes through it). / Constructor sin parámetros para la capa de persistencia (EF Core materializa por él).
+    private Location()
+    {
+        Name = null!;
+        Address = null!;
+        TimeZone = null!;
+        OpeningHours = null!;
+    }
+
     internal Location(
         LocationId id,
         TenantId tenantId,

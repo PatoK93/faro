@@ -18,6 +18,9 @@ public sealed class Booking
 
     private readonly List<StatusChange> _history = [];
 
+    // Parameterless constructor for the persistence layer (EF Core materializes through it). / Constructor sin parámetros para la capa de persistencia (EF Core materializa por él).
+    private Booking() => Price = null!;
+
     private Booking(
         BookingId id, TenantId tenantId, SpaceId spaceId, MemberId memberId, TimeInterval interval, int attendees, DateTimeOffset now, PriceBreakdown price, string? promoCode)
     {

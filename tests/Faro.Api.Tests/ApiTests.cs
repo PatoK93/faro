@@ -206,7 +206,7 @@ public sealed class ApiTests : IDisposable
         }
 
         status.ShouldBe("NoShow");
-        var store = _factory.Services.GetRequiredService<Faro.Api.Services.FaroStore>();
-        store.Members[new Faro.Domain.MemberId(s.Member)].NoShowCount.ShouldBe(1);
+        var noShows = await _factory.InDbAsync(s.Tenant, db => Task.FromResult(db.Members.Single(m => m.Id == new Faro.Domain.MemberId(s.Member)).NoShowCount));
+        noShows.ShouldBe(1);
     }
 }

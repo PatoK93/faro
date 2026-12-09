@@ -52,3 +52,29 @@ internal sealed class SeedOptions
 
     public bool Enabled { get; set; }
 }
+
+/// <summary>
+/// Redis for the availability cache (UC-32). Enabled false (the default) means no cache: every read goes to the database.
+/// Redis para la caché de disponibilidad (UC-32). Enabled en false (por defecto) significa sin caché: toda lectura va a la base.
+/// </summary>
+internal sealed class RedisOptions
+{
+    public const string Section = "Redis";
+
+    public bool Enabled { get; set; }
+
+    public string ConnectionString { get; set; } = "";
+}
+
+/// <summary>
+/// Database startup behaviour. MigrateOnStartup applies pending EF migrations when the API starts (development and tests);
+/// production applies them as a separate deploy step (step 12).
+/// Comportamiento de la base al arrancar. MigrateOnStartup aplica las migraciones pendientes al iniciar la API (desarrollo y
+/// tests); en producción se aplican como un paso de despliegue aparte (paso 12).
+/// </summary>
+internal sealed class DatabaseOptions
+{
+    public const string Section = "Database";
+
+    public bool MigrateOnStartup { get; set; }
+}

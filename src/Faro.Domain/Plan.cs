@@ -6,6 +6,9 @@ namespace Faro.Domain;
 /// </summary>
 public sealed class Plan
 {
+    // Parameterless constructor for the persistence layer (EF Core materializes through it). / Constructor sin parámetros para la capa de persistencia (EF Core materializa por él).
+    private Plan() => Name = null!;
+
     public Plan(
         PlanId id,
         TenantId tenantId,

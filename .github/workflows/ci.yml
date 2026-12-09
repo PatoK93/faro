@@ -11,18 +11,49 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # Real SQL Server and Redis for the integration tests (step 6). Testcontainers replaces this in step 7.
+    # SQL Server y Redis reales para las pruebas de integración (paso 6). Testcontainers lo reemplaza en el paso 7.
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_SQL_SA_PASSWORD }}
+        ports: ["1433:1433"]
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      FARO_TEST_SQL: Server=localhost,1433;User Id=sa;Password=${{ secrets.CI_SQL_SA_PASSWORD }};TrustServerCertificate=true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - run: dotnet build --configuration Release
+      - run: dotnet tool restore
+      - name: No pending model changes / Sin cambios de modelo pendientes (NFR-14)
+        run: dotnet ef migrations has-pending-model-changes --project src/Faro.Api --no-build --configuration Release
+        env:
+          ConnectionStrings__Faro: ${{ env.FARO_TEST_SQL }};Database=FaroCi
       - run: dotnet test --configuration Release --no-build
 
   front:
     # Angular front: build, unit tests (Vitest) and end-to-end (Playwright) against the real API.
     # Front Angular: build, tests unitarios (Vitest) y de punta a punta (Playwright) contra la API real.
     runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_SQL_SA_PASSWORD }}
+        ports: ["1433:1433"]
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      FARO_E2E_SQL: Server=localhost,1433;User Id=sa;Password=${{ secrets.CI_SQL_SA_PASSWORD }};TrustServerCertificate=true
     defaults:
       run:
         working-directory: src/Faro.Web

@@ -11,6 +11,9 @@ public sealed class Tenant
     private readonly List<Plan> _plans = [];
     private readonly List<PromoCode> _promoCodes = [];
 
+    // Parameterless constructor for the persistence layer (EF Core materializes through it). / Constructor sin parámetros para la capa de persistencia (EF Core materializa por él).
+    private Tenant() => Name = null!;
+
     public Tenant(TenantId id, string name, Currency currency, decimal vatRate = 0.21m, int cleaningBufferMinutes = 10)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

@@ -18,7 +18,7 @@ flowchart LR
     VB --> H[Endpoint handler]
     H --> S[FaroService scoped]
     S --> D[BookingScheduler<br/>domain rules BR-xx]
-    D --> ST[FaroStore singleton<br/>under lock]
+    D --> ST[FaroDbContext scoped<br/>SQL Server]
 ```
 
 **EN:** Order matters: the error handler is first so it wraps everything after it; the rate limiter comes before routing work so rejected calls cost almost nothing. A request that fails validation never reaches the handler. A domain rule broken inside the handler throws `DomainException`, which the error handler turns into a Problem Details response.
@@ -36,8 +36,8 @@ flowchart LR
 | DTOs | Records in `Contracts/`; domain types never leave the API. | The contract can change without touching the domain. / El contrato cambia sin tocar el dominio. |
 | Validation / Validación | DataAnnotations on DTOs (`AddValidation`) answer 400 with an `errors` map. DTOs must be `public`: the validation generator skips `internal` types. | Shape errors never reach domain code. / Los errores de forma no llegan al dominio. |
 | Errors / Errores | Always `application/problem+json` (RFC 9457) with `type` (`urn:faro:problem:*`), `code`, `rule`, `traceId`. | One shape for clients; `code` is stable (UC-12). / Una forma para los clientes; `code` es estable (UC-12). |
-| Lifetimes / Ciclos de vida | Singleton: `FaroStore`, `BookingScheduler`, `TimeProvider`. Scoped: `FaroService`. Hosted service opens a scope per tick. | A singleton must never hold a scoped service. / Un singleton nunca guarda un servicio scoped. |
-| Concurrency / Concurrencia | Every read-modify-write holds `FaroStore.Gate`. | No double booking (BR-06) until step 6 moves it to the database. / Sin doble reserva (BR-06) hasta que el paso 6 lo lleve a la base. |
+| Lifetimes / Ciclos de vida | Singleton: `BookingScheduler`, `TimeProvider`, availability cache. Scoped: `FaroService`, `FaroDbContext`. Hosted service opens a scope per tick. | A singleton must never hold a scoped service. / Un singleton nunca guarda un servicio scoped. |
+| Concurrency / Concurrencia | Create and confirm run in a SERIALIZABLE transaction with an update lock on the space row. | No double booking (BR-06), see ADR-002. / Sin doble reserva (BR-06), ver ADR-002. |
 | Options | `RateLimiting` and `Expiration` sections, validated at startup. | Fails fast on bad config. / Falla rápido con configuración mala. |
 | Logging | JSON console, `LoggerMessage` source generator, never personal data. | Machine readable; cheap when disabled. / Legible por máquinas; barato si está apagado. |
 | Rate limit | Fixed window per client IP (the client is identified by IP until identity arrives in step 10), 429 + `Retry-After`. | Protects the API; per tenant limits come with identity (step 10). / Protege la API; límites por tenant llegan con identidad (paso 10). |
@@ -72,5 +72,5 @@ flowchart LR
 
 ## Known limits / Límites conocidos
 
-**EN:** In-memory data (lost on restart), no authentication (step 10), output caching, gRPC and GraphQL not built: see `private/GAPS.md`. NFR-01 (availability p95 under 300 ms) is checked by a test on in-memory data with 40 spaces, not on a real database.
-**ES:** Datos en memoria (se pierden al reiniciar), sin autenticación (paso 10), output caching, gRPC y GraphQL sin construir: ver `private/GAPS.md`.
+**EN:** Data in SQL Server (step 6), no authentication (step 10), output caching, gRPC and GraphQL not built: see `private/GAPS.md`. NFR-01 (availability p95 under 300 ms) is checked by a test on SQL Server data with 40 spaces, not on a real database.
+**ES:** Datos en SQL Server (paso 6), sin autenticación (paso 10), output caching, gRPC y GraphQL sin construir: ver `private/GAPS.md`.
