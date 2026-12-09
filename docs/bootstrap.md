@@ -36,5 +36,5 @@ Status: current
 
 ## Data tools (step 6) / Herramientas de datos
 
-**EN:** SQL Server on the machine (Windows login) and Memurai (Redis-compatible, `winget install --id Memurai.MemuraiDeveloper -e --source winget`) on `localhost:6379`; `dotnet tool restore` brings `dotnet-ef`. Connection strings live in configuration (`appsettings.Development.json` has the local, secret-free one). CI needs the repository secret `CI_SQL_SA_PASSWORD`.
-**ES:** SQL Server en la máquina (login de Windows) y Memurai en `localhost:6379`; `dotnet tool restore` trae `dotnet-ef`. Las cadenas de conexión viven en la configuración. El CI necesita el secreto de repositorio `CI_SQL_SA_PASSWORD`.
+**EN:** SQL Server on the machine (Windows login) and Memurai (Redis-compatible, `winget install --id Memurai.MemuraiDeveloper -e --source winget`) on `localhost:6379`; `dotnet tool restore` brings `dotnet-ef`. Connection strings live in configuration (`appsettings.Development.json` has the local, secret-free one). CI starts SQL Server with a random per-run password (no repository secret).
+**ES:** SQL Server en la máquina (login de Windows) y Memurai en `localhost:6379`; `dotnet tool restore` trae `dotnet-ef`. Las cadenas de conexión viven en la configuración. El CI arranca SQL Server con clave aleatoria por corrida (sin secreto de repositorio).
