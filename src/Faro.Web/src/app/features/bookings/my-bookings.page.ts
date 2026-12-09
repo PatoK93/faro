@@ -1,0 +1,229 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import { form, FormField, required, submit } from '@angular/forms/signals';
+import {
+  BookingResponse,
+  BookingStatus,
+  FaroApiClient,
+  RefundResponse,
+} from '../../api/faro-api.generated';
+import { Catalog } from '../../core/catalog';
+import { Session } from '../../core/session';
+import { MoneyPipe, ZonedPipe } from '../../shared/format';
+import { ProblemAlert } from '../../shared/problem-alert';
+
+const STATUS_LABEL: Record<BookingStatus, string> = {
+  [BookingStatus.Pending]: 'Pendiente',
+  [BookingStatus.Confirmed]: 'Confirmada',
+  [BookingStatus.CheckedIn]: 'Con check-in',
+  [BookingStatus.Completed]: 'Completada',
+  [BookingStatus.Expired]: 'Vencida',
+  [BookingStatus.Cancelled]: 'Cancelada',
+  [BookingStatus.NoShow]: 'No asistió',
+};
+
+/**
+ * UC-23: my bookings, with filters, confirm and cancel; before cancelling it shows the refund (preview).
+ * UC-23: mis reservas, con filtros, confirmar y cancelar; antes de cancelar muestra el reembolso (vista previa).
+ */
+@Component({
+  selector: 'app-my-bookings-page',
+  imports: [FormField, MoneyPipe, ZonedPipe, ProblemAlert],
+  template: `
+    <h1>Mis reservas</h1>
+    <form class="filters" (submit)="$event.preventDefault()" aria-label="Filtros de reservas">
+      <label>
+        Estado
+        <select [formField]="filters.status">
+          <option value="">Todos</option>
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ label(s) }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Desde
+        <input type="date" [formField]="filters.from" />
+      </label>
+      <label>
+        Hasta
+        <input type="date" [formField]="filters.to" />
+      </label>
+    </form>
+
+    <app-problem-alert [error]="bookings.error()" />
+    @if (bookings.isLoading()) {
+      <p role="status">Cargando reservas…</p>
+    } @else if (bookings.hasValue()) {
+      @if (items().length === 0) {
+        <p>No tenés reservas con esos filtros.</p>
+      } @else {
+        <table aria-label="Mis reservas">
+          <thead>
+            <tr>
+              <th scope="col">Espacio</th>
+              <th scope="col">Inicio</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Total</th>
+              <th scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of items(); track b.id) {
+              <tr data-testid="booking-row">
+                <td>{{ catalog.spaceName(b.spaceId) }}</td>
+                <td>{{ b.start | zoned: catalog.timeZone(b.spaceId) }}</td>
+                <td>
+                  <span class="badge" [attr.data-status]="b.status">{{ label(b.status) }}</span>
+                </td>
+                <td>{{ b.price.total | money: b.price.currency }}</td>
+                <td>
+                  @if (b.status === pending) {
+                    <button type="button" (click)="confirm(b)">
+                      Confirmar {{ catalog.spaceName(b.spaceId) }}
+                    </button>
+                  }
+                  @if (b.status === pending || b.status === confirmed) {
+                    <button type="button" class="secondary" (click)="startCancel(b)">
+                      Cancelar {{ catalog.spaceName(b.spaceId) }}
+                    </button>
+                  }
+                  @if (b.refund) {
+                    <span class="meta"
+                      >Reembolso: {{ b.refund.amount | money: b.price.currency }}</span
+                    >
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    }
+
+    @if (cancelling(); as c) {
+      <section class="card" aria-label="Cancelar reserva" data-testid="cancel-panel">
+        <h2>Cancelar {{ catalog.spaceName(c.spaceId) }}</h2>
+        @if (refund(); as r) {
+          <p data-testid="refund-notice">
+            Si cancelás ahora te reembolsamos
+            <strong>{{ r.amount | money: c.price.currency }}</strong> ({{ r.rate * 100 }}%).
+            {{ r.explanation }}
+          </p>
+        }
+        <form (submit)="$event.preventDefault(); cancel()" aria-label="Formulario de cancelación">
+          <label>
+            Motivo
+            <input type="text" [formField]="cancelForm.reason" />
+          </label>
+          @for (e of cancelForm.reason().errors(); track e.kind) {
+            <p class="field-error" role="alert">{{ e.message }}</p>
+          }
+          <button type="submit" [disabled]="busy()">Confirmar cancelación</button>
+          <button type="button" class="secondary" (click)="cancelling.set(null)">Volver</button>
+        </form>
+      </section>
+    }
+    @if (notice(); as n) {
+      <p role="status" class="notice" data-testid="notice">{{ n }}</p>
+    }
+    <app-problem-alert [error]="error()" />
+  `,
+})
+export class MyBookingsPage {
+  private readonly api = inject(FaroApiClient);
+  private readonly session = inject(Session);
+  protected readonly catalog = inject(Catalog);
+
+  protected readonly statuses = Object.values(BookingStatus);
+  protected readonly pending = BookingStatus.Pending;
+  protected readonly confirmed = BookingStatus.Confirmed;
+
+  private readonly model = signal({ status: '', from: '', to: '' });
+  protected readonly filters = form(this.model);
+
+  protected readonly bookings = rxResource({
+    params: () => this.model(),
+    stream: ({ params }) =>
+      this.api.listBookings(
+        this.session.tenantId,
+        this.session.memberId,
+        (params.status || undefined) as BookingStatus | undefined,
+        params.from ? new Date(`${params.from}T00:00:00`).toISOString() : undefined,
+        params.to ? new Date(`${params.to}T23:59:59`).toISOString() : undefined,
+        1,
+        100,
+      ),
+  });
+  protected readonly items = computed(() => this.bookings.value()?.items ?? []);
+
+  protected readonly cancelling = signal<BookingResponse | null>(null);
+  protected readonly refund = signal<RefundResponse | null>(null);
+  protected readonly notice = signal<string | null>(null);
+  protected readonly error = signal<unknown>(null);
+  protected readonly busy = signal(false);
+
+  private readonly cancelModel = signal({ reason: '' });
+  protected readonly cancelForm = form(this.cancelModel, (p) => {
+    required(p.reason, { message: 'Contanos el motivo de la cancelación' });
+  });
+
+  protected label(s: BookingStatus | string): string {
+    return STATUS_LABEL[s as BookingStatus] ?? s;
+  }
+
+  protected async confirm(b: BookingResponse): Promise<void> {
+    await this.run(async () => {
+      await firstValueFrom(this.api.confirmBooking(this.session.tenantId, b.id));
+      this.notice.set('Reserva confirmada.');
+    });
+  }
+
+  protected async startCancel(b: BookingResponse): Promise<void> {
+    this.notice.set(null);
+    this.error.set(null);
+    this.refund.set(null);
+    this.cancelModel.set({ reason: '' });
+    this.cancelling.set(b);
+    try {
+      this.refund.set(
+        await firstValueFrom(
+          this.api.previewRefund(this.session.tenantId, b.id, undefined, undefined),
+        ),
+      );
+    } catch (e) {
+      this.error.set(e);
+    }
+  }
+
+  protected cancel(): Promise<boolean> {
+    return submit(this.cancelForm, async () => {
+      const b = this.cancelling()!;
+      await this.run(async () => {
+        const done = await firstValueFrom(
+          this.api.cancelBooking(this.session.tenantId, b.id, {
+            reason: this.cancelModel().reason.trim(),
+          }),
+        );
+        this.cancelling.set(null);
+        this.notice.set(
+          `Reserva cancelada. Reembolso: ${done.refund ? done.refund.amount : 0} ${done.price.currency.toUpperCase()}.`,
+        );
+      });
+    });
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    this.error.set(null);
+    this.busy.set(true);
+    try {
+      await action();
+      this.bookings.reload();
+    } catch (e) {
+      this.error.set(e);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}
