@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Faro.Api.Contracts;
 using Faro.Api.Services;
 using Faro.Domain;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Faro.Api.Endpoints;
 
@@ -129,10 +130,9 @@ internal static class FaroEndpoints
 
         var bookings = v1.MapGroup("/{tenantId:guid}/bookings");
 
-        bookings.MapPost("/", (Guid tenantId, CreateBookingRequest r, FaroService s, HttpContext http) =>
+        bookings.MapPost("/", (Guid tenantId, CreateBookingRequest r, FaroService s, HttpContext http, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey) =>
         {
-            var key = http.Request.Headers["Idempotency-Key"].FirstOrDefault();
-            var (booking, replayed) = s.CreateBooking(tenantId, r, key);
+            var (booking, replayed) = s.CreateBooking(tenantId, r, idempotencyKey);
             if (replayed)
             {
                 http.Response.Headers["Idempotency-Replayed"] = "true";

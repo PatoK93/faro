@@ -1,8 +1,8 @@
 ### Faro API v1: try it by hand / probarla a mano
 ### Run / Correr: dotnet run --project src/Faro.Api   (Visual Studio, Rider or VS Code REST Client)
-### Change the port to the one printed at startup. / Cambiá el puerto por el que imprime al arrancar.
+### Default port 5080 (launchSettings). Scalar UI: /scalar. / Puerto 5080 (launchSettings). UI Scalar: /scalar.
 
-@host = http://localhost:5000
+@host = http://localhost:5080
 
 ### 1. Tenant
 # @name tenant

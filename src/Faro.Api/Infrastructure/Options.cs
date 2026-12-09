@@ -28,3 +28,27 @@ internal sealed class ExpirationOptions
     [Range(1, 3600)]
     public int SweepSeconds { get; set; } = 30;
 }
+
+/// <summary>
+/// Browser origins allowed to call the API (CORS), from the "Cors" section. The front is a different origin
+/// (e.g. http://localhost:4200), and the browser, not the server, enforces this check.
+/// Orígenes de navegador autorizados a llamar a la API (CORS), de la sección "Cors". El front es otro origen
+/// (p. ej. http://localhost:4200) y el chequeo lo hace el navegador, no el servidor.
+/// </summary>
+internal sealed class CorsOptions
+{
+    public const string Section = "Cors";
+
+    public string[] AllowedOrigins { get; set; } = [];
+}
+
+/// <summary>
+/// Synthetic demo data loaded at startup when enabled (spec section 10). Never enabled by default.
+/// Datos sintéticos de demo cargados al arrancar si está activo (sección 10 de la spec). Nunca activo por defecto.
+/// </summary>
+internal sealed class SeedOptions
+{
+    public const string Section = "Seed";
+
+    public bool Enabled { get; set; }
+}

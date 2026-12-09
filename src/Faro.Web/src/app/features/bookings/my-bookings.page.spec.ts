@@ -1,0 +1,101 @@
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { asBlob, catalogReplies, settle, tick } from '../../testing/settle';
+import { booking, space, testProviders } from '../../testing/test-providers';
+import { MyBookingsPage } from './my-bookings.page';
+
+describe('MyBookingsPage (UC-23)', () => {
+  let ctrl: HttpTestingController;
+  const list = (items: object[]) => ({
+    'GET /bookings?': { items, page: 1, pageSize: 100, total: items.length },
+  });
+  const refund = { rate: 0.5, amount: 3025, rule: 'BR-30', explanation: 'Partial refund tier.' };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [MyBookingsPage], providers: testProviders() });
+    ctrl = TestBed.inject(HttpTestingController);
+  });
+
+  const open = async (items: object[], extra: Record<string, unknown> = {}) => {
+    const fixture = TestBed.createComponent(MyBookingsPage);
+    await settle(fixture, ctrl, { ...catalogReplies([space]), ...list(items), ...extra });
+    return fixture;
+  };
+  const el = (f: { nativeElement: unknown }) => f.nativeElement as HTMLElement;
+  const button = (f: { nativeElement: unknown }, text: string) =>
+    Array.from(el(f).querySelectorAll('button')).find((b) => b.textContent?.includes(text))!;
+
+  it('lists my bookings in the time zone of the location, with status and total', async () => {
+    const f = await open([booking()]);
+    const row = el(f).querySelector('[data-testid="booking-row"]')!;
+    expect(row.textContent).toContain('Room A');
+    expect(row.textContent).toContain('08/12/2026');
+    expect(row.textContent).toContain('10:00');
+    expect(row.textContent).toContain('Pendiente');
+    expect(row.textContent).toContain('6.050');
+  });
+
+  it('filters only my bookings and by status', async () => {
+    const f = await open([booking()]);
+    const select = el(f).querySelector('select') as HTMLSelectElement;
+    select.value = 'Confirmed';
+    select.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    await tick();
+    const req = ctrl.expectOne(
+      (r) => r.urlWithParams.includes('/bookings?') && r.urlWithParams.includes('status=Confirmed'),
+    );
+    expect(req.request.urlWithParams).toContain('memberId=');
+    req.flush(asBlob({ items: [], page: 1, pageSize: 100, total: 0 }));
+    await settle(f, ctrl, {});
+    expect(el(f).textContent).toContain('No tenés reservas');
+  });
+
+  it('shows the refund notice before cancelling and cancels with a reason', async () => {
+    const f = await open([booking({ status: 'Confirmed' })], { 'GET /refund-preview': refund });
+    button(f, 'Cancelar Room A').click();
+    await settle(f, ctrl, { 'GET /refund-preview': refund });
+    expect(el(f).querySelector('[data-testid="refund-notice"]')?.textContent).toContain('3.025');
+
+    // Without a reason it must not call the API. / Sin motivo no debe llamar a la API.
+    button(f, 'Confirmar cancelación').click();
+    await settle(f, ctrl, {});
+    expect(el(f).textContent).toContain('Contanos el motivo');
+
+    const reason = el(f).querySelector<HTMLInputElement>('input[type=text]')!;
+    reason.value = 'Cambio de planes';
+    reason.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    button(f, 'Confirmar cancelación').click();
+    await settle(f, ctrl, {
+      'POST /cancel': booking({ status: 'Cancelled', refund }),
+      'GET /bookings?': {
+        items: [booking({ status: 'Cancelled', refund })],
+        page: 1,
+        pageSize: 100,
+        total: 1,
+      },
+    });
+    expect(el(f).querySelector('[data-testid="notice"]')?.textContent).toContain(
+      'Reserva cancelada',
+    );
+    expect(el(f).querySelector('[data-testid="booking-row"]')?.textContent).toContain('Cancelada');
+  });
+
+  it('confirms a pending booking', async () => {
+    const f = await open([booking()]);
+    button(f, 'Confirmar Room A').click();
+    await settle(f, ctrl, {
+      'POST /confirm': booking({ status: 'Confirmed' }),
+      'GET /bookings?': {
+        items: [booking({ status: 'Confirmed' })],
+        page: 1,
+        pageSize: 100,
+        total: 1,
+      },
+    });
+    expect(el(f).querySelector('[data-testid="notice"]')?.textContent).toContain(
+      'Reserva confirmada',
+    );
+  });
+});

@@ -15,6 +15,7 @@ Status: current
 | Access notes / Notas de acceso | `access.local.md` (git-ignored) | Manual copy; template in `docs/access.template.md` / Copia manual |
 | Spec and roadmap artifacts / Artifacts | Claude account / Cuenta de Claude | Not transferable: recreate from `private/*.txt` or PDFs / No se transfieren: recrear |
 | Connectors (artifacts, Docs, Chrome, scheduled tasks) / Conectores | Claude account | Reconnect by hand / Reconectar a mano |
+| Front tools / Herramientas del front: Node 24 LTS, npm packages (`package-lock.json`), Playwright Chromium, NSwag (`dotnet-tools.json`), Angular CLI MCP (`src/Faro.Web/.mcp.json`) | Repo + each PC / cada PC | `npm ci`, `npx playwright install chromium`, `dotnet tool restore` |
 | GitHub login | `gh auth login` on each PC / en cada PC | Per machine / Por máquina |
 | Local models and MCP configs / Modelos y configs MCP | PC (`~/.lmstudio`, `~/.continue`, VS Code, Ollama) | Copies in `private/machine-config/`; see `docs/local-llm.md` / Copias en `private/machine-config/` |
 
@@ -25,8 +26,8 @@ Status: current
 
 ## Other PC, other account / Otra PC, otra cuenta
 
-**EN:** Clone the repo, copy `private/` and `access.local.md` from the main PC, run `gh auth login`, install the .NET SDK from `global.json`, then say "Levantá Faro". Repo paths in `private/machine-config/` assume `D:\Faro`: adjust them if the clone lives elsewhere.
-**ES:** Clonar el repo, copiar `private/` y `access.local.md` desde la PC principal, correr `gh auth login`, instalar el SDK de .NET de `global.json` y decir "Levantá Faro". Las rutas de `private/machine-config/` suponen `D:\Faro`: ajustarlas si el clon está en otro lado.
+**EN:** Clone the repo, copy `private/` and `access.local.md` from the main PC, run `gh auth login`, install the .NET SDK from `global.json`, Node 24 LTS (Playwright runner; not Node 26, see ADR-001), then `dotnet tool restore`, `cd src/Faro.Web; npm ci; npx playwright install chromium`, then say "Levantá Faro". Repo paths in `private/machine-config/` assume `D:\Faro`: adjust them if the clone lives elsewhere.
+**ES:** Clonar el repo, copiar `private/` y `access.local.md` desde la PC principal, correr `gh auth login`, instalar el SDK de .NET de `global.json`, Node 24 LTS (runner de Playwright; no Node 26, ver ADR-001), luego `dotnet tool restore`, `cd src/Faro.Web; npm ci; npx playwright install chromium` y decir "Levantá Faro". Las rutas de `private/machine-config/` suponen `D:\Faro`: ajustarlas si el clon está en otro lado.
 
 ## Keep it current / Mantenerlo al día
 

@@ -489,3 +489,9 @@ secrets.json
 
 # Private spec and roadmap copies (never commit) / Copias privadas de spec y roadmap (nunca commitear)
 /private/
+
+# Angular front (src/Faro.Web) / Front Angular
+/src/Faro.Web/dist/
+/src/Faro.Web/.angular/
+/src/Faro.Web/test-results/
+/src/Faro.Web/playwright-report/

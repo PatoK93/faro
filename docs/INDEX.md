@@ -28,9 +28,11 @@ Status: current
 | `README.md` | current | Project overview, release map. / Resumen y mapa de releases. |
 | `docs/INDEX.md` | current | This index. / Este índice. |
 | `docs/adr/ADR-000-domain-and-scope.md` | current | Why this domain and scope. / Por qué este dominio y alcance. |
+| `docs/adr/ADR-001-angular-front.md` | current | Angular front, NSwag client, CORS, Scalar, seed and test layers (step 5B). / Front Angular, cliente NSwag, CORS, Scalar, semilla y capas de prueba (paso 5B). |
+| `src/Faro.Web/README.md`, `src/Faro.Web/CLAUDE.md` | current | How to run and test the front; Angular best practices for AI (Angular CLI generated). / Cómo correr y probar el front; buenas prácticas de Angular para la IA. |
 | `docs/api-guidelines.md` | current | REST API conventions with their why, request journey, status codes (step 5). / Convenciones de la API REST con su porqué, recorrido de una request, códigos de estado (paso 5). |
 | `docs/design-notes.md` | current | Design decisions with discarded alternatives: pricing pipeline and refund rules (step 3). / Decisiones de diseño con alternativas descartadas: pipeline de precios y reglas de reembolso (paso 3). |
-| `docs/domain-notes.md` | current | Spec gaps and assumptions (steps 2, 3 and 5). / Huecos y supuestos de la spec (pasos 2, 3 y 5). |
+| `docs/domain-notes.md` | current | Spec gaps and assumptions (steps 2, 3, 5 and 5B). / Huecos y supuestos de la spec (pasos 2, 3, 5 y 5B). |
 | `docs/ai-workflow.md` | current | Method for working with AI. / Método de trabajo con IA. |
 | `docs/access.md` | current | How to handle tool access. / Manejo de accesos. |
 | `docs/access.template.md` | current | Template for `access.local.md`. / Plantilla de `access.local.md`. |
