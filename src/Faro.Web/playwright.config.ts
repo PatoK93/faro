@@ -29,7 +29,7 @@ export default defineConfig({
         // Una base nueva por corrida (la API la migra y siembra al arrancar): las corridas no ven reservas de otras.
         ConnectionStrings__Faro: `${process.env.FARO_E2E_SQL ?? 'Server=localhost;Integrated Security=true;TrustServerCertificate=true'};Database=FaroE2E_${Date.now()}`,
         Redis__Enabled: 'true',
-        Redis__ConnectionString: process.env.FARO_E2E_REDIS ?? 'localhost:6379,abortConnect=false,connectTimeout=700',
+        Redis__ConnectionString: process.env.FARO_E2E_REDIS ?? '127.0.0.1:6379,abortConnect=false,connectTimeout=3000',
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
