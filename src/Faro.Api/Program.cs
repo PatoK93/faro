@@ -8,6 +8,7 @@ using Faro.Domain;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,6 +20,18 @@ builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);
 // Options pattern, validated at startup. / Patrón de opciones, validado al arrancar.
 builder.Services.AddOptions<RateLimitOptions>().BindConfiguration(RateLimitOptions.Section).ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddOptions<ExpirationOptions>().BindConfiguration(ExpirationOptions.Section).ValidateDataAnnotations().ValidateOnStart();
+
+builder.Services.AddOptions<CorsOptions>().BindConfiguration(CorsOptions.Section);
+builder.Services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.Section);
+
+// CORS: the browser blocks cross-origin calls unless the API says the origin is allowed (Postman has no such check).
+// CORS: el navegador bloquea llamadas entre orígenes salvo que la API autorice el origen (Postman no tiene ese chequeo).
+var allowedOrigins = builder.Configuration.GetSection(CorsOptions.Section).Get<CorsOptions>()?.AllowedOrigins ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+    .WithOrigins(allowedOrigins)
+    .AllowAnyMethod()
+    .WithHeaders("Content-Type", "Idempotency-Key", "Authorization", "X-Correlation-Id")
+    .WithExposedHeaders("Idempotency-Replayed", "Retry-After", "X-Correlation-Id", "Location")));
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -47,7 +60,7 @@ builder.Services.AddApiVersioning(o =>
     o.AssumeDefaultVersionWhenUnspecified = false;
     o.ReportApiVersions = true;
 });
-builder.Services.AddOpenApi("v1");
+builder.Services.AddOpenApi("v1", o => o.AddFaroTransformers());
 
 builder.Services.AddRateLimiter(o =>
 {
@@ -79,9 +92,29 @@ var app = builder.Build();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCors();
 app.UseRateLimiter();
 
 app.MapOpenApi();
+if (!app.Environment.IsDevelopment())
+{
+    // Without Development there is no UI: say where the contract is. / Sin Development no hay UI: indicar dónde está el contrato.
+    app.MapGet("/", () => Results.Ok(new { name = "Faro API", environment = app.Environment.EnvironmentName, openapi = "/openapi/v1.json", ui = "Set ASPNETCORE_ENVIRONMENT=Development for /scalar" })).ExcludeFromDescription();
+}
+if (app.Environment.IsDevelopment())
+{
+    // .NET 10 ships the OpenAPI document but no browser UI (Swagger UI left the template): Scalar reads /openapi/v1.json.
+    // .NET 10 trae el documento OpenAPI pero no una UI (Swagger UI salió de la plantilla): Scalar lee /openapi/v1.json.
+    // "/" has no endpoint: send the browser to the API UI. / "/" no tiene endpoint: llevar al navegador a la UI.
+    app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
+    app.MapScalarApiReference(o => o.WithTitle("Faro API v1").AddDocument("v1", routePattern: "/openapi/{documentName}.json"));
+}
+
+if (app.Services.GetRequiredService<IOptions<SeedOptions>>().Value.Enabled)
+{
+    DevSeeder.Seed(app.Services.GetRequiredService<FaroStore>());
+}
+
 app.MapFaro();
 
 app.Run();

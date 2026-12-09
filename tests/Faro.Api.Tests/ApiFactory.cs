@@ -25,6 +25,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     {
         ["RateLimiting:PermitLimit"] = "1000",
         ["Expiration:SweepSeconds"] = "30",
+        ["Seed:Enabled"] = "false",
     };
 
     public FakeTimeProvider Clock { get; } = new(Now);

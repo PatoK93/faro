@@ -165,7 +165,7 @@ public sealed class ApiTests : IDisposable
     {
         var doc = await _http.GetStringAsync("/openapi/v1.json");
 
-        doc.ShouldContain("/api/v{version}/tenants/{tenantId}/bookings");
+        doc.ShouldContain("/api/v1/tenants/{tenantId}/bookings");
     }
 
     [Fact]
