@@ -22,7 +22,7 @@ internal sealed partial class PendingBookingSweeper(
         {
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
             {
-                Sweep();
+                await SweepAsync(stoppingToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -31,19 +31,19 @@ internal sealed partial class PendingBookingSweeper(
         }
     }
 
-    private void Sweep()
+    private async Task SweepAsync(CancellationToken ct)
     {
         try
         {
             using var scope = scopes.CreateScope();
-            var result = scope.ServiceProvider.GetRequiredService<FaroService>().SweepOverdue();
+            var result = await scope.ServiceProvider.GetRequiredService<FaroService>().SweepOverdueAsync(ct).ConfigureAwait(false);
             if (result.Expired > 0 || result.NoShows > 0)
             {
                 LogSwept(logger, result.Expired, result.NoShows);
             }
         }
 #pragma warning disable CA1031 // A failed sweep must not kill the loop; it is logged and retried next tick. / Una vuelta fallida no debe matar el ciclo: se registra y se reintenta.
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
 #pragma warning restore CA1031
         {
             LogFailed(logger, ex);

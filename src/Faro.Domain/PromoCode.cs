@@ -6,6 +6,9 @@ namespace Faro.Domain;
 /// </summary>
 public sealed class PromoCode
 {
+    // Parameterless constructor for the persistence layer (EF Core materializes through it). / Constructor sin parámetros para la capa de persistencia (EF Core materializa por él).
+    private PromoCode() => Code = null!;
+
     public PromoCode(string code, decimal discountRate, DateTimeOffset validFrom, DateTimeOffset validUntil, int maxUses)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);

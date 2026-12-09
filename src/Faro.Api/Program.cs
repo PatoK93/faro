@@ -1,14 +1,17 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
+using Faro.Api.Data;
 using Faro.Api.Endpoints;
 using Faro.Api.Infrastructure;
 using Faro.Api.Services;
 using Faro.Domain;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +26,35 @@ builder.Services.AddOptions<ExpirationOptions>().BindConfiguration(ExpirationOpt
 
 builder.Services.AddOptions<CorsOptions>().BindConfiguration(CorsOptions.Section);
 builder.Services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.Section);
+builder.Services.AddOptions<RedisOptions>().BindConfiguration(RedisOptions.Section);
+builder.Services.AddOptions<DatabaseOptions>().BindConfiguration(DatabaseOptions.Section);
+
+// SQL Server through EF Core: one DbContext per request (scoped) is the unit of work. The connection string comes from
+// configuration (user-secrets or environment), never from code.
+// SQL Server con EF Core: un DbContext por request (scoped) es la unidad de trabajo. La cadena de conexión sale de la
+// configuración (user-secrets o entorno), nunca del código.
+builder.Services.AddDbContext<FaroDbContext>(o => o.UseSqlServer(
+    builder.Configuration.GetConnectionString("Faro") ?? throw new InvalidOperationException("Set ConnectionStrings:Faro (dotnet user-secrets)."),
+    sql => sql.MigrationsAssembly(typeof(FaroDbContext).Assembly.FullName)));
+
+// Redis is optional (Redis:Enabled): the choice is made when the cache is first resolved, so test and environment
+// overrides apply. Without it the availability cache is simply off.
+// Redis es opcional (Redis:Enabled): la elección se hace al resolver la caché por primera vez, así que valen los
+// overrides de tests y de entorno. Sin Redis la caché de disponibilidad queda apagada.
+builder.Services.AddSingleton<IAvailabilityCache>(sp =>
+{
+    var redis = sp.GetRequiredService<IOptions<RedisOptions>>().Value;
+    if (!redis.Enabled || string.IsNullOrWhiteSpace(redis.ConnectionString))
+    {
+        return new NoAvailabilityCache();
+    }
+
+    var options = ConfigurationOptions.Parse(redis.ConnectionString);
+    options.AbortOnConnectFail = false; // start even if Redis is down; the cache fails open
+    options.SyncTimeout = 700;
+    options.AsyncTimeout = 700;
+    return new RedisAvailabilityCache(ConnectionMultiplexer.Connect(options), sp.GetRequiredService<ILogger<RedisAvailabilityCache>>());
+});
 
 // CORS: the browser blocks cross-origin calls unless the API says the origin is allowed (Postman has no such check).
 // CORS: el navegador bloquea llamadas entre orígenes salvo que la API autorice el origen (Postman no tiene ese chequeo).
@@ -38,7 +70,6 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 // Lifetimes: singleton = state and pure services; scoped = per request; the clock is injectable (TimeProvider).
 // Ciclos de vida: singleton = estado y servicios puros; scoped = por request; el reloj se inyecta (TimeProvider).
 builder.Services.TryAddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<FaroStore>();
 builder.Services.AddSingleton(sp => new BookingScheduler(sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddScoped<FaroService>();
 builder.Services.AddHostedService<PendingBookingSweeper>();
@@ -110,14 +141,23 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference(o => o.WithTitle("Faro API v1").AddDocument("v1", routePattern: "/openapi/{documentName}.json"));
 }
 
-if (app.Services.GetRequiredService<IOptions<SeedOptions>>().Value.Enabled)
+using (var startup = app.Services.CreateScope())
 {
-    DevSeeder.Seed(app.Services.GetRequiredService<FaroStore>());
+    var db = startup.ServiceProvider.GetRequiredService<FaroDbContext>();
+    if (startup.ServiceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup)
+    {
+        await db.Database.MigrateAsync().ConfigureAwait(false);
+    }
+
+    if (startup.ServiceProvider.GetRequiredService<IOptions<SeedOptions>>().Value.Enabled)
+    {
+        await DevSeeder.SeedAsync(db, CancellationToken.None).ConfigureAwait(false);
+    }
 }
 
 app.MapFaro();
 
-app.Run();
+await app.RunAsync().ConfigureAwait(false);
 
 /// <summary>Entry point marker so tests can start the app in memory. / Marca del punto de entrada para arrancar la app en memoria en los tests.</summary>
 internal partial class Program

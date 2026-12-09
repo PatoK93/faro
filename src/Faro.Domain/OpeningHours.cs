@@ -2,6 +2,9 @@ namespace Faro.Domain;
 
 public readonly record struct DailyHours
 {
+    // Tells System.Text.Json to use this constructor (structs default to the parameterless one); the persistence layer stores hours as JSON.
+    // Le indica a System.Text.Json que use este constructor (los structs usan el sin parámetros); la persistencia guarda los horarios como JSON.
+    [System.Text.Json.Serialization.JsonConstructor]
     public DailyHours(TimeOnly open, TimeOnly close)
     {
         if (close <= open)
@@ -43,6 +46,9 @@ public sealed class OpeningHours
     /// True when [start, end] fits entirely inside the opening hours of the given day.
     /// Verdadero si [inicio, fin] cabe por completo en el horario de atención del día dado.
     /// </summary>
+    /// <summary>Opening hours per day, read-only (used to persist them). / Horarios por día, solo lectura (para persistirlos).</summary>
+    public IReadOnlyDictionary<DayOfWeek, DailyHours> Days => _days;
+
     public bool Contains(DayOfWeek day, TimeOnly start, TimeOnly end) =>
         _days.TryGetValue(day, out var hours) && start >= hours.Open && end <= hours.Close;
 }

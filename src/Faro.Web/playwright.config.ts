@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * End-to-end: the real browser drives the real Angular app, which calls the real .NET API (in-memory, seeded).
- * Punta a punta: el navegador real maneja la app Angular real, que llama a la API .NET real (en memoria, con semilla).
+ * End-to-end: the real browser drives the real Angular app, which calls the real .NET API (SQL Server, seeded).
+ * Punta a punta: el navegador real maneja la app Angular real, que llama a la API .NET real (SQL Server, con semilla).
  * Tests share the API state, so they run in order with one worker and use different slots.
  * Los tests comparten el estado de la API: corren en orden con un worker y usan franjas distintas.
  */
@@ -22,7 +22,15 @@ export default defineConfig({
     {
       command: 'dotnet run --project ../Faro.Api --no-launch-profile --urls http://localhost:5080',
       url: 'http://localhost:5080/openapi/v1.json',
-      env: { ASPNETCORE_ENVIRONMENT: 'Development', RateLimiting__PermitLimit: '100000' },
+      env: {
+        ASPNETCORE_ENVIRONMENT: 'Development',
+        RateLimiting__PermitLimit: '100000',
+        // A fresh database per run (the API migrates and seeds it at startup), so runs never see each other's bookings.
+        // Una base nueva por corrida (la API la migra y siembra al arrancar): las corridas no ven reservas de otras.
+        ConnectionStrings__Faro: `${process.env.FARO_E2E_SQL ?? 'Server=localhost;Integrated Security=true;TrustServerCertificate=true'};Database=FaroE2E_${Date.now()}`,
+        Redis__Enabled: 'true',
+        Redis__ConnectionString: process.env.FARO_E2E_REDIS ?? '127.0.0.1:6379,abortConnect=false,connectTimeout=3000',
+      },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

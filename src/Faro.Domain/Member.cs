@@ -6,6 +6,13 @@ namespace Faro.Domain;
 /// </summary>
 public sealed class Member
 {
+    // Parameterless constructor for the persistence layer (EF Core materializes through it). / Constructor sin parámetros para la capa de persistencia (EF Core materializa por él).
+    private Member()
+    {
+        Name = null!;
+        Email = null!;
+    }
+
     public Member(MemberId id, TenantId tenantId, string name, string email, string? document = null, PlanId? planId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

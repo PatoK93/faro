@@ -21,11 +21,12 @@ Proyecto / Project: Faro, plataforma SaaS multi-tenant para coworking, .NET 10. 
 10. **Spec, sync y poda / Spec, sync and pruning.** Si falta spec para el paso pedido, crearla antes del código. Aplicar el roadmap en Faro, o en labs u otro proyecto, y mantener ambos sincronizados. Podar lo obsoleto de los archivos que se toquen (mínimo contexto y tokens). / If a step has no spec, create it before code. Apply the roadmap in Faro, or in labs/another project, and keep both in sync. Prune stale content from files you touch (minimal context and tokens).
 11. **Ciclo por paso / Step cycle.** En cada paso, hacer todo lo necesario y cerrar el hilo diciendo que no falta nada y que el paso concluyó; el siguiente empieza solo cuando Patricio lo ordena. / Do everything the step needs and close the thread stating nothing is left and the step is concluded; the next one starts only when Patricio orders it.
 12. **Spec con back y front / Spec covers back and front.** Cada release de la spec (`private/faro-spec.txt`, artifact y PDF) lleva siempre las dos partes: back (BR, UC, NFR [back]) y front (UC de pantalla, FE-xx, NFR [front]); si una no cambia, lo dice explícitamente. No se implementa ni se cierra un paso con una parte sin escribir; cada FE/NFR [front] tiene prueba (unitaria o de punta a punta). / Every spec release always has both parts: back (BR, UC, NFR [back]) and front (screen UC, FE-xx, NFR [front]); if one does not change it says so explicitly. No step is implemented or closed with a missing part; every FE/NFR [front] has a test (unit or end to end).
+13. **Flujo completo verificado antes de cambiar / Full flow verified before changes.** Todo cambio que pueda afectar el flujo front + API + SQL + Redis se prueba antes de cerrar: tests de dominio y API, unitarios del front, Playwright, y revisar lo que quedó en SQL (sin doble reserva, migraciones) y en Redis (claves y versión). Si el cambio no toca ese flujo (docs, CI, etc.), no se prueba: ahorrar recursos y tokens. / Any change that can affect the front + API + SQL + Redis flow is tested before closing: domain and API tests, front unit tests, Playwright, and a check of what landed in SQL and Redis. If the change does not touch that flow, do not test it.
 
 ## Fuentes de verdad / Sources of truth
 
 - Spec: `private/faro-spec.txt` (BR-xx, UC-xx, NFR-xx, OD-xx). Roadmap: `private/roadmap.txt`. No construir con conocimientos de pasos que Patricio no hizo. / Do not build with knowledge from steps Patricio has not done.
-- Paso actual / Current step: **5B cerrado el 2026-12-09** (front Angular en `src/Faro.Web`, v0.5.1); el paso 6 empieza cuando Patricio lo ordene. Paso 5 cerrado el 2026-12-08. Labs 1 a 4 en `dotnet-labs`. / **5B closed 2026-12-09** (Angular front in `src/Faro.Web`, v0.5.1); step 6 starts when Patricio orders it. Step 5 closed 2026-12-08. Labs 1 to 4 in `dotnet-labs`.
+- Paso actual / Current step: **6 entregado el 2026-12-09** (v0.6: SQL Server, EF Core, Redis; ADR-002; `docs/queries.md`); el paso 7 empieza cuando Patricio lo ordene. / **Step 6 delivered 2026-12-09** (v0.6); step 7 starts when Patricio orders it. 5B y 5 cerrados el 2026-12-09 y 2026-12-08. Labs 1 a 4 en `dotnet-labs`. / 5B and 5 closed. Labs 1 to 4 in `dotnet-labs`.
 
 ## Método / Method
 
@@ -42,6 +43,7 @@ Spec primero, sin inventar reglas (lo ambiguo va a `docs/domain-notes.md` y se p
 ## Comandos / Commands
 
 ```
+# Needs SQL Server (Windows login) and optionally Memurai/Redis on localhost; see docs/queries.md and ADR-002
 dotnet build
 dotnet test
 cd src/Faro.Web && npm test -- --watch=false && npm run e2e:node24   # front (Node 24 for Playwright, see ADR-001)

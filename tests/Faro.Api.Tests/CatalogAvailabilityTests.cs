@@ -155,7 +155,7 @@ public sealed class CatalogAvailabilityTests : IDisposable
     [Fact]
     public async Task Availability_p95_stays_under_300_ms_with_40_spaces_and_a_busy_day()
     {
-        // NFR-01: in-memory test data, 40 spaces and 120 bookings on the day.
+        // NFR-01: test data in SQL Server, 40 spaces and 120 bookings on the day.
         var s = await _factory.SeedAsync(_http);
         var locationId = (await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/locations")).GetProperty("items")[0].GetProperty("id").GetGuid();
         var members = new List<Guid>();
