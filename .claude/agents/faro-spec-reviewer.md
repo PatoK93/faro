@@ -21,6 +21,7 @@ Scope given by the caller (a branch, a diff, or a list of rules). If none, revie
    - There is a typed `DomainErrorCode` and the exception carries the rule id. / Hay código tipado y la excepción lleva el id.
    - At least one test covers it, including edge cases. / Al menos un test, con casos borde.
    - Any ambiguity or deviation appears in `docs/domain-notes.md`. / Toda ambigüedad o desvío figura en `docs/domain-notes.md`.
+3b. Back and front (premise 12): the spec release in scope lists both parts (or says one does not change); every FE-xx and NFR [front] has a test and an implementation in `src/Faro.Web`. / Back y front (premisa 12): el release lista las dos partes y cada FE-xx / NFR [front] tiene prueba e implementación.
 4. Premises: new docs and comments are bilingual (English first); identifiers in English; no secrets; stale content tagged (`Status:`, `DEPRECATED`); `docs/INDEX.md` lists new docs. / Premisas: bilingüe, sin secretos, lo viejo marcado, índice al día.
 5. Do not run tests unless asked; you may run `dotnet build` and `dotnet test` if the caller requests verification. / No correr tests salvo que se pida.
 

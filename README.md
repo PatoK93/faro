@@ -17,7 +17,7 @@ In scope across all releases: tenants and locations, space catalog, availability
 
 Out of scope on purpose: real payments, real tax integrations, physical access control, a native mobile app, full accounting.
 
-## Current state: roadmap step 5, REST API on the domain library
+## Current state: roadmap step 5B, Angular front on the REST API
 
 `src/Faro.Domain` is a plain class library with no database and no web layer. It implements the booking rules BR-01 to BR-12 plus tenant isolation (BR-40 to BR-42) and the booking lifecycle (Pending, Confirmed, CheckedIn, Completed, Expired, Cancelled, NoShow).
 
@@ -43,9 +43,14 @@ Prices every booking (plans, promo codes, peak, included hours, VAT: see [docs/d
 
 Refunds follow BR-30 to BR-34 (first matching rule wins) and three no-shows in 30 days block a member (BR-31). Not yet: a real database, authentication.
 
+`src/Faro.Web` (v0.5.1, step 5B) is the Angular 22 front: spaces with filters, availability by day, new booking with the price breakdown and API errors on screen, and my bookings with cancellation and refund notice (UC-20 to UC-23). It uses a client generated from the OpenAPI document with NSwag. Decisions: [docs/adr/ADR-001-angular-front.md](docs/adr/ADR-001-angular-front.md). Run and test details: [src/Faro.Web/README.md](src/Faro.Web/README.md).
+
+Run both locally (API with synthetic seed data, Scalar UI at `/scalar`):
+
 ```powershell
 dotnet test
-dotnet run --project src/Faro.Api
+dotnet run --project src/Faro.Api          # http://localhost:5080/scalar (API reference), /openapi/v1.json
+cd src/Faro.Web; npm install; npm start   # http://localhost:4200
 ```
 
 ## Release map
@@ -57,7 +62,7 @@ Each release matches a step of the learning roadmap.
 | 2 | Pure domain library: tenants, locations, spaces, bookings, rules BR-01 to BR-12 |
 | 3 | Pricing and cancellation with a justified pattern (BR-20 to BR-33) |
 | 5 | REST API: OpenAPI, validation, Problem Details, versioning, rate limiting |
-| 5B | Angular front end with four screens and a generated client |
+| 5B | Angular front end with four screens and a generated client (delivered, v0.5.1) |
 | 6 | SQL Server, EF Core, tenant isolation, no double booking under concurrency, Redis cache |
 | 7 | Unit, integration and architecture tests in CI |
 | 8 | Modular monolith, ADRs, C4 diagrams |
@@ -73,6 +78,7 @@ Each release matches a step of the learning roadmap.
 ```
 src/Faro.Domain          Pure domain library
 src/Faro.Api             ASP.NET Core minimal API (v0.5)
+src/Faro.Web             Angular front end (v0.5.1)
 tests/Faro.Domain.Tests  xUnit v3 + Shouldly
 tests/Faro.Api.Tests     In-memory HTTP tests (WebApplicationFactory)
 docs/                    ADRs, design notes, AI workflow
