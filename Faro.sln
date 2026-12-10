@@ -15,6 +15,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Faro.Api", "src\Faro.Api\Fa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Faro.Api.Tests", "tests\Faro.Api.Tests\Faro.Api.Tests.csproj", "{69F63B38-F402-48BE-BFA6-5095D67D05BC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Faro.Architecture.Tests", "tests\Faro.Architecture.Tests\Faro.Architecture.Tests.csproj", "{107ED4D6-C59E-481E-9662-CADD4C79F21E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -73,6 +75,18 @@ Global
 		{69F63B38-F402-48BE-BFA6-5095D67D05BC}.Release|x64.Build.0 = Release|Any CPU
 		{69F63B38-F402-48BE-BFA6-5095D67D05BC}.Release|x86.ActiveCfg = Release|Any CPU
 		{69F63B38-F402-48BE-BFA6-5095D67D05BC}.Release|x86.Build.0 = Release|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Debug|x64.Build.0 = Debug|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Debug|x86.Build.0 = Debug|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Release|x64.ActiveCfg = Release|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Release|x64.Build.0 = Release|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Release|x86.ActiveCfg = Release|Any CPU
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -82,5 +96,6 @@ Global
 		{DD9FA460-B4B0-457D-9C79-8BFAE2096959} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{F70B8DA9-2B07-40B8-827D-795FCDEC0CA9} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{69F63B38-F402-48BE-BFA6-5095D67D05BC} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{107ED4D6-C59E-481E-9662-CADD4C79F21E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

@@ -30,6 +30,7 @@ Status: current
 | `docs/adr/ADR-000-domain-and-scope.md` | current | Why this domain and scope. / Por qué este dominio y alcance. |
 | `docs/adr/ADR-002-persistence-and-double-booking.md` | current | SQL Server, EF Core, tenant filter, no double booking (UPDLOCK + SERIALIZABLE), Redis cache (step 6). / SQL Server, EF Core, filtro por tenant, sin doble reserva, caché Redis (paso 6). |
 | `docs/queries.md` | current | Five report queries with plan and reads before/after; N+1, isolation levels, deadlock, cache (step 6). / Cinco consultas con plan y lecturas antes/después; N+1, aislamiento, deadlock, caché (paso 6). |
+| `docs/testing-strategy.md` | current | What is tested at each level, Testcontainers, coverage gate, Stryker log, what is not tested (step 7). / Qué se prueba en cada nivel, Testcontainers, cobertura, Stryker, qué no se prueba (paso 7). |
 | `docs/adr/ADR-001-angular-front.md` | current | Angular front, NSwag client, CORS, Scalar, seed and test layers (step 5B). / Front Angular, cliente NSwag, CORS, Scalar, semilla y capas de prueba (paso 5B). |
 | `src/Faro.Web/README.md`, `src/Faro.Web/CLAUDE.md` | current | How to run and test the front; Angular best practices for AI (Angular CLI generated). / Cómo correr y probar el front; buenas prácticas de Angular para la IA. |
 | `docs/api-guidelines.md` | current | REST API conventions with their why, request journey, status codes (step 5). / Convenciones de la API REST con su porqué, recorrido de una request, códigos de estado (paso 5). |

@@ -28,7 +28,7 @@ Proyecto / Project: Faro, plataforma SaaS multi-tenant para coworking, .NET 10. 
 ## Fuentes de verdad / Sources of truth
 
 - Spec: `private/faro-spec.txt` (BR-xx, UC-xx, NFR-xx, OD-xx). Roadmap: `private/roadmap.txt`. No construir con conocimientos de pasos que Patricio no hizo. / Do not build with knowledge from steps Patricio has not done.
-- Paso actual / Current step: **6 entregado el 2026-12-09** (v0.6: SQL Server, EF Core, Redis; ADR-002; `docs/queries.md`); el paso 7 empieza cuando Patricio lo ordene. / **Step 6 delivered 2026-12-09** (v0.6); step 7 starts when Patricio orders it. 5B y 5 cerrados el 2026-12-09 y 2026-12-08. Labs 1 a 4 en `dotnet-labs`. / 5B and 5 closed. Labs 1 to 4 in `dotnet-labs`.
+- Paso actual / Current step: **7 entregado el 2026-12-09** (v0.7: Testcontainers, pruebas de arquitectura, cobertura 80%, Stryker; `docs/testing-strategy.md`); el paso 8 empieza cuando Patricio lo ordene. / **Step 7 delivered 2026-12-09** (v0.7); step 8 starts when Patricio orders it. Paso 6 entregado el 2026-12-09. 5B y 5 cerrados el 2026-12-09 y 2026-12-08. Labs 1 a 4 en `dotnet-labs`. / 5B and 5 closed. Labs 1 to 4 in `dotnet-labs`.
 
 ## Método / Method
 
@@ -45,9 +45,10 @@ Spec primero, sin inventar reglas (lo ambiguo va a `docs/domain-notes.md` y se p
 ## Comandos / Commands
 
 ```
-# Needs SQL Server (Windows login) and optionally Memurai/Redis on localhost; see docs/queries.md and ADR-002
+# Integration tests use Testcontainers (Docker Desktop) or, without Docker, local SQL Server + Memurai; see docs/testing-strategy.md
 dotnet build
 dotnet test
+pwsh tools/check-coverage.ps1   # NFR-03: 80% in Faro.Domain
 cd src/Faro.Web && npm test -- --watch=false && npm run e2e:node24   # front (Node 24 for Playwright, see ADR-001)
 ```
 
