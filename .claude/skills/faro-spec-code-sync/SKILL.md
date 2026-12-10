@@ -1,6 +1,6 @@
 ---
 name: faro-spec-code-sync
-description: Keep the Faro spec (BR/UC/FE/NFR/OD ids) and the code consistent whenever a business rule is added or changed. Use when touching Faro.Domain or any rule. / Mantener consistentes la spec de Faro (ids BR/UC/NFR/OD) y el código al agregar o cambiar una regla de negocio.
+description: Keep the Faro spec (BR/UC/FE/NFR/OD ids) and the code consistent whenever a business rule is added or changed. Use when touching a module Domain folder or any rule. / Mantener consistentes la spec de Faro (ids BR/UC/NFR/OD) y el código al agregar o cambiar una regla de negocio.
 ---
 
 # Faro spec and code sync / Sincronía spec y código

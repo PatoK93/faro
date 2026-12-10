@@ -5,7 +5,9 @@ using Faro.Api.Data;
 using Faro.Api.Endpoints;
 using Faro.Api.Infrastructure;
 using Faro.Api.Services;
-using Faro.Domain;
+using Faro.Billing.Application;
+using Faro.Notifications.Application;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -71,7 +73,21 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 // Ciclos de vida: singleton = estado y servicios puros; scoped = por request; el reloj se inyecta (TimeProvider).
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(sp => new BookingScheduler(sp.GetRequiredService<TimeProvider>()));
-builder.Services.AddScoped<FaroService>();
+// Modular monolith (ADR-003): each module exposes a database port; the one FaroDbContext implements all of them, per request.
+// Monolito modular (ADR-003): cada módulo expone un puerto de base de datos; el único FaroDbContext los implementa, por request.
+builder.Services.AddScoped<ITenantsDb>(sp => sp.GetRequiredService<FaroDbContext>());
+builder.Services.AddScoped<IBookingsDb>(sp => sp.GetRequiredService<FaroDbContext>());
+builder.Services.AddScoped<IBillingDb>(sp => sp.GetRequiredService<FaroDbContext>());
+builder.Services.AddScoped<INotificationsDb>(sp => sp.GetRequiredService<FaroDbContext>());
+
+// MediatR (ADR-004): one request, one handler; handlers and event listeners are found in each module's assembly.
+// MediatR (ADR-004): una solicitud, un manejador; manejadores y oyentes de eventos se buscan en el ensamblado de cada módulo.
+builder.Services.AddMediatR(c =>
+{
+    c.LicenseKey = builder.Configuration["MediatR:LicenseKey"];
+    c.RegisterServicesFromAssemblies(
+        typeof(ITenantsDb).Assembly, typeof(IBookingsDb).Assembly, typeof(IBillingDb).Assembly, typeof(INotificationsDb).Assembly);
+});
 builder.Services.AddHostedService<PendingBookingSweeper>();
 
 builder.Services.AddValidation();

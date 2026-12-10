@@ -123,7 +123,7 @@ public sealed class CancellationApiTests : IDisposable
         var s = await _factory.SeedAsync(_http);
         var blocked = await _factory.InDbAsync(s.Tenant, async db =>
         {
-            var member = db.Members.Single(m => m.Id == new Faro.Domain.MemberId(s.Member));
+            var member = db.Members.Single(m => m.Id == new MemberId(s.Member));
             member.RegisterNoShow(ApiFactory.Now);
             member.RegisterNoShow(ApiFactory.Now);
             member.RegisterNoShow(ApiFactory.Now);

@@ -1,4 +1,3 @@
-using Faro.Domain;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics;
@@ -21,6 +20,7 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
             DomainException d => FromDomain(d),
             NotFoundException n => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Resource not found", Detail = n.Message, Type = "urn:faro:problem:not-found" },
             ConflictException c => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = c.Message, Type = "urn:faro:problem:conflict" },
+            RequestValidationException v => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "Bad request", Detail = v.Message, Type = "urn:faro:problem:bad-request" },
             BadHttpRequestException b => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "Bad request", Detail = b.Message, Type = "urn:faro:problem:bad-request" },
             DbUpdateConcurrencyException => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Concurrent change", Detail = "Someone else changed this resource at the same time. Reload it and try again.", Type = "urn:faro:problem:concurrent-change" },
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = "A resource with the same key already exists.", Type = "urn:faro:problem:conflict" },

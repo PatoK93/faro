@@ -9,12 +9,12 @@ Status: current
 
 | Level / Nivel | Project / Proyecto | What it proves / Qué demuestra | Real infra |
 |---|---|---|---|
-| Unit / Unitario | `tests/Faro.Domain.Tests` | Every BR-xx rule, pricing, refunds, state changes. Fake clock, no I/O. / Cada regla BR-xx, precios, reembolsos. Reloj falso, sin I/O. | No |
-| Architecture / Arquitectura | `tests/Faro.Architecture.Tests` | Domain has no dependency on Api, EF Core, web, Redis or SQL; production code does not reference tests. / Domain sin dependencias de Api, EF, web, Redis ni SQL; producción no referencia pruebas. | No |
-| Integration / Integración | `tests/Faro.Api.Tests` | Whole API in memory (`WebApplicationFactory`) over real SQL Server and Redis: contracts, tenant isolation, 50-way concurrency, cache. / API entera en memoria sobre SQL Server y Redis reales. | Yes: Testcontainers |
+| Unit / Unitario | `tests/Faro.Domain.Tests` | Every BR-xx rule of every module (Tenants, Bookings), pricing, refunds, state changes. Fake clock, no I/O. / Cada regla BR-xx, precios, reembolsos. Reloj falso, sin I/O. | No |
+| Architecture / Arquitectura | `tests/Faro.Architecture.Tests` | Every `Domain` namespace has no dependency on Api, EF Core, web, Redis, SQL or MediatR, nor on its own `Application`; each module references only what the map in `Modules.cs` allows (UC-53); Billing and Notifications see Bookings only through its contract; production code does not reference tests. / Cada namespace `Domain` sin dependencias de Api, EF, web, Redis, SQL ni MediatR, ni de su `Application`; cada módulo referencia solo lo que permite `Modules.cs` (UC-53); Facturación y Notificaciones ven Reservas solo por su contrato; producción no referencia pruebas. | No |
+| Integration / Integración | `tests/Faro.Api.Tests` | Whole API in memory (`WebApplicationFactory`) over real SQL Server and Redis: contracts (the OpenAPI must equal the committed snapshot, NFR-19), tenant isolation, 50-way concurrency, cache, module events (UC-52). / API entera en memoria sobre SQL Server y Redis reales. | Yes: Testcontainers |
 | Front unit / Unitario front | `src/Faro.Web` (Vitest) | Components, interceptors, formatting (FE-01 to FE-07). | No |
 | End to end / Punta a punta | `src/Faro.Web/e2e` (Playwright) | UC-20 to UC-23 against the real API, a11y (axe), contract. | Yes |
-| Mutation / Mutación | Stryker.NET on `Faro.Domain` | Whether the unit tests catch changed code. / Si las pruebas unitarias detectan código alterado. | No |
+| Mutation / Mutación | Stryker.NET on the domain of `Faro.Bookings` and `Faro.Tenants` (two configs) | Whether the unit tests catch changed code. / Si las pruebas unitarias detectan código alterado. | No |
 
 ## Where integration tests get SQL and Redis / De dónde sale la infraestructura
 
@@ -25,13 +25,13 @@ Status: current
 ```
 dotnet test                                   # everything / todo
 dotnet test --project tests/Faro.Domain.Tests # unit only / solo unitarias
-pwsh tools/check-coverage.ps1                 # NFR-03: fails under 80% in Faro.Domain
-cd tests/Faro.Domain.Tests && dotnet dotnet-stryker   # mutation testing (slow, manual / lento, manual)
+pwsh tools/check-coverage.ps1                 # NFR-03/NFR-20: fails under 80% in the domain of all modules
+cd tests/Faro.Domain.Tests && dotnet dotnet-stryker   # Bookings; add -f stryker-tenants.json for Tenants (slow, manual / lento, manual)
 ```
 
 ## CI gates / Compuertas de CI
 
-A pull request is red if: build has warnings, any test fails (including architecture), line coverage of `Faro.Domain` is under 80%, EF model has pending changes, the generated client is stale, or front tests fail. A PR that breaks a business rule fails in the unit tests with no manual review (UC-40). / Un PR que rompe una regla falla en las unitarias sin revisión manual.
+A pull request is red if: build has warnings, any test fails (including architecture), line coverage of the domain of all modules is under 80%, EF model has pending changes, the generated client is stale, or front tests fail. A PR that breaks a business rule fails in the unit tests with no manual review (UC-40). / Un PR que rompe una regla falla en las unitarias sin revisión manual.
 
 ## Mutation testing: policy / Política de mutación
 
@@ -54,4 +54,4 @@ See the entry for 2026-12-09 at the end of this file. / Ver al final.
 
 ## Stryker log, 2026-12-09 / Bitácora de Stryker
 
-`dotnet dotnet-stryker` (v5.2, runner `mtp`: with the default `vstest` every mutant shows as Survived because xunit.v3 tests do not run; do not trust that report) on `Faro.Domain`: 486 mutants tested in 31 s, 332 killed, 1 timeout, **153 survived, score 64.9%**. Per file (survived): BookingScheduler 58, PriceCalculator 24, Refund 22, Booking 13, PromoCode 7, Plan 6, Space 6, Tenant 6, Location 4, Member 3, OpeningHours 3, TimeInterval 1. By kind: statement 76, string 56 (mostly exception messages and unasserted side statements), equality/boundary 12, others 9. The 12 boundary and 9 logic survivors are the real gaps; they are for Patricio to analyse (roadmap: «los mutantes que sobreviven los analizás vos»): add a test or mark as equivalent here. No threshold gate yet (`break: 0`). / 153 sobrevivientes, puntaje 64,9%; los 12 de borde y 9 de lógica son los huecos reales, para analizar a mano. Sin compuerta todavía.
+`dotnet dotnet-stryker` (v5.2, runner `mtp`: with the default `vstest` every mutant shows as Survived because xunit.v3 tests do not run; do not trust that report) on `Faro.Domain` (the single domain project of v0.7; since v0.8 the configs target `Faro.Bookings` and `Faro.Tenants` and have not been re-run yet): 486 mutants tested in 31 s, 332 killed, 1 timeout, **153 survived, score 64.9%**. Per file (survived): BookingScheduler 58, PriceCalculator 24, Refund 22, Booking 13, PromoCode 7, Plan 6, Space 6, Tenant 6, Location 4, Member 3, OpeningHours 3, TimeInterval 1. By kind: statement 76, string 56 (mostly exception messages and unasserted side statements), equality/boundary 12, others 9. The 12 boundary and 9 logic survivors are the real gaps; they are for Patricio to analyse (roadmap: «los mutantes que sobreviven los analizás vos»): add a test or mark as equivalent here. No threshold gate yet (`break: 0`). / 153 sobrevivientes, puntaje 64,9%; los 12 de borde y 9 de lógica son los huecos reales, para analizar a mano. Sin compuerta todavía.

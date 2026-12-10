@@ -1,6 +1,5 @@
 #pragma warning disable CA1515 // Public so the minimal API validation generator discovers them. / Públicos para que el generador de validación de minimal APIs los descubra.
 using System.ComponentModel.DataAnnotations;
-using Faro.Domain;
 
 namespace Faro.Api.Contracts;
 
@@ -166,6 +165,21 @@ internal static class Mapping
 
     public static PriceResponse ToResponse(this PriceBreakdown p) =>
         new(p.Currency, [.. p.Lines.Select(l => new PriceLineResponse(l.Kind, l.Description, l.Amount))], p.NetAmount, p.VatAmount, p.Total, p.IncludedHoursCovered);
+
+    public static SpaceAvailabilityResponse ToResponse(this SpaceAvailability a) =>
+        new(a.SpaceId, a.SpaceName, a.LocationId, a.TimeZone, [.. a.Slots.Select(x => new SlotResponse(x.Start, x.End))]);
+
+    public static AvailabilityResponse ToResponse(this AvailabilityResult a) =>
+        new(a.Date, a.DurationMinutes, [.. a.Spaces.Select(x => x.ToResponse())]);
+
+    /// <summary>Maps who cancels and why to the domain initiator; an operator needs a reason. / Traduce quién cancela y por qué al iniciador de dominio; un operador necesita motivo.</summary>
+    public static CancelInitiator ToInitiator(CancelBy initiator, OperatorReason? operatorReason) => (initiator, operatorReason) switch
+    {
+        (CancelBy.Member, _) => CancelInitiator.Member,
+        (CancelBy.Operator, OperatorReason.Maintenance) => CancelInitiator.OperatorMaintenance,
+        (CancelBy.Operator, OperatorReason.ForceMajeure) => CancelInitiator.OperatorForceMajeure,
+        _ => throw new BadHttpRequestException("An operator cancellation needs operatorReason (Maintenance or ForceMajeure)."),
+    };
 
     public static BookingResponse ToResponse(this Booking b) =>
         new(b.Id.Value, b.SpaceId.Value, b.MemberId.Value, b.Interval.Start, b.Interval.End, b.Attendees, b.Status, b.CreatedAt, b.ExpiresAt, b.CancellationReason, b.PromoCode, b.Price.ToResponse(), b.Refund?.ToResponse());

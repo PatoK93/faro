@@ -19,6 +19,10 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Faro.SharedKernel" />
+    <Using Include="Faro.Tenants.Domain" />
+    <Using Include="Faro.Bookings.Domain" />
+    <Using Include="Faro.Bookings.Application" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Faro.Api\Faro.Api.csproj" />

@@ -28,7 +28,7 @@ Proyecto / Project: Faro, plataforma SaaS multi-tenant para coworking, .NET 10. 
 ## Fuentes de verdad / Sources of truth
 
 - Spec: `private/faro-spec.txt` (BR-xx, UC-xx, NFR-xx, OD-xx). Roadmap: `private/roadmap.txt`. No construir con conocimientos de pasos que Patricio no hizo. / Do not build with knowledge from steps Patricio has not done.
-- Paso actual / Current step: **7 entregado el 2026-12-09** (v0.7: Testcontainers, pruebas de arquitectura, cobertura 80%, Stryker; `docs/testing-strategy.md`); el paso 8 empieza cuando Patricio lo ordene. / **Step 7 delivered 2026-12-09** (v0.7); step 8 starts when Patricio orders it. Paso 6 entregado el 2026-12-09. 5B y 5 cerrados el 2026-12-09 y 2026-12-08. Labs 1 a 4 en `dotnet-labs`. / 5B and 5 closed. Labs 1 to 4 in `dotnet-labs`.
+- Paso actual / Current step: **8 entregado el 2026-12-10** (v0.8: monolito modular con 4 módulos, MediatR, eventos, ADR-003 a 006, `docs/architecture.md`); el paso 9 empieza cuando Patricio lo ordene. / **Step 8 delivered 2026-12-10** (v0.8: modular monolith, 4 modules, MediatR, events, ADR-003 to 006); step 9 starts when Patricio orders it. Paso 7 entregado el 2026-12-09 (v0.7). Paso 6 entregado el 2026-12-09. 5B y 5 cerrados. Labs 1 a 4 en `dotnet-labs`. / Step 7 delivered (v0.7). 5B and 5 closed. Labs 1 to 4 in `dotnet-labs`.
 
 ## Método / Method
 
@@ -37,7 +37,7 @@ Spec primero, sin inventar reglas (lo ambiguo va a `docs/domain-notes.md` y se p
 ## Convenciones técnicas / Technical conventions
 
 - Warnings como errores, analizadores `latest-all`; no silenciar reglas sin justificar en `.editorconfig`. / Warnings as errors, `latest-all` analyzers; no silenced rules without justification.
-- `Faro.Domain` puro: sin base de datos, web ni nube. / pure: no database, web or cloud.
+- Cada módulo (`Faro.Tenants`, `Faro.Bookings`, `Faro.Billing`, `Faro.Notifications`) tiene `Domain/` puro: sin base de datos, web ni nube; un módulo solo referencia a otro por lo que permite `tests/Faro.Architecture.Tests/Modules.cs` (ADR-003). / Each module has a pure `Domain/`: no database, web or cloud; a module references another only as `Modules.cs` allows.
 - Regla de negocio violada: `DomainException` con `DomainErrorCode` estable e id de regla (BR-xx). / Violated rule: `DomainException` with stable `DomainErrorCode` and rule id.
 - Tiempo por `TimeProvider`; UTC al almacenar, zona de la sede para horarios (OD-01). / Time via `TimeProvider`; UTC storage, location time zone for opening hours.
 - Ids públicos: GUID aleatorio (BR-41). / Public ids: random GUID.
@@ -48,7 +48,7 @@ Spec primero, sin inventar reglas (lo ambiguo va a `docs/domain-notes.md` y se p
 # Integration tests use Testcontainers (Docker Desktop) or, without Docker, local SQL Server + Memurai; see docs/testing-strategy.md
 dotnet build
 dotnet test
-pwsh tools/check-coverage.ps1   # NFR-03: 80% in Faro.Domain
+pwsh tools/check-coverage.ps1   # NFR-03/NFR-20: 80% in the domain of all modules
 cd src/Faro.Web && npm test -- --watch=false && npm run e2e:node24   # front (Node 24 for Playwright, see ADR-001)
 ```
 

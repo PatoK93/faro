@@ -26,7 +26,7 @@ namespace Faro.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Faro.Api.Data.IdempotencyRecord", b =>
+            modelBuilder.Entity("Faro.Bookings.Application.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
@@ -50,7 +50,7 @@ namespace Faro.Api.Data.Migrations
                     b.ToTable("IdempotencyRecords");
                 });
 
-            modelBuilder.Entity("Faro.Domain.Booking", b =>
+            modelBuilder.Entity("Faro.Bookings.Domain.Booking", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -118,7 +118,7 @@ namespace Faro.Api.Data.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("History");
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Interval", "Faro.Domain.Booking.Interval#TimeInterval", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Interval", "Faro.Bookings.Domain.Booking.Interval#TimeInterval", b1 =>
                         {
                             b1.IsRequired();
 
@@ -147,7 +147,7 @@ namespace Faro.Api.Data.Migrations
                     b.ToTable("Bookings");
                 });
 
-            modelBuilder.Entity("Faro.Domain.Location", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Location", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -187,7 +187,7 @@ namespace Faro.Api.Data.Migrations
                     b.ToTable("Locations");
                 });
 
-            modelBuilder.Entity("Faro.Domain.Member", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Member", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -244,7 +244,7 @@ namespace Faro.Api.Data.Migrations
                     b.ToTable("Members");
                 });
 
-            modelBuilder.Entity("Faro.Domain.Plan", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Plan", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -280,7 +280,7 @@ namespace Faro.Api.Data.Migrations
                     b.ToTable("Plans");
                 });
 
-            modelBuilder.Entity("Faro.Domain.PromoCode", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.PromoCode", b =>
                 {
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
@@ -315,7 +315,7 @@ namespace Faro.Api.Data.Migrations
                     b.ToTable("PromoCodes");
                 });
 
-            modelBuilder.Entity("Faro.Domain.Space", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Space", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -360,7 +360,7 @@ namespace Faro.Api.Data.Migrations
                     b.ToTable("Spaces");
                 });
 
-            modelBuilder.Entity("Faro.Domain.Tenant", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -397,84 +397,84 @@ namespace Faro.Api.Data.Migrations
                     b.ToTable("Tenants");
                 });
 
-            modelBuilder.Entity("Faro.Domain.Booking", b =>
+            modelBuilder.Entity("Faro.Bookings.Domain.Booking", b =>
                 {
-                    b.HasOne("Faro.Domain.Member", null)
+                    b.HasOne("Faro.Tenants.Domain.Member", null)
                         .WithMany()
                         .HasForeignKey("MemberId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Faro.Domain.Space", null)
+                    b.HasOne("Faro.Tenants.Domain.Space", null)
                         .WithMany()
                         .HasForeignKey("SpaceId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Faro.Domain.Tenant", null)
+                    b.HasOne("Faro.Tenants.Domain.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Faro.Domain.Location", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Location", b =>
                 {
-                    b.HasOne("Faro.Domain.Tenant", null)
+                    b.HasOne("Faro.Tenants.Domain.Tenant", null)
                         .WithMany("Locations")
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Faro.Domain.Member", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Member", b =>
                 {
-                    b.HasOne("Faro.Domain.Plan", null)
+                    b.HasOne("Faro.Tenants.Domain.Plan", null)
                         .WithMany()
                         .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.HasOne("Faro.Domain.Tenant", null)
+                    b.HasOne("Faro.Tenants.Domain.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Faro.Domain.Plan", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Plan", b =>
                 {
-                    b.HasOne("Faro.Domain.Tenant", null)
+                    b.HasOne("Faro.Tenants.Domain.Tenant", null)
                         .WithMany("Plans")
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Faro.Domain.PromoCode", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.PromoCode", b =>
                 {
-                    b.HasOne("Faro.Domain.Tenant", null)
+                    b.HasOne("Faro.Tenants.Domain.Tenant", null)
                         .WithMany("PromoCodes")
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Faro.Domain.Space", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Space", b =>
                 {
-                    b.HasOne("Faro.Domain.Location", null)
+                    b.HasOne("Faro.Tenants.Domain.Location", null)
                         .WithMany()
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Faro.Domain.Tenant", null)
+                    b.HasOne("Faro.Tenants.Domain.Tenant", null)
                         .WithMany("Spaces")
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Faro.Domain.Tenant", b =>
+            modelBuilder.Entity("Faro.Tenants.Domain.Tenant", b =>
                 {
                     b.Navigation("Locations");
 

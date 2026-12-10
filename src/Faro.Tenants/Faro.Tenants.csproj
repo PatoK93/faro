@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Faro.Tenants</RootNamespace>
+    <AssemblyName>Faro.Tenants</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="MediatR" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Faro.SharedKernel\Faro.SharedKernel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Faro.SharedKernel" />
+    <Using Include="Faro.Tenants.Domain" />
+  </ItemGroup>
+</Project>

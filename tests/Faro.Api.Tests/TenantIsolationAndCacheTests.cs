@@ -33,7 +33,7 @@ public sealed class TenantIsolationAndCacheTests
         // Through the database: the global filter is what enforces it. / Por la base: lo garantiza el filtro global.
         (await factory.InDbAsync(a.Tenant, db => db.Bookings.CountAsync())).ShouldBe(1);
         (await factory.InDbAsync(b.Tenant, db => db.Bookings.CountAsync())).ShouldBe(0);
-        (await factory.InDbAsync(b.Tenant, db => db.Spaces.CountAsync(sp => sp.Id == new Faro.Domain.SpaceId(a.Room)))).ShouldBe(0);
+        (await factory.InDbAsync(b.Tenant, db => db.Spaces.CountAsync(sp => sp.Id == new SpaceId(a.Room)))).ShouldBe(0);
         (await factory.InDbAsync(Guid.Empty, db => db.Bookings.CountAsync())).ShouldBe(0); // no tenant set: sees nothing
     }
 
@@ -100,27 +100,27 @@ public sealed class TenantIsolationAndCacheTests
 
     private sealed class FakeCache : IAvailabilityCache
     {
-        private readonly Dictionary<string, SpaceAvailabilityResponse> _items = [];
+        private readonly Dictionary<string, SpaceAvailability> _items = [];
         private readonly Dictionary<(Guid, Guid), int> _versions = [];
 
         public int Hits { get; private set; }
 
         public int Invalidations { get; private set; }
 
-        public Task<SpaceAvailabilityResponse?> GetAsync(Guid tenantId, Guid spaceId, DateOnly date, int durationMinutes, CancellationToken ct)
+        public Task<SpaceAvailability?> GetAsync(Guid tenantId, Guid spaceId, DateOnly day, int durationMinutes, CancellationToken ct)
         {
-            if (_items.TryGetValue(Key(tenantId, spaceId, date, durationMinutes), out var hit))
+            if (_items.TryGetValue(Key(tenantId, spaceId, day, durationMinutes), out var hit))
             {
                 Hits++;
-                return Task.FromResult<SpaceAvailabilityResponse?>(hit);
+                return Task.FromResult<SpaceAvailability?>(hit);
             }
 
-            return Task.FromResult<SpaceAvailabilityResponse?>(null);
+            return Task.FromResult<SpaceAvailability?>(null);
         }
 
-        public Task SetAsync(Guid tenantId, Guid spaceId, DateOnly date, int durationMinutes, SpaceAvailabilityResponse value, CancellationToken ct)
+        public Task SetAsync(Guid tenantId, Guid spaceId, DateOnly day, int durationMinutes, SpaceAvailability value, CancellationToken ct)
         {
-            _items[Key(tenantId, spaceId, date, durationMinutes)] = value;
+            _items[Key(tenantId, spaceId, day, durationMinutes)] = value;
             return Task.CompletedTask;
         }
 

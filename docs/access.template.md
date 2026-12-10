@@ -23,5 +23,8 @@ Copy to `access.local.md` at the repo root (git-ignored) and fill only what is n
 ## SQL Server / Redis (paso 6 / step 6)
 - Connection string: usar `dotnet user-secrets`, nunca aquí. / use `dotnet user-secrets`, never here.
 
+## MediatR (paso 8 / step 8)
+- Clave de licencia comunitaria (opcional, uso no comercial) / Community license key (optional, non-commercial): `dotnet user-secrets set "MediatR:LicenseKey" "<LICENSE_KEY>" --project src/Faro.Api`; nunca en el repo ni aquí. / never in the repo or here. Ver / See ADR-004.
+
 ## Otros / Others
 - <servicio / service>: <dato / detail>

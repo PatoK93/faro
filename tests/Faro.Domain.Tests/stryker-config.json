@@ -1,12 +1,23 @@
 {
   "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-net/master/src/Stryker.Core/Stryker.Core/stryker-config.schema.json",
   "stryker-config": {
-    "project": "Faro.Domain.csproj",
+    "project": "Faro.Bookings.csproj",
     "solution": "../../Faro.sln",
     "test-runner": "mtp",
-    "reporters": ["html", "json", "progress"],
-    "thresholds": { "high": 90, "low": 75, "break": 0 },
-    "mutate": ["!**/Ids.cs"],
+    "reporters": [
+      "html",
+      "json",
+      "progress"
+    ],
+    "thresholds": {
+      "high": 90,
+      "low": 75,
+      "break": 0
+    },
+    "mutate": [
+      "**/Domain/*.cs",
+      "!**/BookingId.cs"
+    ],
     "test-case-filter": null
   }
 }

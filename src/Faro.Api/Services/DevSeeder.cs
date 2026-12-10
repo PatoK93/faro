@@ -1,5 +1,4 @@
 using Faro.Api.Data;
-using Faro.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Faro.Api.Services;
@@ -21,7 +20,7 @@ internal static class DevSeeder
     {
         ArgumentNullException.ThrowIfNull(db);
         db.UseTenant(TenantId);
-        if (await db.Tenants.AnyAsync(t => t.Id == new Faro.Domain.TenantId(TenantId), ct).ConfigureAwait(false))
+        if (await db.Tenants.AnyAsync(t => t.Id == new TenantId(TenantId), ct).ConfigureAwait(false))
         {
             return;
         }

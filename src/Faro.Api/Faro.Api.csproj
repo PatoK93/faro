@@ -12,9 +12,21 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="StackExchange.Redis" />
+    <PackageReference Include="MediatR" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Faro.Domain\Faro.Domain.csproj" />
+    <ProjectReference Include="..\Faro.SharedKernel\Faro.SharedKernel.csproj" />
+    <ProjectReference Include="..\Faro.Tenants\Faro.Tenants.csproj" />
+    <ProjectReference Include="..\Faro.Bookings\Faro.Bookings.csproj" />
+    <ProjectReference Include="..\Faro.Billing\Faro.Billing.csproj" />
+    <ProjectReference Include="..\Faro.Notifications\Faro.Notifications.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Faro.SharedKernel" />
+    <Using Include="Faro.Tenants.Domain" />
+    <Using Include="Faro.Tenants.Application" />
+    <Using Include="Faro.Bookings.Domain" />
+    <Using Include="Faro.Bookings.Application" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Faro.Api.Tests" />
