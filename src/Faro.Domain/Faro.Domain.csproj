@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <RootNamespace>Faro.Domain</RootNamespace>
-    <AssemblyName>Faro.Domain</AssemblyName>
-  </PropertyGroup>
-</Project>

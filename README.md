@@ -17,9 +17,11 @@ In scope across all releases: tenants and locations, space catalog, availability
 
 Out of scope on purpose: real payments, real tax integrations, physical access control, a native mobile app, full accounting.
 
-## Current state: roadmap step 5B, Angular front on the REST API
+## Current state: roadmap step 8, modular monolith (v0.8)
 
-`src/Faro.Domain` is a plain class library with no database and no web layer. It implements the booking rules BR-01 to BR-12 plus tenant isolation (BR-40 to BR-42) and the booking lifecycle (Pending, Confirmed, CheckedIn, Completed, Expired, Cancelled, NoShow).
+Faro is one deployable API built from four modules, each its own project: `Faro.Tenants`, `Faro.Bookings`, `Faro.Billing` (draft invoices, skeleton) and `Faro.Notifications` (notices, skeleton), plus `Faro.SharedKernel` and `Faro.Bookings.Contracts` (events). Use cases go through MediatR; modules talk through events; `Faro.Architecture.Tests` fails the build on a forbidden reference. Diagrams: [docs/architecture.md](docs/architecture.md). Decisions: ADR-003 to ADR-006.
+
+Each module has a pure `Domain/` folder (no database, no web layer). Together they implement the booking rules BR-01 to BR-12 plus tenant isolation (BR-40 to BR-42) and the booking lifecycle (Pending, Confirmed, CheckedIn, Completed, Expired, Cancelled, NoShow).
 
 `src/Faro.Api` (v0.5) exposes it over HTTP: tenants, locations, spaces, members and bookings (create, confirm, check-in, cancel, list). OpenAPI at `/openapi/v1.json`, validation, Problem Details, URL versioning, structured logging, rate limiting, idempotent booking creation and a background task that expires unconfirmed bookings. Data lives in memory until step 6. Conventions and status codes: [docs/api-guidelines.md](docs/api-guidelines.md). Try it with `src/Faro.Api/faro.http`.
 
@@ -34,7 +36,7 @@ flowchart LR
     RL --> RT[Routing<br/>api/v1/tenants/...]
     RT --> VB[Model binding +<br/>validation: 400]
     VB --> H[Endpoint handler]
-    H --> S[FaroService scoped]
+    H --> S[MediatR request<br/>handler in a module]
     S --> D[BookingScheduler<br/>domain rules BR-xx]
     D --> ST[FaroDbContext scoped<br/>SQL Server]
 ```
@@ -66,7 +68,7 @@ Each release matches a step of the learning roadmap.
 | 6 | SQL Server + EF Core, tenant isolation, no double booking, Redis cache (delivered, v0.6; [ADR-002](docs/adr/ADR-002-persistence-and-double-booking.md), [queries](docs/queries.md)) |
 | 6 | SQL Server, EF Core, tenant isolation, no double booking under concurrency, Redis cache |
 | 7 | Unit, integration (Testcontainers) and architecture tests, coverage gate, mutation testing (delivered, v0.7; [strategy](docs/testing-strategy.md)) |
-| 8 | Modular monolith, ADRs, C4 diagrams |
+| 8 | Modular monolith, ADRs, C4 diagrams (delivered, v0.8; [architecture](docs/architecture.md)) |
 | 9 | Invoicing as a service, Service Bus, outbox, saga, idempotency |
 | 10 | OIDC + PKCE, per-role and per-tenant permissions, threat model |
 | 11 to 14 | Containers, Azure with Bicep, full pipeline, observability and SLOs |
@@ -77,11 +79,17 @@ Each release matches a step of the learning roadmap.
 ## Repository layout
 
 ```
-src/Faro.Domain          Pure domain library
-src/Faro.Api             ASP.NET Core minimal API (v0.5)
-src/Faro.Web             Angular front end (v0.5.1)
-tests/Faro.Domain.Tests  xUnit v3 + Shouldly
-tests/Faro.Api.Tests     In-memory HTTP tests (WebApplicationFactory)
+src/Faro.SharedKernel         Ids, TimeInterval, DomainException, shared exceptions
+src/Faro.Tenants              Module: tenants, locations, spaces, plans, members (Domain + Application)
+src/Faro.Bookings             Module: bookings, pricing, refunds, availability (Domain + Application)
+src/Faro.Bookings.Contracts   Public events of Bookings (BookingConfirmed, BookingCancelled)
+src/Faro.Billing              Module: draft invoices (skeleton)
+src/Faro.Notifications        Module: notices (skeleton)
+src/Faro.Api                  Host: ASP.NET Core minimal API, EF Core mapping, migrations
+src/Faro.Web                  Angular front end (v0.5.1)
+tests/Faro.Domain.Tests       xUnit v3 + Shouldly: rules of every module
+tests/Faro.Architecture.Tests Layer and module rules (NetArchTest)
+tests/Faro.Api.Tests          HTTP tests (WebApplicationFactory, Testcontainers)
 docs/                    ADRs, design notes, AI workflow
 services/                Python AI services (later)
 ```
@@ -96,7 +104,7 @@ Mandatory for every session, human or AI (full text in `AGENTS.md`): bilingual d
 
 ## Resumen en español
 
-Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: API REST (paso 5 del roadmap, `src/Faro.Api`) sobre la biblioteca de dominio, con OpenAPI, validación, Problem Details, versionado, rate limiting e idempotencia; datos en memoria hasta el paso 6. Convenciones y diagrama del recorrido de una request en `docs/api-guidelines.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
+Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: monolito modular (paso 8, v0.8): cuatro módulos (Tenants, Reservas, Facturación y Notificaciones, estos dos como esqueleto) que se comunican por eventos, casos de uso con MediatR y fronteras verificadas por tests de arquitectura (`docs/architecture.md`, ADR-003 a ADR-006); API REST con OpenAPI, validación, Problem Details, versionado, rate limiting e idempotencia sobre SQL Server y Redis. Convenciones y diagrama del recorrido de una request en `docs/api-guidelines.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
 
 Premisas obligatorias para toda sesión (texto completo en `AGENTS.md`): documentación en inglés y español; spec y código consistentes; accesos por `access.local.md` (ignorado por git) y login de cada CLI; rama y pull request para cada cambio; el trabajo repetitivo se convierte en skills versionados (`.claude/skills/`, `docs/skills.md`); lo viejo se marca (`Status:`, `DEPRECATED`) y se indexa en `docs/INDEX.md`.
 

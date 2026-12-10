@@ -1,6 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Faro.Domain;
+using Faro.Billing.Application;
+using Faro.Billing.Domain;
+using Faro.Notifications.Application;
+using Faro.Notifications.Domain;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -8,14 +12,14 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Faro.Api.Data;
 
 /// <summary>
-/// EF Core mapping of the pure domain (Faro.Domain stays free of EF). Every tenant-owned table carries a global query
+/// EF Core mapping of the pure domain (the module Domain folders stay free of EF). Every tenant-owned table carries a global query
 /// filter on TenantId (UC-31): a query can only see the tenant set with <see cref="UseTenant"/>, and with none set it
 /// sees nothing (fail closed). Cross-tenant work (the sweeper, seeding) opts out with IgnoreQueryFilters.
-/// Mapeo EF Core del dominio puro (Faro.Domain no conoce EF). Toda tabla con dueño-tenant lleva un filtro global por
+/// Mapeo EF Core del dominio puro (las carpetas Domain de los módulos no conocen EF). Toda tabla con dueño-tenant lleva un filtro global por
 /// TenantId (UC-31): una consulta solo ve el tenant fijado con <see cref="UseTenant"/>, y sin tenant no ve nada
 /// (falla cerrado). El trabajo entre tenants (barredor, semilla) se salta el filtro con IgnoreQueryFilters.
 /// </summary>
-internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : DbContext(options)
+internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : DbContext(options), IBookingsDb, IBillingDb, INotificationsDb
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
@@ -37,6 +41,10 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+
+    public DbSet<NotificationRecord> Notifications => Set<NotificationRecord>();
+
     /// <summary>Scopes this context to one tenant; filters read it per query. / Acota este contexto a un tenant; los filtros lo leen en cada consulta.</summary>
     public void UseTenant(Guid tenantId) => CurrentTenant = new TenantId(tenantId);
 
@@ -57,6 +65,8 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
         b.Properties<SpaceStatus>().HaveConversion<string>().HaveMaxLength(20);
         b.Properties<LocationStatus>().HaveConversion<string>().HaveMaxLength(20);
         b.Properties<BookingStatus>().HaveConversion<string>().HaveMaxLength(20);
+        b.Properties<InvoiceStatus>().HaveConversion<string>().HaveMaxLength(20);
+        b.Properties<NotificationKind>().HaveConversion<string>().HaveMaxLength(30);
     }
 
     protected override void OnModelCreating(ModelBuilder m)
@@ -65,6 +75,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
         m.Entity<Tenant>(e =>
         {
+            e.ToTable("Tenants", "tenants");
             e.HasKey(t => t.Id);
             e.Property(t => t.Id).ValueGeneratedNever();
             // Get-only properties are NOT mapped by convention: list them explicitly. / Las propiedades solo-lectura NO se mapean por convención: se listan a mano.
@@ -82,6 +93,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
         m.Entity<Location>(e =>
         {
+            e.ToTable("Locations", "tenants");
             e.HasKey(l => l.Id);
             e.Property(l => l.Id).ValueGeneratedNever();
             e.Property(l => l.TimeZone).HasConversion(z => z.Id, id => TimeZoneInfo.FindSystemTimeZoneById(id)).HasMaxLength(80);
@@ -99,6 +111,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
         m.Entity<Space>(e =>
         {
+            e.ToTable("Spaces", "tenants");
             e.HasKey(s => s.Id);
             e.Property(s => s.Id).ValueGeneratedNever();
             e.HasOne<Location>().WithMany().HasForeignKey(s => s.LocationId).OnDelete(DeleteBehavior.NoAction);
@@ -109,6 +122,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
         m.Entity<Plan>(e =>
         {
+            e.ToTable("Plans", "tenants");
             e.HasKey(p => p.Id);
             e.Property(p => p.Id).ValueGeneratedNever();
             // Get-only properties are NOT mapped by convention: list them explicitly. / Las propiedades solo-lectura NO se mapean por convención: se listan a mano.
@@ -122,6 +136,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
         m.Entity<PromoCode>(e =>
         {
+            e.ToTable("PromoCodes", "tenants");
             e.Property<TenantId>("TenantId");
             e.HasKey("TenantId", nameof(PromoCode.Code));
             e.Property<byte[]>("RowVersion").IsRowVersion();
@@ -135,6 +150,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
         m.Entity<Member>(e =>
         {
+            e.ToTable("Members", "tenants");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Name);
@@ -153,6 +169,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
         m.Entity<Booking>(e =>
         {
+            e.ToTable("Bookings", "bookings");
             e.HasKey(b => b.Id);
             e.Property(b => b.Id).ValueGeneratedNever();
             e.HasOne<Tenant>().WithMany().HasForeignKey(b => b.TenantId).OnDelete(DeleteBehavior.NoAction);
@@ -193,13 +210,53 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
         m.Entity<IdempotencyRecord>(e =>
         {
+            e.ToTable("IdempotencyRecords", "bookings");
             e.HasKey(r => new { r.TenantId, r.Key });
             e.Property(r => r.Key).HasMaxLength(200);
             e.Property(r => r.RequestJson).HasMaxLength(-1);
             e.Property(r => r.ResponseJson).HasMaxLength(-1);
             e.HasQueryFilter(r => r.TenantId == CurrentTenant);
         });
+
+        m.Entity<Invoice>(e =>
+        {
+            e.ToTable("Invoices", "billing");
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Id).ValueGeneratedNever();
+            e.HasIndex(i => new { i.TenantId, i.BookingId }).IsUnique();
+            e.HasQueryFilter(i => i.TenantId == CurrentTenant);
+        });
+
+        m.Entity<NotificationRecord>(e =>
+        {
+            e.ToTable("Notifications", "notifications");
+            e.HasKey(n => n.Id);
+            e.Property(n => n.Id).ValueGeneratedNever();
+            e.Property(n => n.Message).HasMaxLength(500);
+            e.HasIndex(n => new { n.TenantId, n.BookingId });
+            e.HasQueryFilter(n => n.TenantId == CurrentTenant);
+        });
     }
+
+    // SQL Server specifics behind the Bookings port. / Lo específico de SQL Server detrás del puerto de Reservas.
+    public async Task LockAsync(SpaceId spaceId, MemberId memberId, CancellationToken cancellationToken)
+    {
+        var tenant = CurrentTenant.Value;
+        var space = await Database
+            .SqlQuery<int>($"SELECT 1 AS [Value] FROM tenants.Spaces WITH (UPDLOCK, HOLDLOCK) WHERE Id = {spaceId.Value} AND TenantId = {tenant}")
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (space.Count == 0)
+        {
+            throw new DomainException(DomainErrorCode.SpaceNotFound, "BR-40", $"Space {spaceId} does not exist in this tenant.");
+        }
+
+        await Database
+            .SqlQuery<int>($"SELECT 1 AS [Value] FROM tenants.Members WITH (UPDLOCK, HOLDLOCK) WHERE Id = {memberId.Value} AND TenantId = {tenant}")
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public bool IsDeadlock(Exception exception) =>
+        exception is SqlException { Number: 1205 } || exception?.InnerException is SqlException { Number: 1205 };
 
     private static ValueConverter<T, string> JsonConverter<T>() =>
         new(v => JsonSerializer.Serialize(v, JsonOptions), s => JsonSerializer.Deserialize<T>(s, JsonOptions)!);
@@ -215,15 +272,3 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 internal sealed class IdConverter<T>()
     : ValueConverter<T, Guid>(v => (Guid)typeof(T).GetProperty("Value")!.GetValue(v)!, g => (T)Activator.CreateInstance(typeof(T), g)!)
     where T : struct;
-
-/// <summary>Response stored for an Idempotency-Key, scoped by tenant. / Respuesta guardada por una Idempotency-Key, acotada por tenant.</summary>
-internal sealed class IdempotencyRecord
-{
-    public TenantId TenantId { get; set; }
-
-    public string Key { get; set; } = "";
-
-    public string RequestJson { get; set; } = "";
-
-    public string ResponseJson { get; set; } = "";
-}

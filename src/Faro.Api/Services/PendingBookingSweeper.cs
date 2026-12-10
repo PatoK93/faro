@@ -1,13 +1,14 @@
 using Faro.Api.Infrastructure;
+using MediatR;
 using Microsoft.Extensions.Options;
 
 namespace Faro.Api.Services;
 
 /// <summary>
 /// Background task: expires Pending bookings nobody confirmed (BR-09) and marks No-show the Confirmed ones nobody checked in (BR-11).
-/// A hosted service is a singleton, so it opens a scope per tick to use the scoped service.
+/// A hosted service is a singleton, so it opens a scope per tick to send the command through the scoped mediator.
 /// Tarea en segundo plano: vence reservas Pendientes que nadie confirmó (BR-09) y marca No-show las Confirmadas sin check-in (BR-11).
-/// Un servicio hospedado es singleton, así que abre un scope por vuelta para usar el servicio scoped.
+/// Un servicio hospedado es singleton, así que abre un scope por vuelta para enviar el comando por el mediador scoped.
 /// </summary>
 internal sealed partial class PendingBookingSweeper(
     IServiceScopeFactory scopes,
@@ -36,7 +37,7 @@ internal sealed partial class PendingBookingSweeper(
         try
         {
             using var scope = scopes.CreateScope();
-            var result = await scope.ServiceProvider.GetRequiredService<FaroService>().SweepOverdueAsync(ct).ConfigureAwait(false);
+            var result = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new SweepOverdueCommand(), ct).ConfigureAwait(false);
             if (result.Expired > 0 || result.NoShows > 0)
             {
                 LogSwept(logger, result.Expired, result.NoShows);

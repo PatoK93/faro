@@ -16,7 +16,7 @@ flowchart LR
     RL --> RT[Routing<br/>api/v1/tenants/...]
     RT --> VB[Model binding +<br/>validation: 400]
     VB --> H[Endpoint handler]
-    H --> S[FaroService scoped]
+    H --> S[MediatR request<br/>handler in a module]
     S --> D[BookingScheduler<br/>domain rules BR-xx]
     D --> ST[FaroDbContext scoped<br/>SQL Server]
 ```
@@ -36,7 +36,7 @@ flowchart LR
 | DTOs | Records in `Contracts/`; domain types never leave the API. | The contract can change without touching the domain. / El contrato cambia sin tocar el dominio. |
 | Validation / Validación | DataAnnotations on DTOs (`AddValidation`) answer 400 with an `errors` map. DTOs must be `public`: the validation generator skips `internal` types. | Shape errors never reach domain code. / Los errores de forma no llegan al dominio. |
 | Errors / Errores | Always `application/problem+json` (RFC 9457) with `type` (`urn:faro:problem:*`), `code`, `rule`, `traceId`. | One shape for clients; `code` is stable (UC-12). / Una forma para los clientes; `code` es estable (UC-12). |
-| Lifetimes / Ciclos de vida | Singleton: `BookingScheduler`, `TimeProvider`, availability cache. Scoped: `FaroService`, `FaroDbContext`. Hosted service opens a scope per tick. | A singleton must never hold a scoped service. / Un singleton nunca guarda un servicio scoped. |
+| Lifetimes / Ciclos de vida | Singleton: `BookingScheduler`, `TimeProvider`, availability cache. Scoped: MediatR handlers (v0.8, replaced `FaroService`), `FaroDbContext`. Hosted service opens a scope per tick. | A singleton must never hold a scoped service. / Un singleton nunca guarda un servicio scoped. |
 | Concurrency / Concurrencia | Create and confirm run in a SERIALIZABLE transaction with an update lock on the space row. | No double booking (BR-06), see ADR-002. / Sin doble reserva (BR-06), ver ADR-002. |
 | Options | `RateLimiting` and `Expiration` sections, validated at startup. | Fails fast on bad config. / Falla rápido con configuración mala. |
 | Logging | JSON console, `LoggerMessage` source generator, never personal data. | Machine readable; cheap when disabled. / Legible por máquinas; barato si está apagado. |

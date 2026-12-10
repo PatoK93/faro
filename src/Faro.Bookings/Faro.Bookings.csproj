@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Faro.Bookings</RootNamespace>
+    <AssemblyName>Faro.Bookings</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="MediatR" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Faro.SharedKernel\Faro.SharedKernel.csproj" />
+    <ProjectReference Include="..\Faro.Tenants\Faro.Tenants.csproj" />
+    <ProjectReference Include="..\Faro.Bookings.Contracts\Faro.Bookings.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Faro.SharedKernel" />
+    <Using Include="Faro.Tenants.Domain" />
+    <Using Include="Faro.Tenants.Application" />
+    <Using Include="Faro.Bookings.Domain" />
+  </ItemGroup>
+</Project>

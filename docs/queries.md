@@ -9,7 +9,7 @@ Step / Paso: 6 (v0.6) · UC-33 and UC-34 · ADR: `docs/adr/ADR-002-persistence-a
 
 ## 1. The model that makes them possible / El modelo que las hace posibles
 
-**EN:** The price lives as JSON in `Bookings.Price`. Parsing JSON per row would make every report a scan, so two **persisted computed columns** expose what reports read: `PriceTotal` (`JSON_VALUE($.total)`) and `IncludedHours` (`$.includedHoursCovered`). They are stored once at write time and can be indexed.
+**EN:** Since v0.8 tables live in one SQL schema per module (`bookings.Bookings`, `tenants.Spaces`, …; ADR-003); the names below are the short ones. The price lives as JSON in `Bookings.Price`. Parsing JSON per row would make every report a scan, so two **persisted computed columns** expose what reports read: `PriceTotal` (`JSON_VALUE($.total)`) and `IncludedHours` (`$.includedHoursCovered`). They are stored once at write time and can be indexed.
 **ES:** El precio vive como JSON en `Bookings.Price`. Parsear JSON por fila haría de cada informe un scan; por eso dos **columnas calculadas persistidas** exponen lo que leen los informes: `PriceTotal` e `IncludedHours`. Se guardan al escribir y se pueden indexar.
 
 ## 2. Indexes added after measuring / Índices agregados tras medir

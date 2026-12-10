@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Faro.Domain;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -69,8 +68,8 @@ public sealed class ConcurrencyTests : IDisposable
         var broken = await RunPairAsync([a, b], [b, a]);
         broken.Count(e => e == 1205).ShouldBe(1);
 
-        // Fix: both take the locks in the same order (what FaroService.LockAsync does): nobody dies.
-        // Arreglo: ambas toman los bloqueos en el mismo orden (lo que hace FaroService.LockAsync): nadie muere.
+        // Fix: both take the locks in the same order (what FaroDbContext.LockAsync does): nobody dies.
+        // Arreglo: ambas toman los bloqueos en el mismo orden (lo que hace FaroDbContext.LockAsync): nadie muere.
         var fixedRun = await RunPairAsync([a, b], [a, b]);
         fixedRun.ShouldAllBe(e => e == 0);
     }
@@ -131,7 +130,7 @@ public sealed class ConcurrencyTests : IDisposable
             {
                 using var cmd = conn.CreateCommand();
                 cmd.Transaction = tx;
-                cmd.CommandText = "UPDATE Spaces SET Name = Name WHERE Id = @id";
+                cmd.CommandText = "UPDATE tenants.Spaces SET Name = Name WHERE Id = @id";
                 cmd.Parameters.AddWithValue("@id", order[i]);
                 cmd.ExecuteNonQuery();
                 if (i == 0)
