@@ -65,7 +65,7 @@ Each release matches a step of the learning roadmap.
 | 5B | Angular front end with four screens and a generated client (delivered, v0.5.1) |
 | 6 | SQL Server + EF Core, tenant isolation, no double booking, Redis cache (delivered, v0.6; [ADR-002](docs/adr/ADR-002-persistence-and-double-booking.md), [queries](docs/queries.md)) |
 | 6 | SQL Server, EF Core, tenant isolation, no double booking under concurrency, Redis cache |
-| 7 | Unit, integration and architecture tests in CI |
+| 7 | Unit, integration (Testcontainers) and architecture tests, coverage gate, mutation testing (delivered, v0.7; [strategy](docs/testing-strategy.md)) |
 | 8 | Modular monolith, ADRs, C4 diagrams |
 | 9 | Invoicing as a service, Service Bus, outbox, saga, idempotency |
 | 10 | OIDC + PKCE, per-role and per-tenant permissions, threat model |

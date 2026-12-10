@@ -18,10 +18,10 @@ namespace Faro.Api.Tests;
 /// <summary>
 /// Starts the whole API in memory with a frozen clock (Monday 2026-12-07 09:00 in Buenos Aires, 12:00 UTC) over its own
 /// throwaway SQL Server database, created by the real migrations and dropped on dispose. A database per factory keeps
-/// tests isolated (the sweeper works across tenants). The server comes from FARO_TEST_SQL (default: local, Windows login).
+/// tests isolated (the sweeper works across tenants). The server comes from TestInfra (container, FARO_TEST_SQL or local).
 /// Arranca toda la API en memoria con reloj congelado (lunes 2026-12-07 09:00 en Buenos Aires, 12:00 UTC) sobre su propia
 /// base SQL Server descartable, creada con las migraciones reales y borrada al terminar. Una base por factory aísla los
-/// tests (el barredor trabaja entre tenants). El servidor sale de FARO_TEST_SQL (por defecto: local, login de Windows).
+/// tests (el barredor trabaja entre tenants). El servidor sale de TestInfra (contenedor, FARO_TEST_SQL o local).
 /// </summary>
 internal sealed class ApiFactory : WebApplicationFactory<Program>
 {
@@ -29,8 +29,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    private static readonly string SqlServer =
-        Environment.GetEnvironmentVariable("FARO_TEST_SQL") ?? "Server=localhost;Integrated Security=true;TrustServerCertificate=true";
+    private static string SqlServer => TestInfra.SqlServer;
 
     private readonly string _database = "FaroTest_" + Guid.NewGuid().ToString("N");
 

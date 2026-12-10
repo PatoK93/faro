@@ -11,27 +11,10 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    # Real SQL Server and Redis for the integration tests (step 6). Testcontainers replaces this in step 7.
-    # SQL Server y Redis reales para las pruebas de integración (paso 6). Testcontainers lo reemplaza en el paso 7.
-    services:
-      redis:
-        image: redis:7
-        ports: ["6379:6379"]
+    # Integration tests start their own SQL Server and Redis containers (Testcontainers, step 7, NFR-17).
+    # Las pruebas de integración levantan sus propios contenedores de SQL Server y Redis (Testcontainers, paso 7).
     steps:
       - uses: actions/checkout@v4
-      - name: SQL Server with a random per-run password / SQL Server con clave aleatoria por corrida
-        run: |
-          PW="Aa1-$(openssl rand -hex 16)"
-          echo "::add-mask::$PW"
-          docker run -d --name sql -p 1433:1433 -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$PW" mcr.microsoft.com/mssql/server:2022-latest
-          CS="Server=localhost,1433;User Id=sa;Password=$PW;TrustServerCertificate=true"
-          echo "FARO_TEST_SQL=$CS" >> "$GITHUB_ENV"
-          echo "FARO_E2E_SQL=$CS" >> "$GITHUB_ENV"
-          for i in $(seq 1 40); do
-            docker logs sql 2>&1 | grep -q "SQL Server is now ready for client connections" && exit 0
-            sleep 3
-          done
-          docker logs sql | tail -20; exit 1
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -40,8 +23,11 @@ jobs:
       - name: No pending model changes / Sin cambios de modelo pendientes (NFR-14)
         run: dotnet ef migrations has-pending-model-changes --project src/Faro.Api --no-build --configuration Release
         env:
-          ConnectionStrings__Faro: ${{ env.FARO_TEST_SQL }};Database=FaroCi
-      - run: dotnet test --configuration Release --no-build
+          ConnectionStrings__Faro: Server=localhost;Database=FaroCi;TrustServerCertificate=true
+      - name: Unit, architecture and integration tests / Pruebas unitarias, de arquitectura e integración
+        run: dotnet test --configuration Release --no-build
+      - name: Domain coverage at least 80% / Cobertura de dominio al menos 80% (NFR-03)
+        run: pwsh tools/check-coverage.ps1 -Threshold 80
 
   front:
     # Angular front: build, unit tests (Vitest) and end-to-end (Playwright) against the real API.

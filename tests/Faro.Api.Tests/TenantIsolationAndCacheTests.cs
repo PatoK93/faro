@@ -60,23 +60,23 @@ public sealed class TenantIsolationAndCacheTests
     [Fact]
     public async Task Redis_cache_stores_per_tenant_and_a_booking_bumps_the_version()
     {
-        const string Redis = "127.0.0.1:6379,connectTimeout=3000,abortConnect=false";
+        var redis = $"{TestInfra.Redis},connectTimeout=3000,abortConnect=false";
         // Probe with abortConnect=true so a missing Redis throws instead of returning a half-open multiplexer.
         // El probe usa abortConnect=true: sin Redis lanza error en vez de devolver una conexión a medias.
         ConnectionMultiplexer? probe = null;
         try
         {
-            probe = await ConnectionMultiplexer.ConnectAsync("127.0.0.1:6379,connectTimeout=3000");
+            probe = await ConnectionMultiplexer.ConnectAsync($"{TestInfra.Redis},connectTimeout=3000");
         }
         catch (RedisConnectionException)
         {
             // handled by the skip below / lo maneja el skip de abajo
         }
 
-        Assert.SkipUnless(probe is not null, "Redis (Memurai) is not running on 127.0.0.1:6379.");
+        Assert.SkipUnless(probe is not null, $"Redis is not reachable at {TestInfra.Redis}.");
         using var probeScope = probe;
 
-        using var factory = new ApiFactory().With("Redis:Enabled", "true").With("Redis:ConnectionString", Redis);
+        using var factory = new ApiFactory().With("Redis:Enabled", "true").With("Redis:ConnectionString", redis);
         using var http = factory.CreateClient();
         var s = await factory.SeedAsync(http);
         var url = $"{s.Url}/availability?spaceId={s.Room}&date=2026-12-08&durationMinutes=60";
