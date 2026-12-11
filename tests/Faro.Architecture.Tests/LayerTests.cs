@@ -14,7 +14,7 @@ public sealed class LayerTests
         ["Faro.SharedKernel", "Faro.Tenants.Domain", "Faro.Bookings.Domain", "Faro.Billing.Domain", "Faro.Notifications.Domain"];
 
     public static TheoryData<string> Forbidden =>
-        ["Faro.Api", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "StackExchange.Redis", "Microsoft.Data.SqlClient", "MediatR"];
+        ["Faro.Api", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "StackExchange.Redis", "Microsoft.Data.SqlClient", "MediatR", "Faro.Messaging", "Azure.Messaging"];
 
     [Theory]
     [MemberData(nameof(Forbidden))]
@@ -64,21 +64,41 @@ public sealed class LayerTests
     }
 
     [Fact]
-    public void Billing_and_Notifications_see_Bookings_only_through_its_contract()
+    public void Notifications_sees_Bookings_only_through_its_contract()
     {
-        foreach (var module in new[] { Modules.Billing, Modules.Notifications })
-        {
-            var result = Types.InAssembly(module).Should().NotHaveDependencyOnAny("Faro.Bookings.Domain", "Faro.Bookings.Application", "Faro.Tenants").GetResult();
+        var result = Types.InAssembly(Modules.Notifications).Should().NotHaveDependencyOnAny("Faro.Bookings.Domain", "Faro.Bookings.Application", "Faro.Tenants").GetResult();
 
-            result.IsSuccessful.ShouldBeTrue(Offenders(result));
+        result.IsSuccessful.ShouldBeTrue(Offenders(result));
+    }
+
+    [Fact]
+    public void Billing_is_a_separate_service_the_monolith_talks_to_only_through_messages_and_HTTP()
+    {
+        // ADR-007: Billing was extracted. Bookings and Notifications know it only by Faro.Billing.Contracts; the API host does not even load its code.
+        // ADR-007: Facturación se extrajo. Reservas y Notificaciones la conocen solo por Faro.Billing.Contracts; el host de la API ni siquiera carga su código.
+        foreach (var assembly in new[] { Modules.Bookings, Modules.Notifications, Modules.Tenants, Modules.Api })
+        {
+            assembly.GetReferencedAssemblies().Select(a => a.Name).ShouldNotContain("Faro.Billing", $"{assembly.GetName().Name} must not reference the extracted Billing code");
+            assembly.GetReferencedAssemblies().Select(a => a.Name).ShouldNotContain("Faro.Billing.Service");
         }
+
+        var billing = Types.InAssembly(Modules.Billing).Should().NotHaveDependencyOnAny("Faro.Bookings", "Faro.Tenants", "Faro.Api", "Faro.Notifications").GetResult();
+        billing.IsSuccessful.ShouldBeTrue(Offenders(billing));
+    }
+
+    [Fact]
+    public void Messaging_infrastructure_depends_on_no_module()
+    {
+        var result = Types.InAssembly(Modules.Messaging).Should().NotHaveDependencyOnAny("Faro.Tenants", "Faro.Bookings", "Faro.Billing", "Faro.Notifications", "Faro.Api").GetResult();
+
+        result.IsSuccessful.ShouldBeTrue(Offenders(result));
     }
 
     [Fact]
     public void Tenants_does_not_depend_on_any_other_module()
     {
         var result = Types.InAssembly(Modules.Tenants)
-            .Should().NotHaveDependencyOnAny("Faro.Bookings", "Faro.Billing", "Faro.Notifications", "Faro.Api").GetResult();
+            .Should().NotHaveDependencyOnAny("Faro.Bookings", "Faro.Billing", "Faro.Notifications", "Faro.Api", "Faro.Messaging").GetResult();
 
         result.IsSuccessful.ShouldBeTrue(Offenders(result));
     }

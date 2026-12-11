@@ -1,6 +1,8 @@
 using System.Data;
 using System.Text.Json;
+using Faro.Billing.Contracts;
 using Faro.Bookings.Contracts;
+using Faro.Messaging;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -191,15 +193,21 @@ public sealed class ListBookingsHandler(IBookingsDb db) : IRequestHandler<ListBo
     }
 }
 
+/// <summary>
+/// UC-60 (saga step 1): confirming a booking no longer confirms it. It checks that it could be confirmed (BR-10), marks it AwaitingPayment and puts a charge
+/// request in the outbox, all in one transaction (ADR-008). The booking becomes Confirmed only when Billing answers approved (see <see cref="PaymentApprovedHandler"/>).
+/// UC-60 (paso 1 de la saga): confirmar una reserva ya no la confirma. Verifica que podría confirmarse (BR-10), la marca esperando pago y deja un pedido de
+/// cobro en el outbox, todo en una transacción (ADR-008). La reserva pasa a Confirmada solo cuando Facturación responde aprobado (ver <see cref="PaymentApprovedHandler"/>).
+/// </summary>
 public sealed record ConfirmBookingCommand(Guid TenantId, Guid BookingId) : IRequest<Booking>;
 
-public sealed class ConfirmBookingHandler(IBookingsDb db, BookingScheduler scheduler, IAvailabilityCache cache, IPublisher events, ILogger<ConfirmBookingHandler> logger)
+public sealed class ConfirmBookingHandler(IBookingsDb db, BookingScheduler scheduler, TimeProvider clock, ILogger<ConfirmBookingHandler> logger)
     : IRequestHandler<ConfirmBookingCommand, Booking>
 {
     public async Task<Booking> Handle(ConfirmBookingCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var booking = await db.RetryOnDeadlockAsync(logger, async () =>
+        return await db.RetryOnDeadlockAsync(logger, async () =>
         {
             var tenant = await db.FindTenantAsync(request.TenantId, cancellationToken).ConfigureAwait(false);
             var found = await db.FindBookingAsync(request.BookingId, cancellationToken).ConfigureAwait(false);
@@ -208,17 +216,22 @@ public sealed class ConfirmBookingHandler(IBookingsDb db, BookingScheduler sched
             using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
             await db.LockAsync(found.SpaceId, member.Id, cancellationToken).ConfigureAwait(false);
             var ofSpace = await db.LiveBookingsOfSpaceAsync(found.SpaceId, found.Interval.Start.AddDays(-1), found.Interval.End.AddDays(1), cancellationToken).ConfigureAwait(false);
-            scheduler.Confirm(tenant, member, found, ofSpace);
+            scheduler.EnsureConfirmable(tenant, member, found, ofSpace);
+            if (found.RequestPayment(clock.GetUtcNow()))
+            {
+                var price = found.Price;
+                Outbox.Enqueue(
+                    db,
+                    Queues.BillingCommands,
+                    new ChargeBookingRequested(request.TenantId, found.Id.Value, found.MemberId.Value, price.NetAmount, price.VatAmount, price.Total, price.Currency.ToString(), found.PaymentKey!.Value),
+                    request.TenantId,
+                    clock);
+            }
+
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-            await cache.InvalidateSpaceAsync(request.TenantId, found.SpaceId.Value, cancellationToken).ConfigureAwait(false);
             return found;
         }).ConfigureAwait(false);
-
-        await events.Publish(
-            new BookingConfirmed(request.TenantId, booking.Id.Value, booking.MemberId.Value, booking.Price.Total, booking.Price.Currency.ToString()),
-            cancellationToken).ConfigureAwait(false);
-        return booking;
     }
 }
 

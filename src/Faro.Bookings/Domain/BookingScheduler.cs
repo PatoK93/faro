@@ -68,6 +68,18 @@ public sealed class BookingScheduler(TimeProvider clock, PriceCalculator? pricin
     /// </summary>
     public void Confirm(Tenant tenant, Member member, Booking booking, IEnumerable<Booking> bookingsOfSpace)
     {
+        EnsureConfirmable(tenant, member, booking, bookingsOfSpace);
+        var promo = booking.PromoCode is null ? null : tenant.FindPromoCode(booking.PromoCode);
+        booking.Confirm(clock.GetUtcNow());
+        promo?.Redeem();
+    }
+
+    /// <summary>
+    /// The checks of BR-10 without changing anything: the saga runs them when payment is requested, so a booking that cannot be confirmed is refused before anyone is charged.
+    /// Los chequeos de BR-10 sin cambiar nada: la saga los corre al pedir el pago, así una reserva que no puede confirmarse se rechaza antes de cobrar a nadie.
+    /// </summary>
+    public void EnsureConfirmable(Tenant tenant, Member member, Booking booking, IEnumerable<Booking> bookingsOfSpace)
+    {
         ArgumentNullException.ThrowIfNull(tenant);
         ArgumentNullException.ThrowIfNull(member);
         ArgumentNullException.ThrowIfNull(booking);
@@ -89,8 +101,7 @@ public sealed class BookingScheduler(TimeProvider clock, PriceCalculator? pricin
             throw new DomainException(DomainErrorCode.PromoCodeExhausted, "BR-24", $"The promo code {promo.Code} reached its usage cap.");
         }
 
-        booking.Confirm(now);
-        promo?.Redeem();
+        booking.EnsureCanConfirm(now);
     }
 
     /// <summary>

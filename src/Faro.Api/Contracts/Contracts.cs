@@ -125,7 +125,9 @@ public sealed record BookingResponse(
     string? CancellationReason,
     string? PromoCode,
     PriceResponse Price,
-    RefundResponse? Refund);
+    RefundResponse? Refund,
+    PaymentStatus PaymentStatus,
+    string? InvoiceNumber);
 
 public sealed record PriceLineResponse(PriceStepKind Kind, string Description, decimal Amount);
 
@@ -182,5 +184,5 @@ internal static class Mapping
     };
 
     public static BookingResponse ToResponse(this Booking b) =>
-        new(b.Id.Value, b.SpaceId.Value, b.MemberId.Value, b.Interval.Start, b.Interval.End, b.Attendees, b.Status, b.CreatedAt, b.ExpiresAt, b.CancellationReason, b.PromoCode, b.Price.ToResponse(), b.Refund?.ToResponse());
+        new(b.Id.Value, b.SpaceId.Value, b.MemberId.Value, b.Interval.Start, b.Interval.End, b.Attendees, b.Status, b.CreatedAt, b.ExpiresAt, b.CancellationReason, b.PromoCode, b.Price.ToResponse(), b.Refund?.ToResponse(), b.PaymentStatus, b.InvoiceNumber);
 }

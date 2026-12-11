@@ -1,0 +1,37 @@
+namespace Faro.Billing.Contracts;
+
+// Public contract between Bookings (the saga orchestrator) and the Billing service (UC-60 to UC-65). Plain values only: these are the messages that
+// travel over the queues, so a change here is a change of protocol (version the message, never reuse a field).
+// Contrato público entre Reservas (orquestador de la saga) y el servicio de Facturación (UC-60 a UC-65). Solo valores simples: son los mensajes que
+// viajan por las colas, así que un cambio acá es un cambio de protocolo (versionar el mensaje, nunca reutilizar un campo).
+
+/// <summary>Queue names of the booking flow. Queues, not topics: the cloud Basic tier of Service Bus has no topics. / Nombres de las colas del flujo. Colas y no topics: el plan Basic de Service Bus en la nube no tiene topics.</summary>
+public static class Queues
+{
+    /// <summary>Bookings to Billing: commands. / De Reservas a Facturación: comandos.</summary>
+    public const string BillingCommands = "billing.commands";
+
+    /// <summary>Billing to Bookings: replies. / De Facturación a Reservas: respuestas.</summary>
+    public const string BookingReplies = "bookings.replies";
+}
+
+/// <summary>Saga step 1: invoice the booking and charge it. <paramref name="PaymentKey"/> is the idempotency key of the charge (BR-54). / Paso 1 de la saga: facturar y cobrar la reserva. <paramref name="PaymentKey"/> es la clave de idempotencia del cobro (BR-54).</summary>
+public sealed record ChargeBookingRequested(Guid TenantId, Guid BookingId, Guid MemberId, decimal Net, decimal Vat, decimal Total, string Currency, Guid PaymentKey);
+
+/// <summary>Compensation: the charge must be given back and the invoice voided (the booking could not be confirmed after paying). / Compensación: hay que devolver el cobro y anular la factura (la reserva no pudo confirmarse tras el pago).</summary>
+public sealed record VoidInvoiceRequested(Guid TenantId, Guid BookingId, Guid PaymentKey, string Reason);
+
+/// <summary>Reply: the payment was approved and the invoice issued with its number (BR-51). / Respuesta: el pago se aprobó y la factura se emitió con su número (BR-51).</summary>
+public sealed record BookingPaymentApproved(Guid TenantId, Guid BookingId, Guid InvoiceId, string InvoiceNumber);
+
+/// <summary>Reply: the provider declined the payment (BR-53). / Respuesta: el proveedor rechazó el pago (BR-53).</summary>
+public sealed record BookingPaymentRejected(Guid TenantId, Guid BookingId, string Reason);
+
+/// <summary>Reply: the provider never answered after every attempt (BR-53); nothing was charged. / Respuesta: el proveedor nunca respondió tras todos los intentos (BR-53); no se cobró nada.</summary>
+public sealed record BookingPaymentTimedOut(Guid TenantId, Guid BookingId);
+
+/// <summary>Reply to the compensation: the charge was refunded and the invoice is void. / Respuesta a la compensación: el cobro se reembolsó y la factura quedó anulada.</summary>
+public sealed record InvoiceVoided(Guid TenantId, Guid BookingId);
+
+/// <summary>Read model of an invoice, served by the Billing service over HTTP. / Modelo de lectura de una factura, servido por el servicio de Facturación por HTTP.</summary>
+public sealed record InvoiceDto(Guid Id, Guid BookingId, string? Number, string Status, decimal Net, decimal Vat, decimal Total, string Currency, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt);

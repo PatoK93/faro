@@ -2,6 +2,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Faro.Api.Data;
+using Faro.Api.Infrastructure;
+using Faro.Messaging;
 using Faro.Api.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -11,7 +13,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Time.Testing;
+using Shouldly;
 
 namespace Faro.Api.Tests;
 
@@ -35,15 +40,37 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
 
     private readonly Dictionary<string, string?> _settings = new()
     {
-        ["RateLimiting:PermitLimit"] = "1000",
+        ["RateLimiting:PermitLimit"] = "100000",
         ["Expiration:SweepSeconds"] = "30",
         ["Seed:Enabled"] = "false",
         ["Database:MigrateOnStartup"] = "true",
         ["Redis:Enabled"] = "false",
+        ["Messaging:Transport"] = "InMemory", // replaced below by the shared broker object / reemplazado más abajo por el objeto broker compartido
+        ["Messaging:OutboxPollMilliseconds"] = "20",
+        ["Messaging:MaxDeliveryCount"] = "5",
+        ["Messaging:AdminEndpoints"] = "true",
         ["Logging:LogLevel:Default"] = "Warning", // EF logs every SQL command at Information: megabytes per test run. / EF registra cada comando SQL en Information: megabytes por corrida.
     };
 
     public FakeTimeProvider Clock { get; } = new(Now);
+
+    /// <summary>The broker shared by the API and the Billing service of this factory; it can be taken down. / El broker compartido por la API y el servicio de Facturación de esta factory; se puede tirar abajo.</summary>
+    public FlakyTransport Broker => _broker ??= new FlakyTransport(RealTransport ?? new InMemoryTransport());
+
+    private FlakyTransport? _broker;
+
+    /// <summary>A real broker (the Service Bus emulator) instead of the in-memory one. / Un broker real (el emulador de Service Bus) en lugar del de memoria.</summary>
+    public IMessageTransport? RealTransport { get; init; }
+
+    /// <summary>The Billing service, a second host with its own database. / El servicio de Facturación, un segundo host con su propia base.</summary>
+    public BillingFactory Billing => _billing ??= new BillingFactory(Broker, SqlServer) { HonorIdempotencyKey = HonorIdempotencyKey };
+
+    private BillingFactory? _billing;
+
+    /// <summary>Replaces the HTTP handler the API uses to reach Billing (resilience tests). / Reemplaza el manejador HTTP que usa la API para llegar a Facturación (tests de resiliencia).</summary>
+    public Func<HttpMessageHandler>? BillingHandler { get; init; }
+
+    public bool HonorIdempotencyKey { get; init; } = true;
 
     /// <summary>Replaces the availability cache (default: none). / Reemplaza la caché de disponibilidad (por defecto: ninguna).</summary>
     public IAvailabilityCache? Cache { get; init; }
@@ -64,6 +91,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing)
         {
+            _billing?.Dispose();
             SqlConnection.ClearAllPools();
             using var master = new SqlConnection(SqlServer);
             master.Open();
@@ -81,12 +109,38 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         return this;
     }
 
+    /// <summary>
+    /// Starts the Billing service BEFORE the API host is built, never inside it: two hosts built one within the other confuse the host-capture of the test
+    /// framework and wire a host to the wrong database.
+    /// Arranca el servicio de Facturación ANTES de construir el host de la API, nunca dentro: dos hosts construidos uno dentro del otro confunden la captura de
+    /// host del framework de tests y conectan un host con la base equivocada.
+    /// </summary>
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        lock (HostBuild)
+        {
+            _ = Billing.Server;
+            return base.CreateHost(builder);
+        }
+    }
+
+    /// <summary>
+    /// Hosts are built one at a time in the whole test process. The framework finds the host an entry point builds through a process-wide listener, so two
+    /// hosts built at once can swap configuration (one API ends up on another test's broker and database).
+    /// Los hosts se construyen de a uno en todo el proceso de tests. El framework encuentra el host que construye un punto de entrada con un oyente global del
+    /// proceso, así que dos hosts construidos a la vez pueden intercambiar configuración (una API termina en el broker y la base de otro test).
+    /// </summary>
+    internal static readonly Lock HostBuild = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         _settings["ConnectionStrings:Faro"] = ConnectionString;
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(_settings));
         builder.ConfigureTestServices(s =>
         {
+            s.RemoveAll<IMessageTransport>();
+            s.AddSingleton<IMessageTransport>(Broker);
+            s.AddHttpClient<BillingClient>().ConfigurePrimaryHttpMessageHandler(() => BillingHandler?.Invoke() ?? Billing.Server.CreateHandler());
             s.RemoveAll<TimeProvider>();
             s.AddSingleton<TimeProvider>(Clock);
             if (Cache is not null)
@@ -95,6 +149,53 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
                 s.AddSingleton(Cache);
             }
         });
+    }
+
+    /// <summary>Asks to confirm and waits for the saga to finish: the booking leaves AwaitingPayment. Returns the booking as it ends. / Pide confirmar y espera a que la saga termine: la reserva sale de AwaitingPayment. Devuelve la reserva como queda.</summary>
+    public static async Task<JsonElement> ConfirmAsync(HttpClient http, string tenantUrl, Guid bookingId, string paymentStatusToLeave = "AwaitingPayment")
+    {
+        var response = await http.PostAsync($"{tenantUrl}/bookings/{bookingId}/confirm", null);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.Accepted);
+        return await WaitForAsync(http, $"{tenantUrl}/bookings/{bookingId}", b => b.GetProperty("paymentStatus").GetString() != paymentStatusToLeave);
+    }
+
+    /// <summary>Polls a booking until <paramref name="done"/> holds; fails after <paramref name="seconds"/>. / Consulta una reserva hasta que se cumpla <paramref name="done"/>; falla tras <paramref name="seconds"/>.</summary>
+    public static async Task<JsonElement> WaitForAsync(HttpClient http, string url, Func<JsonElement, bool> done, int seconds = 60)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        JsonElement last = default;
+        while (DateTime.UtcNow < until)
+        {
+            last = await http.GetFromJsonAsync<JsonElement>(url, Json);
+            if (done(last))
+            {
+                return last;
+            }
+
+            await Task.Delay(25);
+        }
+
+        throw new TimeoutException($"Condition not met in {seconds}s. Last state: {last}");
+    }
+
+    /// <summary>Like <see cref="SeedAsync"/> but with no VAT and one space at <paramref name="hourlyRate"/>, so the total of a one-hour booking is exactly that rate (the fictional provider reads the cents). / Como <see cref="SeedAsync"/> pero sin IVA y con un espacio a <paramref name="hourlyRate"/>, así el total de una reserva de una hora es exactamente esa tarifa (el proveedor ficticio lee los centavos).</summary>
+    public async Task<Seed> SeedPricedAsync(HttpClient http, decimal hourlyRate)
+    {
+        var tenant = await PostAsync<IdOnly>(http, "/api/v1/tenants", new { name = "Nido Cowork", currency = "Ars", vatRate = 0 });
+        var t = $"/api/v1/tenants/{tenant.Id}";
+        var location = await PostAsync<IdOnly>(http, $"{t}/locations", new
+        {
+            name = "Palermo",
+            address = "Calle Falsa 123",
+            timeZone = "America/Argentina/Buenos_Aires",
+            openDays = new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" },
+            open = "08:00:00",
+            close = "20:00:00",
+        });
+        var room = await PostAsync<IdOnly>(http, $"{t}/spaces", new { locationId = location.Id, name = "Room A", type = "MeetingRoom", capacity = 6, hourlyRate });
+        var member = await PostAsync<IdOnly>(http, $"{t}/members", new { name = "Ana Prueba", email = "ana@example.test" });
+        var member2 = await PostAsync<IdOnly>(http, $"{t}/members", new { name = "Beto Prueba", email = "beto@example.test" });
+        return new Seed(tenant.Id, room.Id, room.Id, member.Id, member2.Id);
     }
 
     /// <summary>Creates tenant, location (Mon-Fri 08-20), a meeting room, a desk and a member.</summary>

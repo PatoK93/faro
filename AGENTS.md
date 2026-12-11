@@ -29,7 +29,7 @@ Proyecto / Project: Faro, plataforma SaaS multi-tenant para coworking, .NET 10. 
 ## Fuentes de verdad / Sources of truth
 
 - Spec: `private/faro-spec.txt` (BR-xx, UC-xx, NFR-xx, OD-xx). Roadmap: `private/roadmap.txt`. No construir con conocimientos de pasos que Patricio no hizo. / Do not build with knowledge from steps Patricio has not done.
-- Paso actual / Current step: **8 entregado el 2026-12-10** (v0.8: monolito modular con 4 módulos, MediatR, eventos, ADR-003 a 006, `docs/architecture.md`); el paso 9 empieza cuando Patricio lo ordene. / **Step 8 delivered 2026-12-10** (v0.8: modular monolith, 4 modules, MediatR, events, ADR-003 to 006); step 9 starts when Patricio orders it. Paso 7 entregado el 2026-12-09 (v0.7). Paso 6 entregado el 2026-12-09. 5B y 5 cerrados. Labs 1 a 4 en `dotnet-labs`. / Step 7 delivered (v0.7). 5B and 5 closed. Labs 1 to 4 in `dotnet-labs`.
+- Paso actual / Current step: **9 entregado el 2026-12-10** (v0.9: Facturación como servicio, saga de pago, outbox/inbox, Azure Service Bus, ADR-007 a 010; pendiente la revisión del diff y el PR); el paso 10 empieza cuando Patricio lo ordene. / **Step 9 delivered 2026-12-10** (v0.9: Billing as a service, payment saga, outbox/inbox, Azure Service Bus, ADR-007 to 010; diff review and PR pending); step 10 starts when Patricio orders it. Paso 8 entregado el 2026-12-10 (v0.8: monolito modular, MediatR, eventos, ADR-003 a 006). Paso 7 entregado el 2026-12-09 (v0.7). Paso 6 entregado el 2026-12-09. 5B y 5 cerrados. Labs 1 a 4 en `dotnet-labs`. / Step 7 delivered (v0.7). 5B and 5 closed. Labs 1 to 4 in `dotnet-labs`.
 
 ## Método / Method
 

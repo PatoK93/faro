@@ -25,6 +25,7 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
             DbUpdateConcurrencyException => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Concurrent change", Detail = "Someone else changed this resource at the same time. Reload it and try again.", Type = "urn:faro:problem:concurrent-change" },
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = "A resource with the same key already exists.", Type = "urn:faro:problem:conflict" },
             IdempotencyKeyReuseException i => new ProblemDetails { Status = StatusCodes.Status422UnprocessableEntity, Title = "Idempotency key reused", Detail = i.Message, Type = "urn:faro:problem:idempotency-key-reuse" },
+            BillingUnavailableException b => Unavailable(b),
             _ => null,
         };
 
@@ -38,6 +39,11 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
         LogHandled(logger, kind, status);
 
         httpContext.Response.StatusCode = status;
+        if (status == StatusCodes.Status503ServiceUnavailable)
+        {
+            httpContext.Response.Headers.RetryAfter = "10";
+        }
+
         return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem, Exception = exception }).ConfigureAwait(false);
     }
 
@@ -75,6 +81,9 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
         problem.Extensions["rule"] = d.Rule;
         return problem;
     }
+
+    private static ProblemDetails Unavailable(BillingUnavailableException e) =>
+        new() { Status = StatusCodes.Status503ServiceUnavailable, Title = "Billing service unavailable", Detail = e.Message, Type = "urn:faro:problem:billing-unavailable" };
 
     private static string Kebab(string pascal) =>
         string.Concat(pascal.Select((c, i) => i > 0 && char.IsUpper(c) ? "-" + char.ToLowerInvariant(c) : char.ToLowerInvariant(c).ToString()));

@@ -16,6 +16,7 @@
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="Testcontainers.Redis" />
+    <PackageReference Include="Testcontainers.ServiceBus" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
@@ -26,5 +27,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Faro.Api\Faro.Api.csproj" />
+    <ProjectReference Include="..\..\services\Faro.Billing.Service\Faro.Billing.Service.csproj" />
   </ItemGroup>
 </Project>

@@ -68,6 +68,15 @@ public sealed class Booking
 
     public string? CancellationReason { get; private set; }
 
+    /// <summary>State of the payment saga (UC-60 to UC-62). / Estado de la saga de pago (UC-60 a UC-62).</summary>
+    public PaymentStatus PaymentStatus { get; private set; }
+
+    /// <summary>Idempotency key of the charge, fixed when the payment is requested (BR-54). / Clave de idempotencia del cobro, fijada al pedir el pago (BR-54).</summary>
+    public Guid? PaymentKey { get; private set; }
+
+    /// <summary>Number of the invoice, known once the payment is approved (BR-51). / Número de la factura, conocido cuando se aprueba el pago (BR-51).</summary>
+    public string? InvoiceNumber { get; private set; }
+
     /// <summary>Refund decided when the booking was cancelled or marked No-show; null before that (BR-30 to BR-34). / Reembolso decidido al cancelar o marcar No-show; null antes de eso (BR-30 a BR-34).</summary>
     public RefundDecision? Refund { get; private set; }
 
@@ -95,16 +104,60 @@ public sealed class Booking
         string? promoCode) =>
         new(BookingId.New(), tenantId, spaceId, memberId, interval, attendees, now, price, promoCode);
 
-    public void Confirm(DateTimeOffset now)
+    /// <summary>Throws if the booking cannot be confirmed now: not Pending or already expired (BR-09). / Lanza error si la reserva no puede confirmarse ahora: no está Pendiente o ya venció (BR-09).</summary>
+    public void EnsureCanConfirm(DateTimeOffset now)
     {
         Require(Status == BookingStatus.Pending, BookingStatus.Confirmed);
         if (now >= ExpiresAt)
         {
             throw new DomainException(DomainErrorCode.BookingExpired, "BR-09", "The pending booking has expired and cannot be confirmed.");
         }
+    }
 
+    public void Confirm(DateTimeOffset now)
+    {
+        EnsureCanConfirm(now);
         Move(BookingStatus.Confirmed, now);
     }
+
+    /// <summary>
+    /// Saga step 1: the member asked to confirm, so the payment is requested. Returns false when it was already requested (a repeated confirm changes nothing).
+    /// Paso 1 de la saga: el miembro pidió confirmar, así que se pide el pago. Retorna false si ya se había pedido (un confirmar repetido no cambia nada).
+    /// </summary>
+    public bool RequestPayment(DateTimeOffset now)
+    {
+        EnsureCanConfirm(now);
+        if (PaymentStatus != PaymentStatus.None)
+        {
+            return false;
+        }
+
+        PaymentStatus = PaymentStatus.AwaitingPayment;
+        PaymentKey = Guid.NewGuid();
+        return true;
+    }
+
+    /// <summary>Saga step 3 (approved): remembers the invoice number; the caller confirms the booking. / Paso 3 de la saga (aprobado): recuerda el número de factura; quien llama confirma la reserva.</summary>
+    public void RecordPaid(string invoiceNumber)
+    {
+        PaymentStatus = PaymentStatus.Paid;
+        InvoiceNumber = invoiceNumber;
+    }
+
+    /// <summary>Compensation: the payment failed, so the booking is cancelled and the space released. / Compensación: el pago falló, así que la reserva se cancela y el espacio se libera.</summary>
+    public void RecordPaymentFailed(PaymentStatus failure, string reason, DateTimeOffset now)
+    {
+        PaymentStatus = failure;
+        if (Status == BookingStatus.Pending)
+        {
+            Cancel(now, reason);
+        }
+    }
+
+    /// <summary>Compensation: paid but no longer confirmable; the charge must be returned. / Compensación: pagada pero ya no confirmable; hay que devolver el cobro.</summary>
+    public void BeginRefund() => PaymentStatus = PaymentStatus.Refunding;
+
+    public void RecordRefunded() => PaymentStatus = PaymentStatus.Refunded;
 
     public void CheckIn(DateTimeOffset now)
     {

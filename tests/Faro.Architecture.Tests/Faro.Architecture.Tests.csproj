@@ -20,6 +20,9 @@
     <ProjectReference Include="..\..\src\Faro.Bookings\Faro.Bookings.csproj" />
     <ProjectReference Include="..\..\src\Faro.Bookings.Contracts\Faro.Bookings.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Faro.Billing\Faro.Billing.csproj" />
+    <ProjectReference Include="..\..\src\Faro.Billing.Contracts\Faro.Billing.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Faro.Messaging\Faro.Messaging.csproj" />
+    <ProjectReference Include="..\..\services\Faro.Billing.Service\Faro.Billing.Service.csproj" />
     <ProjectReference Include="..\..\src\Faro.Notifications\Faro.Notifications.csproj" />
     <ProjectReference Include="..\..\src\Faro.Api\Faro.Api.csproj" />
   </ItemGroup>

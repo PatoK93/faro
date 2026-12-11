@@ -11,6 +11,8 @@
     <ProjectReference Include="..\Faro.SharedKernel\Faro.SharedKernel.csproj" />
     <ProjectReference Include="..\Faro.Tenants\Faro.Tenants.csproj" />
     <ProjectReference Include="..\Faro.Bookings.Contracts\Faro.Bookings.Contracts.csproj" />
+    <ProjectReference Include="..\Faro.Billing.Contracts\Faro.Billing.Contracts.csproj" />
+    <ProjectReference Include="..\Faro.Messaging\Faro.Messaging.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Faro.SharedKernel" />

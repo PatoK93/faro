@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Asp.Versioning;
 using Faro.Api.Contracts;
+using Faro.Api.Infrastructure;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -158,7 +159,18 @@ internal static class FaroEndpoints
             TypedResults.Ok((await mediator.Send(new GetBookingQuery(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse())).WithName("GetBooking");
 
         bookings.MapPost("/{bookingId:guid}/confirm", async (Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new ConfirmBookingCommand(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse())).WithName("ConfirmBooking");
+            TypedResults.Accepted(
+                $"/api/v1/tenants/{tenantId}/bookings/{bookingId}",
+                (await mediator.Send(new ConfirmBookingCommand(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse()))
+            .WithName("ConfirmBooking")
+            .WithSummary("Request confirmation: starts the payment saga, 202 while the booking is Pending and AwaitingPayment; poll the booking / Pedir la confirmación: inicia la saga de pago, 202 mientras la reserva sigue Pendiente y esperando pago; consultar la reserva");
+
+        bookings.MapGet("/{bookingId:guid}/invoice", async (Guid tenantId, Guid bookingId, ISender mediator, BillingClient billing, CancellationToken ct) =>
+        {
+            await mediator.Send(new GetBookingQuery(tenantId, bookingId), ct).ConfigureAwait(false); // 404 if it is not this tenant's booking / 404 si no es una reserva de este tenant
+            var invoice = await billing.GetInvoiceAsync(tenantId, bookingId, ct).ConfigureAwait(false) ?? throw NotFoundException.For("Invoice", bookingId);
+            return TypedResults.Ok(invoice);
+        }).WithName("GetBookingInvoice").WithSummary("Invoice of a booking, read from the Billing service over HTTP / Factura de una reserva, leída del servicio de Facturación por HTTP");
 
         bookings.MapPost("/{bookingId:guid}/check-in", async (Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct) =>
             TypedResults.Ok((await mediator.Send(new CheckInBookingCommand(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse())).WithName("CheckInBooking");

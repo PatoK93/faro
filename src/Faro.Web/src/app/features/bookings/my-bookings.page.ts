@@ -6,11 +6,18 @@ import {
   BookingResponse,
   BookingStatus,
   FaroApiClient,
+  PaymentStatus,
   RefundResponse,
 } from '../../api/faro-api.generated';
 import { Catalog } from '../../core/catalog';
 import { Session } from '../../core/session';
 import { MoneyPipe, ZonedPipe } from '../../shared/format';
+import {
+  PAYMENT_LABEL,
+  PAYMENT_POLL_MAX,
+  PAYMENT_POLL_MS,
+  waitForPayment,
+} from '../../shared/payment';
 import { ProblemAlert } from '../../shared/problem-alert';
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
@@ -76,10 +83,16 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
                 <td>{{ b.start | zoned: catalog.timeZone(b.spaceId) }}</td>
                 <td>
                   <span class="badge" [attr.data-status]="b.status">{{ label(b.status) }}</span>
+                  @if (payment(b)) {
+                    <span class="meta" data-testid="payment-status">{{ payment(b) }}</span>
+                  }
+                  @if (b.invoiceNumber) {
+                    <span class="meta" data-testid="invoice">Factura {{ b.invoiceNumber }}</span>
+                  }
                 </td>
                 <td>{{ b.price.total | money: b.price.currency }}</td>
                 <td>
-                  @if (b.status === pending) {
+                  @if (b.status === pending && b.paymentStatus === none) {
                     <button type="button" (click)="confirm(b)">
                       Confirmar {{ catalog.spaceName(b.spaceId) }}
                     </button>
@@ -139,6 +152,9 @@ export class MyBookingsPage {
   protected readonly statuses = Object.values(BookingStatus);
   protected readonly pending = BookingStatus.Pending;
   protected readonly confirmed = BookingStatus.Confirmed;
+  protected readonly none = PaymentStatus.None;
+  private readonly pollMs = inject(PAYMENT_POLL_MS);
+  private readonly pollMax = inject(PAYMENT_POLL_MAX);
 
   private readonly model = signal({ status: '', from: '', to: '' });
   protected readonly filters = form(this.model);
@@ -173,10 +189,26 @@ export class MyBookingsPage {
     return STATUS_LABEL[s as BookingStatus] ?? s;
   }
 
+  /** FE-09: the payment state next to the booking state, only when there is one. / FE-09: el estado del pago junto al de la reserva, solo si existe. */
+  protected payment(b: BookingResponse): string {
+    return PAYMENT_LABEL[b.paymentStatus] ?? '';
+  }
+
   protected async confirm(b: BookingResponse): Promise<void> {
     await this.run(async () => {
       await firstValueFrom(this.api.confirmBooking(this.session.tenantId, b.id));
-      this.notice.set('Reserva confirmada.');
+      const settled = await waitForPayment(
+        () => firstValueFrom(this.api.getBooking(this.session.tenantId, b.id)),
+        this.pollMs,
+        this.pollMax,
+      );
+      this.notice.set(
+        settled.paymentStatus === PaymentStatus.Paid
+          ? 'Reserva confirmada.'
+          : settled.paymentStatus === PaymentStatus.AwaitingPayment
+            ? 'El pago sigue en proceso. Volvé a mirar en unos minutos.'
+            : 'El pago no se pudo completar: la reserva se canceló y no se te cobró.',
+      );
     });
   }
 

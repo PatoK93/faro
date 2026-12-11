@@ -1,3 +1,4 @@
+using Faro.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -10,13 +11,14 @@ namespace Faro.Bookings.Application;
 /// Puerto de base de datos del módulo Reservas. Extiende el de Tenants porque una reserva siempre se valida contra el catálogo
 /// (Reservas depende de Tenants, nunca al revés). Lo específico de SQL (bloqueos, detección de deadlock) queda detrás.
 /// </summary>
-public interface IBookingsDb : ITenantsDb
+public interface IBookingsDb : ITenantsDb, IMessagingDb
 {
     DbSet<Booking> Bookings { get; }
 
     DbSet<IdempotencyRecord> IdempotencyRecords { get; }
 
-    DatabaseFacade Database { get; }
+    // Both ports declare it; one implementation answers both. / Ambos puertos lo declaran; una implementación responde a los dos.
+    new Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     ChangeTracker ChangeTracker { get; }
 

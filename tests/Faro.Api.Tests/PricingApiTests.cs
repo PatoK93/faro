@@ -84,7 +84,7 @@ public sealed class PricingApiTests : IDisposable
 
         var firstId = firstBody.GetProperty("id").GetString();
         var secondId = (await second.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
-        (await _http.PostAsync($"{s.Url}/bookings/{firstId}/confirm", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ApiFactory.ConfirmAsync(_http, s.Url, Guid.Parse(firstId!)); // redeems the promo when the payment is approved / canjea el código cuando se aprueba el pago
 
         var exhausted = await _http.PostAsync($"{s.Url}/bookings/{secondId}/confirm", null);
         exhausted.StatusCode.ShouldBe(HttpStatusCode.Conflict);

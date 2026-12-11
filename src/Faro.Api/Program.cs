@@ -5,7 +5,8 @@ using Faro.Api.Data;
 using Faro.Api.Endpoints;
 using Faro.Api.Infrastructure;
 using Faro.Api.Services;
-using Faro.Billing.Application;
+using Faro.Billing.Contracts;
+using Faro.Messaging;
 using Faro.Notifications.Application;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -77,7 +78,7 @@ builder.Services.AddSingleton(sp => new BookingScheduler(sp.GetRequiredService<T
 // Monolito modular (ADR-003): cada módulo expone un puerto de base de datos; el único FaroDbContext los implementa, por request.
 builder.Services.AddScoped<ITenantsDb>(sp => sp.GetRequiredService<FaroDbContext>());
 builder.Services.AddScoped<IBookingsDb>(sp => sp.GetRequiredService<FaroDbContext>());
-builder.Services.AddScoped<IBillingDb>(sp => sp.GetRequiredService<FaroDbContext>());
+builder.Services.AddScoped<IMessagingDb>(sp => sp.GetRequiredService<FaroDbContext>());
 builder.Services.AddScoped<INotificationsDb>(sp => sp.GetRequiredService<FaroDbContext>());
 
 // MediatR (ADR-004): one request, one handler; handlers and event listeners are found in each module's assembly.
@@ -86,9 +87,37 @@ builder.Services.AddMediatR(c =>
 {
     c.LicenseKey = builder.Configuration["MediatR:LicenseKey"];
     c.RegisterServicesFromAssemblies(
-        typeof(ITenantsDb).Assembly, typeof(IBookingsDb).Assembly, typeof(IBillingDb).Assembly, typeof(INotificationsDb).Assembly);
+        typeof(ITenantsDb).Assembly, typeof(IBookingsDb).Assembly, typeof(INotificationsDb).Assembly);
 });
 builder.Services.AddHostedService<PendingBookingSweeper>();
+
+// Messaging (ADR-007, ADR-008): this process orchestrates the payment saga. It sends commands to Billing through the outbox and applies Billing's replies
+// through the idempotent receiver. Billing is another process with its own database.
+// Mensajería (ADR-007, ADR-008): este proceso orquesta la saga de pago. Envía comandos a Facturación por el outbox y aplica sus respuestas por el receptor
+// idempotente. Facturación es otro proceso con su propia base.
+builder.Services.AddMessaging(builder.Configuration);
+builder.Services.AddMessageHandler<BookingPaymentApproved, PaymentApprovedHandler>(isolation: System.Data.IsolationLevel.Serializable);
+builder.Services.AddMessageHandler<BookingPaymentRejected, PaymentRejectedHandler>();
+builder.Services.AddMessageHandler<BookingPaymentTimedOut, PaymentTimedOutHandler>();
+builder.Services.AddMessageHandler<InvoiceVoided, InvoiceVoidedHandler>();
+builder.Services.AddQueueConsumer(Queues.BookingReplies, "bookings");
+builder.Services.AddOutboxPublisher();
+
+// Synchronous reads from Billing over HTTP, with the standard resilience pipeline: timeout per try, retries with backoff and jitter, circuit breaker.
+// Lecturas sincrónicas a Facturación por HTTP, con el pipeline estándar de resiliencia: timeout por intento, reintentos con backoff y jitter, circuit breaker.
+builder.Services.AddOptions<BillingServiceOptions>().BindConfiguration(BillingServiceOptions.Section);
+builder.Services.AddHttpClient<BillingClient>((sp, http) =>
+    http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<BillingServiceOptions>>().Value.BaseUrl))
+    .AddStandardResilienceHandler(o =>
+    {
+        o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(2);
+        o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(8);
+        o.Retry.MaxRetryAttempts = 2;
+        o.Retry.Delay = TimeSpan.FromMilliseconds(200);
+        o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(10);
+        o.CircuitBreaker.MinimumThroughput = 4;
+        o.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(15);
+    });
 
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
@@ -172,6 +201,7 @@ using (var startup = app.Services.CreateScope())
 }
 
 app.MapFaro();
+app.MapDeadLetterAdmin(Queues.BookingReplies);
 
 await app.RunAsync().ConfigureAwait(false);
 
