@@ -15,7 +15,7 @@ jobs:
     # Las pruebas de integración levantan sus propios contenedores de SQL Server y Redis (Testcontainers, paso 7).
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet build --configuration Release
@@ -74,7 +74,7 @@ jobs:
             sleep 3
           done
           docker compose -f tools/servicebus/docker-compose.yml logs | tail -30; exit 1
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - uses: actions/setup-node@v4
