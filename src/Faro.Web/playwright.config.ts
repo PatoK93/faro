@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
 
 /**
  * End-to-end: the real browser drives the real Angular app, which calls the real .NET API (SQL Server, seeded).
@@ -26,8 +27,7 @@ export default defineConfig({
       url: 'http://localhost:8180/realms/faro/.well-known/openid-configuration',
       env: {
         KC_ADMIN_PASSWORD:
-          process.env.KC_ADMIN_PASSWORD ??
-          `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          process.env.KC_ADMIN_PASSWORD ?? `e2e-${randomBytes(16).toString('hex')}`,
       },
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
