@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/auth.guard';
 
 // Lazy-loaded features: each screen is its own chunk. / Features con carga diferida: cada pantalla es su propio chunk.
-export const routes: Routes = [
+// Every screen shows data of a tenant, so every route is behind the guard (FE-11). / Toda pantalla muestra datos de un tenant, así que toda ruta está detrás del guard (FE-11).
+const screens: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'espacios' },
   {
     path: 'espacios',
@@ -28,3 +30,5 @@ export const routes: Routes = [
   },
   { path: '**', redirectTo: 'espacios' },
 ];
+
+export const routes: Routes = [{ path: '', canActivate: [authGuard], children: screens }];

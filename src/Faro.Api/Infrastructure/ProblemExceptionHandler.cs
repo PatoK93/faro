@@ -1,3 +1,4 @@
+using Faro.Api.Security;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics;
@@ -18,6 +19,7 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
         ProblemDetails? problem = exception switch
         {
             DomainException d => FromDomain(d),
+            AccessDeniedException a => new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = "Forbidden", Detail = a.Message, Type = "urn:faro:problem:forbidden" },
             NotFoundException n => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Resource not found", Detail = n.Message, Type = "urn:faro:problem:not-found" },
             ConflictException c => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = c.Message, Type = "urn:faro:problem:conflict" },
             RequestValidationException v => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "Bad request", Detail = v.Message, Type = "urn:faro:problem:bad-request" },

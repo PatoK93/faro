@@ -50,7 +50,7 @@ public sealed class ModuleEventsTests : IDisposable
         var s = await _factory.SeedAsync(_http);
         var (id, _) = await CreateAsync(s);
 
-        (await _http.PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Changed plans" }, ApiFactory.Json)).EnsureSuccessStatusCode();
+        (await _factory.CreateMemberClient(s.Member).PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Changed plans" }, ApiFactory.Json)).EnsureSuccessStatusCode();
 
         (await _factory.Billing.InDbAsync(s.Tenant, db => db.Invoices.CountAsync())).ShouldBe(0);
         var notices = await _factory.InDbAsync(s.Tenant, db => db.Notifications.ToListAsync());

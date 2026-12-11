@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from './core/auth.service';
 
 @Component({
   selector: 'app-root',
@@ -22,8 +23,23 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           >Mis reservas</a
         >
       </nav>
+      <div class="account">
+        @if (auth.isLoggedIn()) {
+          <span data-testid="whoami">{{ auth.userName() }} · {{ auth.roles().join(', ') }}</span>
+          <button type="button" class="secondary" (click)="auth.logout()">Cerrar sesión</button>
+        } @else {
+          <button type="button" (click)="auth.login()">Ingresar</button>
+        }
+      </div>
     </header>
+    @if (auth.isLoggedIn() && !auth.tenantId()) {
+      <p class="alert" role="alert" data-testid="no-tenant">
+        Tu cuenta no tiene un tenant asignado. Pedile a un administrador que la configure.
+      </p>
+    }
     <main id="main" tabindex="-1"><router-outlet /></main>
   `,
 })
-export class App {}
+export class App {
+  protected readonly auth = inject(AuthService);
+}

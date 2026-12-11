@@ -68,6 +68,7 @@ internal sealed class BillingFactory(IMessageTransport transport, string sqlServ
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Billing"] = ConnectionString,
+            ["ServiceAuth:Key"] = ApiFactory.ServiceKeyForTests,
             ["Messaging:Transport"] = "InMemory",
             ["Messaging:OutboxPollMilliseconds"] = "20",
             ["Messaging:MaxDeliveryCount"] = "5",

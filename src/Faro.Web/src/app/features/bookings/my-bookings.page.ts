@@ -6,9 +6,12 @@ import {
   BookingResponse,
   BookingStatus,
   FaroApiClient,
+  OperatorReason,
+  OperatorReason2,
   PaymentStatus,
   RefundResponse,
 } from '../../api/faro-api.generated';
+import { AuthService } from '../../core/auth.service';
 import { Catalog } from '../../core/catalog';
 import { Session } from '../../core/session';
 import { MoneyPipe, ZonedPipe } from '../../shared/format';
@@ -38,7 +41,7 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
   selector: 'app-my-bookings-page',
   imports: [FormField, MoneyPipe, ZonedPipe, ProblemAlert],
   template: `
-    <h1>Mis reservas</h1>
+    <h1>{{ staff() ? 'Reservas del tenant' : 'Mis reservas' }}</h1>
     <form class="filters" (submit)="$event.preventDefault()" aria-label="Filtros de reservas">
       <label>
         Estado
@@ -66,7 +69,7 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
       @if (items().length === 0) {
         <p>No tenés reservas con esos filtros.</p>
       } @else {
-        <table aria-label="Mis reservas">
+        <table [attr.aria-label]="staff() ? 'Reservas del tenant' : 'Mis reservas'">
           <thead>
             <tr>
               <th scope="col">Espacio</th>
@@ -95,6 +98,12 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
                   @if (b.status === pending && b.paymentStatus === none) {
                     <button type="button" (click)="confirm(b)">
                       Confirmar {{ catalog.spaceName(b.spaceId) }}
+                    </button>
+                  }
+                  <!-- FE-13: staff actions appear only with the Operator or TenantAdmin role. / FE-13: las acciones del personal aparecen solo con el rol Operator o TenantAdmin. -->
+                  @if (staff() && b.status === confirmed) {
+                    <button type="button" (click)="checkIn(b)">
+                      Check-in {{ catalog.spaceName(b.spaceId) }}
                     </button>
                   }
                   @if (b.status === pending || b.status === confirmed) {
@@ -130,6 +139,15 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
             Motivo
             <input type="text" [formField]="cancelForm.reason" />
           </label>
+          @if (staff()) {
+            <label>
+              Motivo del operador
+              <select [formField]="cancelForm.operatorReason">
+                <option [value]="maintenance">Mantenimiento</option>
+                <option [value]="forceMajeure">Fuerza mayor</option>
+              </select>
+            </label>
+          }
           @for (e of cancelForm.reason().errors(); track e.kind) {
             <p class="field-error" role="alert">{{ e.message }}</p>
           }
@@ -147,6 +165,9 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
 export class MyBookingsPage {
   private readonly api = inject(FaroApiClient);
   private readonly session = inject(Session);
+  protected readonly staff = inject(AuthService).isStaff;
+  protected readonly maintenance = OperatorReason.Maintenance;
+  protected readonly forceMajeure = OperatorReason.ForceMajeure;
   protected readonly catalog = inject(Catalog);
 
   protected readonly statuses = Object.values(BookingStatus);
@@ -180,7 +201,10 @@ export class MyBookingsPage {
   protected readonly error = signal<unknown>(null);
   protected readonly busy = signal(false);
 
-  private readonly cancelModel = signal({ reason: '' });
+  private readonly cancelModel = signal({
+    reason: '',
+    operatorReason: OperatorReason.Maintenance as string,
+  });
   protected readonly cancelForm = form(this.cancelModel, (p) => {
     required(p.reason, { message: 'Contanos el motivo de la cancelación' });
   });
@@ -212,16 +236,27 @@ export class MyBookingsPage {
     });
   }
 
+  protected async checkIn(b: BookingResponse): Promise<void> {
+    await this.run(async () => {
+      await firstValueFrom(this.api.checkInBooking(this.session.tenantId, b.id));
+      this.notice.set('Check-in registrado.');
+    });
+  }
+
   protected async startCancel(b: BookingResponse): Promise<void> {
     this.notice.set(null);
     this.error.set(null);
     this.refund.set(null);
-    this.cancelModel.set({ reason: '' });
+    this.cancelModel.set({ reason: '', operatorReason: OperatorReason.Maintenance });
     this.cancelling.set(b);
     try {
       this.refund.set(
         await firstValueFrom(
-          this.api.previewRefund(this.session.tenantId, b.id, undefined, undefined),
+          this.api.previewRefund(
+            this.session.tenantId,
+            b.id,
+            this.staff() ? OperatorReason.Maintenance : undefined,
+          ),
         ),
       );
     } catch (e) {
@@ -236,6 +271,10 @@ export class MyBookingsPage {
         const done = await firstValueFrom(
           this.api.cancelBooking(this.session.tenantId, b.id, {
             reason: this.cancelModel().reason.trim(),
+            // Who cancels comes from the token; staff add why (BR-33). The cast is NSwag's quirk with a nullable enum reference. / Quién cancela sale del token; el personal agrega por qué (BR-33). El cast es una rareza de NSwag con una referencia a enum anulable.
+            operatorReason: this.staff()
+              ? (this.cancelModel().operatorReason as unknown as OperatorReason2)
+              : undefined,
           }),
         );
         this.cancelling.set(null);

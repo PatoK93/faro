@@ -35,7 +35,7 @@ public sealed class CancellationApiTests : IDisposable
         var s = await _factory.SeedAsync(_http);
         var id = await ConfirmedBoothAsync(s, s.Member);
 
-        var response = await _http.PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Viaje" }, ApiFactory.Json);
+        var response = await _factory.CreateMemberClient(s.Member).PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Viaje" }, ApiFactory.Json);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -51,7 +51,7 @@ public sealed class CancellationApiTests : IDisposable
         var id = await ConfirmedBoothAsync(s, s.Member);
         _factory.Clock.Advance(TimeSpan.FromHours(15)); // 10 h before the start
 
-        var preview = await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}/refund-preview");
+        var preview = await _factory.CreateMemberClient(s.Member).GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}/refund-preview");
 
         preview.GetProperty("rate").GetDecimal().ShouldBe(0.5m);
         preview.GetProperty("amount").GetDecimal().ShouldBe(580.80m);
@@ -65,10 +65,10 @@ public sealed class CancellationApiTests : IDisposable
         var id = await ConfirmedBoothAsync(s, s.Member);
         _factory.Clock.Advance(TimeSpan.FromHours(24)); // 1 h before the start
 
-        var missing = await _http.PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Obra", initiator = "Operator" }, ApiFactory.Json);
+        var missing = await _factory.CreateOperatorClient().PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Obra" }, ApiFactory.Json);
         missing.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
-        var ok = await _http.PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Obra", initiator = "Operator", operatorReason = "Maintenance" }, ApiFactory.Json);
+        var ok = await _factory.CreateOperatorClient().PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Obra", operatorReason = "Maintenance" }, ApiFactory.Json);
         ok.StatusCode.ShouldBe(HttpStatusCode.OK);
         var refund = (await ok.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refund");
         refund.GetProperty("rule").GetString().ShouldBe("BR-33");
@@ -84,7 +84,7 @@ public sealed class CancellationApiTests : IDisposable
         var id = await ConfirmedBoothAsync(s, member.Id);
         _factory.Clock.Advance(TimeSpan.FromHours(20)); // 5 h before the start
 
-        var preview = await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}/refund-preview");
+        var preview = await _factory.CreateMemberClient(member.Id).GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}/refund-preview");
 
         preview.GetProperty("rule").GetString().ShouldBe("BR-32");
         preview.GetProperty("amount").GetDecimal().ShouldBe(1161.60m);
@@ -102,7 +102,7 @@ public sealed class CancellationApiTests : IDisposable
             .StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var id = await ConfirmedBoothAsync(s, s.Member); // 25 h of notice: now in the partial tier
-        var preview = await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}/refund-preview");
+        var preview = await _factory.CreateMemberClient(s.Member).GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}/refund-preview");
         preview.GetProperty("amount").GetDecimal().ShouldBe(348.48m);
     }
 

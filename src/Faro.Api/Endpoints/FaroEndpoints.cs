@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Asp.Versioning;
 using Faro.Api.Contracts;
 using Faro.Api.Infrastructure;
+using Faro.Api.Security;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,16 +19,16 @@ internal static class FaroEndpoints
         {
             var t = await mediator.Send(new CreateTenantCommand(r.Name, r.Currency, r.VatRate, r.CleaningBufferMinutes), ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/tenants/{t.Id}", t.ToResponse());
-        }).WithName("CreateTenant").WithSummary("Create a tenant / Crear un tenant");
+        }).RequireAuthorization(FaroPolicies.Platform).WithName("CreateTenant").WithSummary("Create a tenant / Crear un tenant");
 
         v1.MapGet("/{tenantId:guid}", async (Guid tenantId, ISender mediator, CancellationToken ct) => TypedResults.Ok((await mediator.Send(new GetTenantQuery(tenantId), ct).ConfigureAwait(false)).ToResponse()))
-            .WithName("GetTenant");
+            .RequireAuthorization(FaroPolicies.Tenant).WithName("GetTenant");
 
         v1.MapPost("/{tenantId:guid}/locations", async (Guid tenantId, CreateLocationRequest r, ISender mediator, CancellationToken ct) =>
         {
             var l = await mediator.Send(new AddLocationCommand(tenantId, r.Name, r.Address, r.TimeZone, r.OpenDays, r.Open, r.Close), ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/locations/{l.Id}", l.ToResponse());
-        }).WithName("AddLocation");
+        }).RequireAuthorization(FaroPolicies.Admin).WithName("AddLocation");
 
         var locations = v1.MapGroup("/{tenantId:guid}/locations");
 
@@ -35,33 +36,33 @@ internal static class FaroEndpoints
         {
             var (items, total) = await mediator.Send(new ListLocationsQuery(tenantId, includeInactive, page, pageSize), ct).ConfigureAwait(false);
             return TypedResults.Ok(new PagedResult<LocationResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
-        }).WithName("ListLocations");
+        }).RequireAuthorization(FaroPolicies.Tenant).WithName("ListLocations");
 
         locations.MapGet("/{locationId:guid}", async (Guid tenantId, Guid locationId, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new GetLocationQuery(tenantId, locationId), ct).ConfigureAwait(false)).ToResponse())).WithName("GetLocation");
+            TypedResults.Ok((await mediator.Send(new GetLocationQuery(tenantId, locationId), ct).ConfigureAwait(false)).ToResponse())).RequireAuthorization(FaroPolicies.Tenant).WithName("GetLocation");
 
         locations.MapPut("/{locationId:guid}", async (Guid tenantId, Guid locationId, UpdateLocationRequest r, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new UpdateLocationCommand(tenantId, locationId, r.Name, r.Address, r.OpenDays, r.Open, r.Close), ct).ConfigureAwait(false)).ToResponse())).WithName("UpdateLocation");
+            TypedResults.Ok((await mediator.Send(new UpdateLocationCommand(tenantId, locationId, r.Name, r.Address, r.OpenDays, r.Open, r.Close), ct).ConfigureAwait(false)).ToResponse())).RequireAuthorization(FaroPolicies.Admin).WithName("UpdateLocation");
 
         locations.MapDelete("/{locationId:guid}", async (Guid tenantId, Guid locationId, ISender mediator, CancellationToken ct) =>
         {
             await mediator.Send(new DeactivateLocationCommand(tenantId, locationId), ct).ConfigureAwait(false);
             return TypedResults.NoContent();
-        }).WithName("DeactivateLocation").WithSummary("Logical delete / Baja lógica");
+        }).RequireAuthorization(FaroPolicies.Admin).WithName("DeactivateLocation").WithSummary("Logical delete / Baja lógica");
 
         var spaces = v1.MapGroup("/{tenantId:guid}/spaces");
 
         spaces.MapGet("/{spaceId:guid}", async (Guid tenantId, Guid spaceId, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new GetSpaceQuery(tenantId, spaceId), ct).ConfigureAwait(false)).ToResponse())).WithName("GetSpace");
+            TypedResults.Ok((await mediator.Send(new GetSpaceQuery(tenantId, spaceId), ct).ConfigureAwait(false)).ToResponse())).RequireAuthorization(FaroPolicies.Tenant).WithName("GetSpace");
 
         spaces.MapPut("/{spaceId:guid}", async (Guid tenantId, Guid spaceId, UpdateSpaceRequest r, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new UpdateSpaceCommand(tenantId, spaceId, r.Name, r.Capacity, r.HourlyRate, r.Attributes), ct).ConfigureAwait(false)).ToResponse())).WithName("UpdateSpace");
+            TypedResults.Ok((await mediator.Send(new UpdateSpaceCommand(tenantId, spaceId, r.Name, r.Capacity, r.HourlyRate, r.Attributes), ct).ConfigureAwait(false)).ToResponse())).RequireAuthorization(FaroPolicies.Admin).WithName("UpdateSpace");
 
         spaces.MapDelete("/{spaceId:guid}", async (Guid tenantId, Guid spaceId, ISender mediator, CancellationToken ct) =>
         {
             await mediator.Send(new DeactivateSpaceCommand(tenantId, spaceId), ct).ConfigureAwait(false);
             return TypedResults.NoContent();
-        }).WithName("DeactivateSpace").WithSummary("Logical delete / Baja lógica");
+        }).RequireAuthorization(FaroPolicies.Admin).WithName("DeactivateSpace").WithSummary("Logical delete / Baja lógica");
 
         v1.MapGet("/{tenantId:guid}/availability", async (
             Guid tenantId,
@@ -71,14 +72,14 @@ internal static class FaroEndpoints
             SpaceType? type,
             [Range(30, 480)] int durationMinutes = 60) =>
             TypedResults.Ok((await mediator.Send(new GetAvailabilityQuery(tenantId, spaceId, type, date, durationMinutes), ct).ConfigureAwait(false)).ToResponse()))
-            .WithName("Availability")
+            .RequireAuthorization(FaroPolicies.Tenant).WithName("Availability")
             .WithSummary("Free slots for a space or a type on a local date / Franjas libres de un espacio o tipo en una fecha local");
 
         v1.MapPost("/{tenantId:guid}/spaces", async (Guid tenantId, CreateSpaceRequest r, ISender mediator, CancellationToken ct) =>
         {
             var sp = await mediator.Send(new AddSpaceCommand(tenantId, r.LocationId, r.Name, r.Type, r.Capacity, r.HourlyRate, r.Attributes), ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/spaces/{sp.Id}", sp.ToResponse());
-        }).WithName("AddSpace");
+        }).RequireAuthorization(FaroPolicies.Admin).WithName("AddSpace");
 
         v1.MapGet("/{tenantId:guid}/spaces", async (
             Guid tenantId,
@@ -91,47 +92,53 @@ internal static class FaroEndpoints
         {
             var (items, total) = await mediator.Send(new ListSpacesQuery(tenantId, type, minCapacity, includeInactive, page, pageSize), ct).ConfigureAwait(false);
             return TypedResults.Ok(new PagedResult<SpaceResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
-        }).WithName("ListSpaces");
+        }).RequireAuthorization(FaroPolicies.Tenant).WithName("ListSpaces");
 
         v1.MapGet("/{tenantId:guid}/cancellation-policy", async (Guid tenantId, ISender mediator, CancellationToken ct) =>
             TypedResults.Ok((await mediator.Send(new GetCancellationPolicyQuery(tenantId), ct).ConfigureAwait(false)).ToResponse()))
-            .WithName("GetCancellationPolicy");
+            .RequireAuthorization(FaroPolicies.Tenant).WithName("GetCancellationPolicy");
 
         v1.MapPut("/{tenantId:guid}/cancellation-policy", async (Guid tenantId, CancellationPolicyRequest r, ISender mediator, CancellationToken ct) =>
             TypedResults.Ok((await mediator.Send(new SetCancellationPolicyCommand(tenantId, r.FullRefundBeyondHours, r.PartialRefundFromHours, r.PartialRate), ct).ConfigureAwait(false)).ToResponse()))
-            .WithName("SetCancellationPolicy")
+            .RequireAuthorization(FaroPolicies.Admin).WithName("SetCancellationPolicy")
             .WithSummary("Set the refund tiers of the tenant / Definir los tramos de reembolso del tenant");
 
         v1.MapPost("/{tenantId:guid}/plans", async (Guid tenantId, CreatePlanRequest r, ISender mediator, CancellationToken ct) =>
         {
             var p = await mediator.Send(new AddPlanCommand(tenantId, r.Name, r.MonthlyPrice, r.IncludedRoomHours, r.DiscountRate, r.FreeCancellationHours), ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/plans/{p.Id}", p.ToResponse());
-        }).WithName("AddPlan");
+        }).RequireAuthorization(FaroPolicies.Admin).WithName("AddPlan");
 
         v1.MapGet("/{tenantId:guid}/plans", async (Guid tenantId, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new ListPlansQuery(tenantId), ct).ConfigureAwait(false)).Select(p => p.ToResponse()))).WithName("ListPlans");
+            TypedResults.Ok((await mediator.Send(new ListPlansQuery(tenantId), ct).ConfigureAwait(false)).Select(p => p.ToResponse()))).RequireAuthorization(FaroPolicies.Tenant).WithName("ListPlans");
 
         v1.MapPost("/{tenantId:guid}/promo-codes", async (Guid tenantId, CreatePromoCodeRequest r, ISender mediator, CancellationToken ct) =>
         {
             var p = await mediator.Send(new AddPromoCodeCommand(tenantId, r.Code, r.DiscountRate, r.ValidFrom, r.ValidUntil, r.MaxUses), ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/promo-codes/{p.Code}", p.ToResponse());
-        }).WithName("AddPromoCode");
+        }).RequireAuthorization(FaroPolicies.Admin).WithName("AddPromoCode");
 
         v1.MapPost("/{tenantId:guid}/members/{memberId:guid}/unblock", async (Guid tenantId, Guid memberId, UnblockMemberRequest r, ISender mediator, CancellationToken ct) =>
             TypedResults.Ok((await mediator.Send(new UnblockMemberCommand(tenantId, memberId, r.Reason), ct).ConfigureAwait(false)).ToResponse()))
-            .WithName("UnblockMember")
+            .RequireAuthorization(FaroPolicies.Staff).WithName("UnblockMember")
             .WithSummary("Lift a booking block with a recorded reason / Levantar un bloqueo con motivo registrado");
 
         v1.MapPost("/{tenantId:guid}/members", async (Guid tenantId, CreateMemberRequest r, ISender mediator, CancellationToken ct) =>
         {
             var m = await mediator.Send(new AddMemberCommand(tenantId, r.Name, r.Email, r.PlanId), ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/members/{m.Id}", m.ToResponse());
-        }).WithName("AddMember");
+        }).RequireAuthorization(FaroPolicies.Admin).WithName("AddMember");
 
         var bookings = v1.MapGroup("/{tenantId:guid}/bookings");
 
-        bookings.MapPost("/", async (Guid tenantId, CreateBookingRequest r, ISender mediator, CancellationToken ct, HttpContext http, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey) =>
+        bookings.MapPost("/", async (Guid tenantId, CreateBookingRequest r, ISender mediator, CancellationToken ct, HttpContext http, CurrentUser user, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey) =>
         {
+            // A Member books only for themself; staff book for any member of the tenant (BR-60). / Un Member reserva solo para sí; el personal reserva para cualquier miembro del tenant (BR-60).
+            if (!user.IsStaff && user.MemberId != r.MemberId)
+            {
+                throw new AccessDeniedException();
+            }
+
             var (booking, replayed) = await mediator.Send(new CreateBookingCommand(tenantId, r.MemberId, r.SpaceId, r.Start, r.End, r.Attendees, r.PromoCode, idempotencyKey), ct).ConfigureAwait(false);
             if (replayed)
             {
@@ -139,11 +146,12 @@ internal static class FaroEndpoints
             }
 
             return TypedResults.Created($"/api/v1/tenants/{tenantId}/bookings/{booking.Id}", booking.ToResponse());
-        }).WithName("CreateBooking").WithSummary("Create a pending booking; optional Idempotency-Key header / Crear reserva pendiente; cabecera Idempotency-Key opcional");
+        }).RequireAuthorization(FaroPolicies.Tenant).WithName("CreateBooking").WithSummary("Create a pending booking; optional Idempotency-Key header / Crear reserva pendiente; cabecera Idempotency-Key opcional");
 
         bookings.MapGet("/", async (
             Guid tenantId,
             ISender mediator, CancellationToken ct,
+            CurrentUser user,
             Guid? memberId,
             BookingStatus? status,
             DateTimeOffset? from,
@@ -151,39 +159,70 @@ internal static class FaroEndpoints
             [Range(1, int.MaxValue)] int page = 1,
             [Range(1, 100)] int pageSize = 20) =>
         {
+            // A Member sees only their own bookings: asking for someone else's is refused, not silently ignored. / Un Member ve solo sus reservas: pedir las de otro se rechaza, no se ignora en silencio.
+            if (!user.IsStaff)
+            {
+                if (memberId is not null && memberId != user.MemberId)
+                {
+                    throw new AccessDeniedException();
+                }
+
+                memberId = user.MemberId ?? throw new AccessDeniedException();
+            }
+
             var (items, total) = await mediator.Send(new ListBookingsQuery(tenantId, memberId, status, from, to, page, pageSize), ct).ConfigureAwait(false);
             return TypedResults.Ok(new PagedResult<BookingResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
-        }).WithName("ListBookings");
+        }).RequireAuthorization(FaroPolicies.Tenant).WithName("ListBookings");
 
-        bookings.MapGet("/{bookingId:guid}", async (Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new GetBookingQuery(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse())).WithName("GetBooking");
+        bookings.MapGet("/{bookingId:guid}", async (Guid tenantId, Guid bookingId, ISender mediator, CurrentUser user, CancellationToken ct) =>
+            TypedResults.Ok((await OwnBookingAsync(tenantId, bookingId, mediator, user, ct).ConfigureAwait(false)).ToResponse())).RequireAuthorization(FaroPolicies.Tenant).WithName("GetBooking");
 
-        bookings.MapPost("/{bookingId:guid}/confirm", async (Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct) =>
-            TypedResults.Accepted(
+        bookings.MapPost("/{bookingId:guid}/confirm", async (Guid tenantId, Guid bookingId, ISender mediator, CurrentUser user, CancellationToken ct) =>
+        {
+            await OwnBookingAsync(tenantId, bookingId, mediator, user, ct).ConfigureAwait(false);
+            return TypedResults.Accepted(
                 $"/api/v1/tenants/{tenantId}/bookings/{bookingId}",
-                (await mediator.Send(new ConfirmBookingCommand(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse()))
-            .WithName("ConfirmBooking")
+                (await mediator.Send(new ConfirmBookingCommand(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse());
+        })
+            .RequireAuthorization(FaroPolicies.Tenant).WithName("ConfirmBooking")
             .WithSummary("Request confirmation: starts the payment saga, 202 while the booking is Pending and AwaitingPayment; poll the booking / Pedir la confirmación: inicia la saga de pago, 202 mientras la reserva sigue Pendiente y esperando pago; consultar la reserva");
 
-        bookings.MapGet("/{bookingId:guid}/invoice", async (Guid tenantId, Guid bookingId, ISender mediator, BillingClient billing, CancellationToken ct) =>
+        bookings.MapGet("/{bookingId:guid}/invoice", async (Guid tenantId, Guid bookingId, ISender mediator, BillingClient billing, CurrentUser user, CancellationToken ct) =>
         {
-            await mediator.Send(new GetBookingQuery(tenantId, bookingId), ct).ConfigureAwait(false); // 404 if it is not this tenant's booking / 404 si no es una reserva de este tenant
+            await OwnBookingAsync(tenantId, bookingId, mediator, user, ct).ConfigureAwait(false); // 404 if it is not this member's booking in this tenant / 404 si no es una reserva de este miembro en este tenant
             var invoice = await billing.GetInvoiceAsync(tenantId, bookingId, ct).ConfigureAwait(false) ?? throw NotFoundException.For("Invoice", bookingId);
             return TypedResults.Ok(invoice);
-        }).WithName("GetBookingInvoice").WithSummary("Invoice of a booking, read from the Billing service over HTTP / Factura de una reserva, leída del servicio de Facturación por HTTP");
+        }).RequireAuthorization(FaroPolicies.Tenant).WithName("GetBookingInvoice").WithSummary("Invoice of a booking, read from the Billing service over HTTP / Factura de una reserva, leída del servicio de Facturación por HTTP");
 
         bookings.MapPost("/{bookingId:guid}/check-in", async (Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new CheckInBookingCommand(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse())).WithName("CheckInBooking");
+            TypedResults.Ok((await mediator.Send(new CheckInBookingCommand(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse())).RequireAuthorization(FaroPolicies.Staff).WithName("CheckInBooking");
 
-        bookings.MapPost("/{bookingId:guid}/cancel", async (Guid tenantId, Guid bookingId, CancelBookingRequest r, ISender mediator, CancellationToken ct) =>
-            TypedResults.Ok((await mediator.Send(new CancelBookingCommand(tenantId, bookingId, r.Reason, Mapping.ToInitiator(r.Initiator, r.OperatorReason)), ct).ConfigureAwait(false)).ToResponse()))
-            .WithName("CancelBooking")
+        bookings.MapPost("/{bookingId:guid}/cancel", async (Guid tenantId, Guid bookingId, CancelBookingRequest r, ISender mediator, CurrentUser user, CancellationToken ct) =>
+        {
+            await OwnBookingAsync(tenantId, bookingId, mediator, user, ct).ConfigureAwait(false);
+            // Who cancels comes from the token, never from the body (UC-74, BR-62). / Quién cancela sale del token, nunca del cuerpo (UC-74, BR-62).
+            return TypedResults.Ok((await mediator.Send(new CancelBookingCommand(tenantId, bookingId, r.Reason, Mapping.ToInitiator(user.IsStaff, r.OperatorReason)), ct).ConfigureAwait(false)).ToResponse());
+        })
+            .RequireAuthorization(FaroPolicies.Tenant).WithName("CancelBooking")
             .WithSummary("Cancel and store the refund / Cancelar y guardar el reembolso");
 
         bookings.MapGet("/{bookingId:guid}/refund-preview", async (
-            Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct, CancelBy initiator = CancelBy.Member, OperatorReason? operatorReason = null) =>
-            TypedResults.Ok((await mediator.Send(new PreviewRefundQuery(tenantId, bookingId, Mapping.ToInitiator(initiator, operatorReason)), ct).ConfigureAwait(false)).ToResponse()))
-            .WithName("PreviewRefund")
+            Guid tenantId, Guid bookingId, ISender mediator, CurrentUser user, CancellationToken ct, OperatorReason? operatorReason = null) =>
+        {
+            await OwnBookingAsync(tenantId, bookingId, mediator, user, ct).ConfigureAwait(false);
+            return TypedResults.Ok((await mediator.Send(new PreviewRefundQuery(tenantId, bookingId, Mapping.ToInitiator(user.IsStaff, operatorReason)), ct).ConfigureAwait(false)).ToResponse());
+        })
+            .RequireAuthorization(FaroPolicies.Tenant).WithName("PreviewRefund")
             .WithSummary("Refund if cancelled now, without cancelling / Reembolso si se cancelara ahora, sin cancelar");
+    }
+
+    /// <summary>
+    /// The booking, if the caller may touch it: staff see any booking of the tenant; a Member only their own, and another member's booking answers 404 as if it did not exist.
+    /// La reserva, si quien llama puede tocarla: el personal ve cualquiera del tenant; un Member solo las suyas, y la reserva de otro miembro responde 404 como si no existiera.
+    /// </summary>
+    private static async Task<Booking> OwnBookingAsync(Guid tenantId, Guid bookingId, ISender mediator, CurrentUser user, CancellationToken ct)
+    {
+        var booking = await mediator.Send(new GetBookingQuery(tenantId, bookingId), ct).ConfigureAwait(false);
+        return user.IsStaff || user.MemberId == booking.MemberId.Value ? booking : throw NotFoundException.For("Booking", bookingId);
     }
 }

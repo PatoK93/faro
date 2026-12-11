@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './auth';
 
 // WCAG A/AA automated checks on every screen (the project rule: it must pass all AXE checks).
 // Chequeos automáticos WCAG A/AA en cada pantalla (regla del proyecto: tiene que pasar todos los chequeos AXE).

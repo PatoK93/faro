@@ -92,13 +92,7 @@ public sealed record CreateBookingRequest(
     [property: Range(1, 500)] int Attendees = 1,
     [property: StringLength(40)] string? PromoCode = null);
 
-/// <summary>Who cancels. Operator needs an operator reason (BR-33). Declared in the body until identity arrives in step 10. / Quién cancela. Operator exige un motivo de operador (BR-33). Se declara en el cuerpo hasta que llegue la identidad en el paso 10.</summary>
-public enum CancelBy
-{
-    Member,
-    Operator,
-}
-
+/// <summary>Why an operator cancels (BR-33). Only staff send it; who cancels comes from the token. / Por qué cancela un operador (BR-33). Solo lo manda el personal; quién cancela sale del token.</summary>
 public enum OperatorReason
 {
     Maintenance,
@@ -107,7 +101,6 @@ public enum OperatorReason
 
 public sealed record CancelBookingRequest(
     [property: Required, StringLength(200)] string Reason,
-    CancelBy Initiator = CancelBy.Member,
     OperatorReason? OperatorReason = null);
 
 public sealed record RefundResponse(decimal Rate, decimal Amount, string Rule, string Explanation);
@@ -175,11 +168,11 @@ internal static class Mapping
         new(a.Date, a.DurationMinutes, [.. a.Spaces.Select(x => x.ToResponse())]);
 
     /// <summary>Maps who cancels and why to the domain initiator; an operator needs a reason. / Traduce quién cancela y por qué al iniciador de dominio; un operador necesita motivo.</summary>
-    public static CancelInitiator ToInitiator(CancelBy initiator, OperatorReason? operatorReason) => (initiator, operatorReason) switch
+    public static CancelInitiator ToInitiator(bool isStaff, OperatorReason? operatorReason) => (isStaff, operatorReason) switch
     {
-        (CancelBy.Member, _) => CancelInitiator.Member,
-        (CancelBy.Operator, OperatorReason.Maintenance) => CancelInitiator.OperatorMaintenance,
-        (CancelBy.Operator, OperatorReason.ForceMajeure) => CancelInitiator.OperatorForceMajeure,
+        (false, _) => CancelInitiator.Member,
+        (true, OperatorReason.Maintenance) => CancelInitiator.OperatorMaintenance,
+        (true, OperatorReason.ForceMajeure) => CancelInitiator.OperatorForceMajeure,
         _ => throw new BadHttpRequestException("An operator cancellation needs operatorReason (Maintenance or ForceMajeure)."),
     };
 

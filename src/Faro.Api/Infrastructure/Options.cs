@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace Faro.Api.Infrastructure;
 
 /// <summary>
-/// Rate limit per client IP, bound from the "RateLimiting" section (options pattern).
-/// Límite de pedidos por IP de cliente, leído de la sección "RateLimiting" (patrón de opciones).
+/// Rate limit per client (token subject; IP when anonymous), bound from the "RateLimiting" section (options pattern).
+/// Límite de pedidos por cliente (sujeto del token; IP si es anónimo), leído de la sección "RateLimiting" (patrón de opciones).
 /// </summary>
 internal sealed class RateLimitOptions
 {
@@ -12,6 +12,10 @@ internal sealed class RateLimitOptions
 
     [Range(1, 100_000)]
     public int PermitLimit { get; set; } = 100;
+
+    /// <summary>Requests per window for callers with no valid token, counted by IP. / Pedidos por ventana de quienes no tienen token válido, contados por IP.</summary>
+    [Range(1, 100_000)]
+    public int AnonymousPermitLimit { get; set; } = 20;
 
     [Range(1, 3600)]
     public int WindowSeconds { get; set; } = 60;

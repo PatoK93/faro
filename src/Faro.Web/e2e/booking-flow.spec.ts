@@ -1,4 +1,5 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { loginAs, test } from './auth';
 
 /** Goes to availability for a 60-minute meeting room and picks the slot at `hour` (Buenos Aires time). / Va a disponibilidad de una sala de 60 minutos y elige la franja de `hour`. */
 async function pickSlot(page: Page, room: string, hour: string) {
@@ -100,7 +101,7 @@ test.describe('UC-22 and UC-23: book, confirm and cancel', () => {
     await pickSlot(page, 'Room B', '14');
     const url = page.url();
     const other = await (await browser.newContext()).newPage();
-    await other.goto(url);
+    await loginAs(other, 'ana', url);
 
     await page.getByRole('button', { name: 'Reservar' }).click();
     await expect(page.getByRole('heading', { name: 'Reserva pendiente' })).toBeVisible();
@@ -139,7 +140,7 @@ test.describe('FE-02: time zone', () => {
   }) => {
     const context = await browser.newContext({ timezoneId: 'Asia/Tokyo', locale: 'en-US' });
     const page = await context.newPage();
-    await page.goto('http://localhost:4200/disponibilidad');
+    await loginAs(page, 'ana', '/disponibilidad');
     // Opening hours are 08:00 to 20:00 in Buenos Aires: the first slot is still 08:00 for a browser in Tokyo.
     await expect(
       page.getByRole('region', { name: 'Franjas de Room A' }).getByRole('link').first(),

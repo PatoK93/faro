@@ -153,7 +153,7 @@ public sealed class PaymentSagaTests : IDisposable
         var (s, id) = await BookAsync(100.00m);
         await _factory.Billing.Consumer.StopAsync(CancellationToken.None); // Billing is down: the command waits / Facturación está caída: el comando espera
         (await _http.PostAsync($"{s.Url}/bookings/{id}/confirm", null)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        (await _http.PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Changed plans" }, ApiFactory.Json)).EnsureSuccessStatusCode();
+        (await _factory.CreateMemberClient(s.Member).PostAsJsonAsync($"{s.Url}/bookings/{id}/cancel", new { reason = "Changed plans" }, ApiFactory.Json)).EnsureSuccessStatusCode();
         var key = await KeyAsync(s, id);
 
         await _factory.Billing.Consumer.StartAsync(CancellationToken.None); // it charges a booking that no longer exists as such / cobra una reserva que ya no existe como tal

@@ -20,6 +20,19 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
+      // Keycloak, the identity provider (step 10, tools/keycloak/docker-compose.yml). The admin password is made up per run and never stored.
+      // Keycloak, el proveedor de identidad (paso 10, tools/keycloak/docker-compose.yml). La contraseña de admin se inventa por corrida y nunca se guarda.
+      command: 'docker compose -f ../../tools/keycloak/docker-compose.yml up',
+      url: 'http://localhost:8180/realms/faro/.well-known/openid-configuration',
+      env: {
+        KC_ADMIN_PASSWORD:
+          process.env.KC_ADMIN_PASSWORD ??
+          `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      },
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+    },
+    {
       // Billing is its own process (step 9): the API only asks it to charge through the Service Bus emulator (tools/servicebus/docker-compose.yml).
       // Facturación es su propio proceso (paso 9): la API solo le pide cobrar a través del emulador de Service Bus (tools/servicebus/docker-compose.yml).
       command:

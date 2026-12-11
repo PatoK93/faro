@@ -1,7 +1,10 @@
-// Dev settings: API on localhost, ids of the synthetic tenant loaded by the API seed (fictional data).
-// Config de desarrollo: API en localhost, ids del tenant sintético que carga la semilla de la API (datos ficticios).
+// Dev settings: API on localhost and the local Keycloak (tools/keycloak/docker-compose.yml); the realm's synthetic users carry the seeded tenant and member ids.
+// Config de desarrollo: API en localhost y el Keycloak local (tools/keycloak/docker-compose.yml); los usuarios sintéticos del realm llevan los ids del tenant y miembro de la semilla.
 export const environment = {
   apiBaseUrl: 'http://localhost:5080',
-  tenantId: '11111111-1111-4111-8111-111111111111',
-  memberId: '22222222-2222-4222-8222-222222222222',
+  oidc: {
+    issuer: 'http://localhost:8180/realms/faro',
+    clientId: 'faro-web',
+    requireHttps: false,
+  },
 };
