@@ -137,12 +137,19 @@ public sealed class ServiceBusTransport(ServiceBusClient client) : IMessageTrans
             {
                 await processor.StopProcessingAsync(limit.Token).ConfigureAwait(false);
             }
-            catch (Exception e) when (e is OperationCanceledException or TimeoutException)
+            catch (Exception e) when (e is OperationCanceledException or TimeoutException or ServiceBusException)
             {
                 // fall through to dispose / seguir a liberar
             }
 
-            await processor.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await processor.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is TimeoutException or ServiceBusException or OperationCanceledException)
+            {
+                // closing the link drains it too; a slow broker must not fail the shutdown / cerrar el enlace también lo drena; un broker lento no debe romper el apagado
+            }
         }
     }
 }
