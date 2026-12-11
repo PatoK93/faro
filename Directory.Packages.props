@@ -24,7 +24,7 @@
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.ServiceBus" Version="4.17.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!-- Transitive pin: GHSA-jhxf-6qff-p2jg (DoS) fixed in 10.0.16. / Pin transitivo: GHSA-jhxf-6qff-p2jg (DoS) corregido en 10.0.16. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Testcontainers.Keycloak" Version="4.17.0" />
