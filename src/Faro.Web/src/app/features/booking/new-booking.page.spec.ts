@@ -32,6 +32,15 @@ describe('NewBookingPage (UC-22)', () => {
     await settle(f, ctrl, replies);
   };
 
+  const reserve = async (f: Awaited<ReturnType<typeof create>>) => {
+    el(f).querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    f.detectChanges();
+    ctrl
+      .expectOne((r) => r.method === 'POST' && r.url === `${base}/bookings`)
+      .flush(asBlob(booking()), { status: 201, statusText: 'Created' });
+    await settle(f, ctrl, {});
+  };
+
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [NewBookingPage], providers: testProviders() });
     ctrl = TestBed.inject(HttpTestingController);
@@ -64,9 +73,42 @@ describe('NewBookingPage (UC-22)', () => {
     expect(el(f).querySelector('[data-testid="total"]')?.textContent).toContain('6.050');
     expect(el(f).textContent).toContain('pendiente');
 
-    await click(f, 'Confirmar reserva', { 'POST /confirm': booking({ status: 'Confirmed' }) });
+    await click(f, 'Confirmar reserva', {
+      'POST /confirm': booking({ paymentStatus: 'AwaitingPayment' }),
+      'GET /bookings/b1': booking({
+        status: 'Confirmed',
+        paymentStatus: 'Paid',
+        invoiceNumber: 'A-0001',
+      }),
+    });
     expect(el(f).textContent).toContain('confirmada');
+    expect(el(f).querySelector('[data-testid="invoice"]')?.textContent).toContain('A-0001');
     expect(el(f).textContent).toContain('Ir a Mis reservas');
+  });
+
+  it('FE-08: a rejected payment shows the booking cancelled and says why', async () => {
+    const f = await create();
+    await reserve(f);
+    await click(f, 'Confirmar reserva', {
+      'POST /confirm': booking({ paymentStatus: 'AwaitingPayment' }),
+      'GET /bookings/b1': booking({ status: 'Cancelled', paymentStatus: 'Rejected' }),
+    });
+    expect(el(f).querySelector('[data-testid="payment-failed"]')?.textContent).toContain(
+      'rechazado',
+    );
+    expect(el(f).textContent).toContain('cancelada');
+    expect(el(f).textContent).not.toContain('Confirmar reserva');
+  });
+
+  it('FE-08: keeps polling while the payment is processing and then gives up with a notice', async () => {
+    const f = await create();
+    await reserve(f);
+    await click(f, 'Confirmar reserva', {
+      'POST /confirm': booking({ paymentStatus: 'AwaitingPayment' }),
+      'GET /bookings/b1': booking({ paymentStatus: 'AwaitingPayment' }),
+    });
+    expect(el(f).querySelector('[data-testid="paying"]')).not.toBeNull();
+    expect(el(f).querySelector('[data-testid="still-waiting"]')).not.toBeNull();
   });
 
   it('shows the API business error with its stable code', async () => {

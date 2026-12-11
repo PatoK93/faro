@@ -24,8 +24,15 @@ jobs:
         run: dotnet ef migrations has-pending-model-changes --project src/Faro.Api --no-build --configuration Release
         env:
           ConnectionStrings__Faro: Server=localhost;Database=FaroCi;TrustServerCertificate=true
+      - name: Billing service has no pending model changes / Facturación sin cambios de modelo pendientes (NFR-14)
+        run: dotnet ef migrations has-pending-model-changes --project services/Faro.Billing.Service --context BillingDbContext --no-build --configuration Release
+        env:
+          ConnectionStrings__Billing: Server=localhost;Database=FaroBillingCi;TrustServerCertificate=true
       - name: Unit, architecture and integration tests / Pruebas unitarias, de arquitectura e integración
         run: dotnet test --configuration Release --no-build
+        env:
+          # Real-broker tests: Testcontainers starts the Service Bus emulator (free, destroyed after). / Pruebas con broker real: Testcontainers levanta el emulador (gratis, se destruye).
+          FARO_TEST_REAL_BROKER: "1"
       - name: Domain coverage at least 80% / Cobertura de dominio al menos 80% (NFR-03)
         run: pwsh tools/check-coverage.ps1 -Threshold 80
 
@@ -55,6 +62,18 @@ jobs:
             sleep 3
           done
           docker logs sql | tail -20; exit 1
+      - name: Service Bus emulator with a random per-run password / Emulador de Service Bus con clave aleatoria por corrida
+        # The Microsoft emulator EULA was accepted by the project owner (2026-12-10). / El EULA del emulador de Microsoft lo aceptó el dueño del proyecto (2026-12-10).
+        working-directory: .
+        run: |
+          export ACCEPT_EULA=Y SB_SQL_PASSWORD="Aa1-$(openssl rand -hex 16)"
+          echo "::add-mask::$SB_SQL_PASSWORD"
+          docker compose -f tools/servicebus/docker-compose.yml up -d
+          for i in $(seq 1 60); do
+            docker compose -f tools/servicebus/docker-compose.yml logs servicebus 2>&1 | grep -q "Emulator Service is Successfully Up" && exit 0
+            sleep 3
+          done
+          docker compose -f tools/servicebus/docker-compose.yml logs | tail -30; exit 1
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json

@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { PAYMENT_POLL_MAX, PAYMENT_POLL_MS } from '../shared/payment';
 import { API_BASE_URL } from '../api/faro-api.generated';
 import { authInterceptor } from '../core/auth.interceptor';
 import { problemInterceptor } from '../core/problem.interceptor';
@@ -8,6 +9,8 @@ import { environment } from '../../environments/environment';
 
 /** Real generated client + real interceptors; only the network is replaced. / Cliente generado e interceptores reales; solo se reemplaza la red. */
 export const testProviders = () => [
+  { provide: PAYMENT_POLL_MS, useValue: 0 },
+  { provide: PAYMENT_POLL_MAX, useValue: 2 },
   provideRouter([]),
   provideHttpClient(withInterceptors([authInterceptor, problemInterceptor])),
   provideHttpClientTesting(),
@@ -44,6 +47,8 @@ export const booking = (over: object = {}) => ({
   end: '2026-12-08T11:00:00-03:00',
   attendees: 1,
   status: 'Pending',
+  paymentStatus: 'None',
+  invoiceNumber: undefined,
   createdAt: '2026-12-07T12:00:00Z',
   expiresAt: '2026-12-07T12:15:00Z',
   price,

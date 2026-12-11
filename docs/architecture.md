@@ -2,8 +2,8 @@
 
 Status: current
 
-**EN:** Diagrams for step 8 (v0.8). Decisions and discarded alternatives: ADR-003 to ADR-006. Mermaid renders on GitHub.
-**ES:** Diagramas del paso 8 (v0.8). Decisiones y alternativas descartadas: ADR-003 a ADR-006. Mermaid se ve en GitHub.
+**EN:** Diagrams updated for step 9 (v0.9): Billing is now its own service. Decisions and discarded alternatives: ADR-003 to ADR-010. Mermaid renders on GitHub.
+**ES:** Diagramas actualizados al paso 9 (v0.9): Facturación ahora es un servicio aparte. Decisiones y alternativas descartadas: ADR-003 a ADR-010. Mermaid se ve en GitHub.
 
 ## 1. Context (C4 level 1) / Contexto (C4 nivel 1)
 
@@ -14,29 +14,45 @@ flowchart LR
     faro["Faro<br/>multi-tenant coworking SaaS"]
     sql[("SQL Server")]
     redis[("Redis<br/>availability cache")]
+    bus["Azure Service Bus<br/>(emulator in dev)"]
+    pay["Payment provider<br/>(simulated, BR-53)"]
     member --> faro
     staff --> faro
     faro --> sql
     faro --> redis
+    faro --> bus
+    faro --> pay
 ```
 
-**EN:** No external system is called yet (payments, email and fiscal integrations arrive from v0.9).
-**ES:** Todavía no se llama a ningún sistema externo (pagos, email e integraciones fiscales llegan desde v0.9).
+**EN:** The payment provider is simulated inside Billing (no real call leaves the machine). Email and fiscal integrations are still not called.
+**ES:** El proveedor de pagos se simula dentro de Facturación (ninguna llamada real sale de la máquina). Email e integraciones fiscales todavía no se llaman.
 
 ## 2. Containers (C4 level 2) / Contenedores (C4 nivel 2)
 
 ```mermaid
 flowchart LR
     web["Faro.Web<br/>Angular 22 SPA<br/>generated NSwag client"]
-    api["Faro.Api<br/>ASP.NET Core, one deployable<br/>modular monolith"]
-    sql[("SQL Server<br/>schemas: tenants, bookings,<br/>billing, notifications")]
+    api["Faro.Api<br/>ASP.NET Core<br/>modular monolith:<br/>Tenants, Bookings, Notifications"]
+    billing["Faro.Billing.Service<br/>ASP.NET Core worker + HTTP<br/>invoices, payments (ADR-007)"]
+    sql[("SQL Server FaroDb<br/>schemas: tenants, bookings,<br/>notifications, outbox/inbox")]
+    sqlb[("SQL Server FaroBilling<br/>invoices, attempts,<br/>outbox/inbox")]
     redis[("Redis<br/>availability, TTL 30 s")]
+    bus{{"Service Bus queues<br/>billing.commands<br/>bookings.replies"}}
     web -- "HTTPS /api/v1 (OpenAPI)" --> api
     api -- "EF Core" --> sql
     api -- "cache-aside" --> redis
+    api -- "outbox → ChargeBookingRequested,<br/>VoidInvoiceRequested" --> bus
+    bus -- "BookingPayment*, InvoiceVoided<br/>(inbox, idempotent)" --> api
+    bus --> billing
+    billing -- "replies via outbox" --> bus
+    billing -- "EF Core" --> sqlb
+    api -- "HTTP GET invoice<br/>timeout, retry, breaker" --> billing
 ```
 
-## 3. Components (C4 level 3): modules of Faro.Api / Componentes: módulos
+## 3. Components (C4 level 3): modules / Componentes: módulos
+
+**EN:** `Faro.Billing` is hosted by `Faro.Billing.Service`, not by `Faro.Api` (the API does not reference it, NFR-23). The diagram shows the libraries; the host line for Billing is the service.
+**ES:** `Faro.Billing` lo aloja `Faro.Billing.Service`, no `Faro.Api` (la API no la referencia, NFR-23). El diagrama muestra las bibliotecas; la línea del anfitrión de Facturación es el servicio.
 
 ```mermaid
 flowchart TB
@@ -48,13 +64,20 @@ flowchart TB
         notif["Faro.Notifications<br/>Domain + Application"]
     end
     contracts["Faro.Bookings.Contracts<br/>BookingConfirmed, BookingCancelled"]
+    bcontracts["Faro.Billing.Contracts<br/>messages and queue names"]
+    messaging["Faro.Messaging<br/>outbox, inbox, transports,<br/>dead-letter admin"]
     kernel["Faro.SharedKernel<br/>ids, TimeInterval, DomainException"]
     host --> tenants
     host --> bookings
-    host --> billing
     host --> notif
+    host --> messaging
+    host --> bcontracts
     bookings --> tenants
     bookings --> contracts
+    bookings --> bcontracts
+    bookings --> messaging
+    billing --> bcontracts
+    billing --> messaging
     billing --> contracts
     notif --> contracts
     tenants --> kernel
@@ -72,29 +95,36 @@ flowchart TB
 |---|---|---|
 | Tenants | Tenant, Location, Space, Plan, PromoCode, Member, CancellationPolicy | Upstream of Bookings (customer/supplier: Bookings reads the catalog through Tenants' public types). / Aguas arriba de Reservas. |
 | Bookings | Booking, price, refund, availability | Downstream of Tenants; publishes events (open host language: the contract project). / Aguas abajo de Tenants; publica eventos. |
-| Billing | Invoice (draft) | Conformist to Bookings' events: it copies the ids and the total, never reads Bookings. / Conformista de los eventos de Reservas. |
+| Billing | Invoice, payment attempt | Customer/supplier by messages (v0.9): it receives `ChargeBookingRequested`, replies with the outcome, never reads Bookings' data; anti-corruption by the contract project. / Cliente/proveedor por mensajes: recibe el pedido de cobro y responde el resultado, nunca lee datos de Reservas. |
 | Notifications | NotificationRecord | Conformist to Bookings' events. / Conformista de los eventos de Reservas. |
 
 **EN:** Tenants also publishes `SpaceChanged`; Bookings listens and drops cached availability (Tenants never calls Bookings).
 **ES:** Tenants también publica `SpaceChanged`; Reservas escucha y descarta la disponibilidad cacheada (Tenants nunca llama a Reservas).
 
-## 5. A request, end to end / Un pedido de punta a punta
+## 5. A request, end to end: confirm with payment (saga) / Un pedido de punta a punta: confirmar con pago (saga)
 
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant E as Endpoint (Faro.Api)
-    participant H as ConfirmBookingHandler (Bookings)
-    participant D as SQL Server
-    participant B as CreateDraftInvoice (Billing)
-    participant N as RecordNotifications (Notifications)
-    C->>E: POST /bookings/{id}/confirm
-    E->>H: Send(ConfirmBookingCommand)
-    H->>D: SERIALIZABLE tx, lock space, confirm, commit
-    H-->>B: Publish(BookingConfirmed)
-    B->>D: insert draft invoice (billing.Invoices)
-    H-->>N: Publish(BookingConfirmed)
-    N->>D: insert notice (notifications.Notifications)
-    H-->>E: Booking
-    E-->>C: 200 BookingResponse
+    participant A as Faro.Api (Bookings)
+    participant D as FaroDb
+    participant Q as Service Bus
+    participant B as Faro.Billing.Service
+    participant P as Payment provider
+    C->>A: POST /bookings/{id}/confirm
+    A->>D: tx: check rules, AwaitingPayment, Outbox(ChargeBookingRequested)
+    A-->>C: 202 Accepted
+    A->>Q: OutboxPublisher sends billing.commands
+    Q->>B: ChargeBookingRequested (at least once)
+    B->>P: charge(amount, payment key)
+    P-->>B: approved / declined / timeout
+    B->>B: tx: invoice (number if paid), Inbox, Outbox(reply)
+    B->>Q: bookings.replies
+    Q->>A: BookingPaymentApproved | Rejected | TimedOut
+    A->>D: tx: Inbox, Confirmed or Cancelled (+ BookingConfirmed for Notifications)
+    C->>A: GET /bookings/{id} (polling, FE-08)
+    A-->>C: status, paymentStatus, invoiceNumber
 ```
+
+**EN:** If the consumer dies after the provider charged and before the invoice is saved, the message returns to the queue, the same payment key goes to the provider and the same charge comes back: one charge (UC-63). A late approval for a booking that can no longer be confirmed sends `VoidInvoiceRequested` (compensation).
+**ES:** Si el consumidor muere después de que el proveedor cobró y antes de guardar la factura, el mensaje vuelve a la cola, la misma clave de pago llega al proveedor y vuelve el mismo cobro: un solo cobro (UC-63). Una aprobación tardía para una reserva que ya no se puede confirmar envía `VoidInvoiceRequested` (compensación).

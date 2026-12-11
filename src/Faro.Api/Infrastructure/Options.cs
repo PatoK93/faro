@@ -78,3 +78,11 @@ internal sealed class DatabaseOptions
 
     public bool MigrateOnStartup { get; set; }
 }
+
+/// <summary>Where the Billing service listens (UC-63). / Dónde escucha el servicio de Facturación (UC-63).</summary>
+internal sealed class BillingServiceOptions
+{
+    public const string Section = "BillingService";
+
+    public string BaseUrl { get; set; } = "http://localhost:5090/";
+}

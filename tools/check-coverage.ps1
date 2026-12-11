@@ -13,7 +13,7 @@ dotnet test --project (Join-Path $PSScriptRoot '../tests/Faro.Domain.Tests') --c
 if ($LASTEXITCODE -ne 0) { throw 'Domain tests failed / fallaron las pruebas de dominio' }
 $file = Get-ChildItem $out -Recurse -Filter coverage.cobertura.xml | Select-Object -First 1
 [xml]$xml = Get-Content $file.FullName
-$domain = '^Faro\.(Tenants|Bookings)\.Domain\.|^Faro\.SharedKernel\.(DomainException|DomainErrorCode|TimeInterval|TenantId|Currency)'
+$domain = '^Faro\.(Tenants|Bookings|Billing)\.Domain\.|^Faro\.SharedKernel\.(DomainException|DomainErrorCode|TimeInterval|TenantId|Currency)'
 $lines = $xml.coverage.packages.package.classes.class | Where-Object { $_.name -match $domain } | ForEach-Object { $_.lines.line } | Where-Object { $_ }
 $total = @($lines).Count
 $hit = @($lines | Where-Object { [int]$_.hits -gt 0 }).Count

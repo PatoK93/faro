@@ -22,5 +22,6 @@
     <ProjectReference Include="..\..\src\Faro.SharedKernel\Faro.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\Faro.Tenants\Faro.Tenants.csproj" />
     <ProjectReference Include="..\..\src\Faro.Bookings\Faro.Bookings.csproj" />
+    <ProjectReference Include="..\..\src\Faro.Billing\Faro.Billing.csproj" />
   </ItemGroup>
 </Project>

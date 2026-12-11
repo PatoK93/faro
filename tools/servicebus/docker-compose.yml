@@ -1,0 +1,31 @@
+# Azure Service Bus emulator for local runs and the real-broker tests (step 9, free, no cloud). Queues only (the Basic cloud tier has no topics): see Config.json.
+# Emulador de Azure Service Bus para corridas locales y pruebas con broker real (paso 9, gratis, sin nube). Solo colas (el plan Basic en la nube no tiene topics): ver Config.json.
+#
+# Start / Arrancar:   $env:ACCEPT_EULA = "Y"; $env:SB_SQL_PASSWORD = "<a strong password you choose>"; docker compose -f tools/servicebus/docker-compose.yml up -d
+# Stop and delete / Parar y borrar:   docker compose -f tools/servicebus/docker-compose.yml down -v
+# ACCEPT_EULA=Y means you accepted the Microsoft EULAs of the emulator and SQL Server. / ACCEPT_EULA=Y significa que aceptaste los EULA de Microsoft del emulador y de SQL Server.
+name: faro-servicebus
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?set ACCEPT_EULA=Y after reading the EULA}
+      MSSQL_SA_PASSWORD: ${SB_SQL_PASSWORD:?set SB_SQL_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 5s
+      retries: 20
+  servicebus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    depends_on:
+      sql:
+        condition: service_healthy
+    ports:
+      - "5672:5672"
+      - "5300:5300"
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?set ACCEPT_EULA=Y after reading the EULA}
+      SQL_SERVER: sql
+      MSSQL_SA_PASSWORD: ${SB_SQL_PASSWORD:?set SB_SQL_PASSWORD}
+    volumes:
+      - ./Config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro

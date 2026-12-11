@@ -13,12 +13,14 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="MediatR" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Faro.SharedKernel\Faro.SharedKernel.csproj" />
     <ProjectReference Include="..\Faro.Tenants\Faro.Tenants.csproj" />
     <ProjectReference Include="..\Faro.Bookings\Faro.Bookings.csproj" />
-    <ProjectReference Include="..\Faro.Billing\Faro.Billing.csproj" />
+    <ProjectReference Include="..\Faro.Billing.Contracts\Faro.Billing.Contracts.csproj" />
+    <ProjectReference Include="..\Faro.Messaging\Faro.Messaging.csproj" />
     <ProjectReference Include="..\Faro.Notifications\Faro.Notifications.csproj" />
   </ItemGroup>
   <ItemGroup>

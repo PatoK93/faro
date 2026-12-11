@@ -86,9 +86,10 @@ describe('MyBookingsPage (UC-23)', () => {
     const f = await open([booking()]);
     button(f, 'Confirmar Room A').click();
     await settle(f, ctrl, {
-      'POST /confirm': booking({ status: 'Confirmed' }),
+      'POST /confirm': booking({ paymentStatus: 'AwaitingPayment' }),
+      'GET /bookings/b1': booking({ status: 'Confirmed', paymentStatus: 'Paid' }),
       'GET /bookings?': {
-        items: [booking({ status: 'Confirmed' })],
+        items: [booking({ status: 'Confirmed', paymentStatus: 'Paid', invoiceNumber: 'A-0001' })],
         page: 1,
         pageSize: 100,
         total: 1,
@@ -97,5 +98,21 @@ describe('MyBookingsPage (UC-23)', () => {
     expect(el(f).querySelector('[data-testid="notice"]')?.textContent).toContain(
       'Reserva confirmada',
     );
+  });
+
+  it('FE-09: shows the payment state and the invoice number next to the booking', async () => {
+    const f = await open([
+      booking({ status: 'Confirmed', paymentStatus: 'Paid', invoiceNumber: 'A-0001' }),
+    ]);
+    const row = el(f).querySelector('[data-testid="booking-row"]')!;
+    expect(row.textContent).toContain('Pagada');
+    expect(row.querySelector('[data-testid="invoice"]')?.textContent).toContain('A-0001');
+  });
+
+  it('FE-09: a booking whose payment was rejected says so and offers no confirm button', async () => {
+    const f = await open([booking({ status: 'Cancelled', paymentStatus: 'Rejected' })]);
+    const row = el(f).querySelector('[data-testid="booking-row"]')!;
+    expect(row.textContent).toContain('Pago rechazado');
+    expect(row.textContent).not.toContain('Confirmar Room A');
   });
 });

@@ -61,7 +61,12 @@ test.describe('UC-22 and UC-23: book, confirm and cancel', () => {
     await expect(price.getByRole('row', { name: /IVA/ })).toBeVisible();
 
     await price.getByRole('button', { name: 'Confirmar reserva' }).click();
-    await expect(price.getByRole('heading', { name: 'Reserva confirmada' })).toBeVisible();
+    // The payment runs in Billing through the broker: the screen waits and shows the invoice when it is done.
+    // El pago corre en Facturación a través del broker: la pantalla espera y muestra la factura cuando termina.
+    await expect(price.getByRole('heading', { name: 'Reserva confirmada' })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(price.getByTestId('invoice')).toContainText('Factura A-');
 
     await price.getByRole('link', { name: 'Ir a Mis reservas' }).click();
     const row = page

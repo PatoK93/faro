@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Faro.Billing.Application;
-using Faro.Billing.Domain;
+using Faro.Messaging;
 using Faro.Notifications.Application;
 using Faro.Notifications.Domain;
 using Microsoft.Data.SqlClient;
@@ -19,7 +18,7 @@ namespace Faro.Api.Data;
 /// TenantId (UC-31): una consulta solo ve el tenant fijado con <see cref="UseTenant"/>, y sin tenant no ve nada
 /// (falla cerrado). El trabajo entre tenants (barredor, semilla) se salta el filtro con IgnoreQueryFilters.
 /// </summary>
-internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : DbContext(options), IBookingsDb, IBillingDb, INotificationsDb
+internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : DbContext(options), IBookingsDb, INotificationsDb
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
@@ -41,7 +40,9 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
-    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+
+    public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
 
     public DbSet<NotificationRecord> Notifications => Set<NotificationRecord>();
 
@@ -65,13 +66,14 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
         b.Properties<SpaceStatus>().HaveConversion<string>().HaveMaxLength(20);
         b.Properties<LocationStatus>().HaveConversion<string>().HaveMaxLength(20);
         b.Properties<BookingStatus>().HaveConversion<string>().HaveMaxLength(20);
-        b.Properties<InvoiceStatus>().HaveConversion<string>().HaveMaxLength(20);
+        b.Properties<PaymentStatus>().HaveConversion<string>().HaveMaxLength(20);
         b.Properties<NotificationKind>().HaveConversion<string>().HaveMaxLength(30);
     }
 
     protected override void OnModelCreating(ModelBuilder m)
     {
         ArgumentNullException.ThrowIfNull(m);
+        m.AddMessaging("bookings");
 
         m.Entity<Tenant>(e =>
         {
@@ -199,6 +201,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
             e.Property<decimal>("IncludedHours").HasComputedColumnSql("CAST(JSON_VALUE([Price], '$.includedHoursCovered') AS decimal(18,4))", stored: true);
             e.Property<byte[]>("RowVersion").IsRowVersion();
             e.Property(b => b.PromoCode).HasMaxLength(40);
+            e.Property(b => b.InvoiceNumber).HasMaxLength(30);
 
             // Serves availability (space + day) and the member overlap check; see docs/queries.md.
             // Sirve a la disponibilidad (espacio + día) y al chequeo de solapamiento del miembro; ver docs/queries.md.
@@ -216,15 +219,6 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
             e.Property(r => r.RequestJson).HasMaxLength(-1);
             e.Property(r => r.ResponseJson).HasMaxLength(-1);
             e.HasQueryFilter(r => r.TenantId == CurrentTenant);
-        });
-
-        m.Entity<Invoice>(e =>
-        {
-            e.ToTable("Invoices", "billing");
-            e.HasKey(i => i.Id);
-            e.Property(i => i.Id).ValueGeneratedNever();
-            e.HasIndex(i => new { i.TenantId, i.BookingId }).IsUnique();
-            e.HasQueryFilter(i => i.TenantId == CurrentTenant);
         });
 
         m.Entity<NotificationRecord>(e =>

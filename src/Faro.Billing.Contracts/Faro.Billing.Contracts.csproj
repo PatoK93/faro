@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Faro.Billing.Contracts</RootNamespace>
+    <AssemblyName>Faro.Billing.Contracts</AssemblyName>
+  </PropertyGroup>
+</Project>

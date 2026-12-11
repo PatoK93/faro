@@ -17,9 +17,9 @@ In scope across all releases: tenants and locations, space catalog, availability
 
 Out of scope on purpose: real payments, real tax integrations, physical access control, a native mobile app, full accounting.
 
-## Current state: roadmap step 8, modular monolith (v0.8)
+## Current state: roadmap step 9, Billing as a service with messaging (v0.9)
 
-Faro is one deployable API built from four modules, each its own project: `Faro.Tenants`, `Faro.Bookings`, `Faro.Billing` (draft invoices, skeleton) and `Faro.Notifications` (notices, skeleton), plus `Faro.SharedKernel` and `Faro.Bookings.Contracts` (events). Use cases go through MediatR; modules talk through events; `Faro.Architecture.Tests` fails the build on a forbidden reference. Diagrams: [docs/architecture.md](docs/architecture.md). Decisions: ADR-003 to ADR-006.
+Faro is one deployable API built from three modules (`Faro.Tenants`, `Faro.Bookings`, `Faro.Notifications`) plus, since v0.9, a separate Billing service (`Faro.Billing`, invoices and payments, own process and database). Until v0.8 it was four modules in one process: `Faro.Tenants`, `Faro.Bookings`, `Faro.Billing` (draft invoices, skeleton) and `Faro.Notifications` (notices, skeleton), plus `Faro.SharedKernel` and `Faro.Bookings.Contracts` (events). Use cases go through MediatR; modules talk through events; `Faro.Architecture.Tests` fails the build on a forbidden reference. Diagrams: [docs/architecture.md](docs/architecture.md). Decisions: ADR-003 to ADR-006.
 
 Each module has a pure `Domain/` folder (no database, no web layer). Together they implement the booking rules BR-01 to BR-12 plus tenant isolation (BR-40 to BR-42) and the booking lifecycle (Pending, Confirmed, CheckedIn, Completed, Expired, Cancelled, NoShow).
 
@@ -55,6 +55,28 @@ dotnet run --project src/Faro.Api          # http://localhost:5080/scalar (API r
 cd src/Faro.Web; npm install; npm start   # http://localhost:4200
 ```
 
+### Step 9: payment saga and the failure it survives / Paso 9: saga de pago y la falla que sobrevive
+
+Confirming a booking no longer confirms at once: the API answers `202`, writes a charge request to its outbox and a separate service (`services/Faro.Billing.Service`, own database `FaroBilling`) charges the simulated provider and replies through Azure Service Bus queues. The booking becomes Confirmed (with an invoice number) or Cancelled if the payment is rejected or never answers. Design: [ADR-007](docs/adr/ADR-007-billing-as-a-service.md) to [ADR-010](docs/adr/ADR-010-message-versioning-and-resilience.md), diagrams in [docs/architecture.md](docs/architecture.md).
+
+**The failure scenario / El escenario de falla.** The Billing consumer dies right after the provider charged and before the invoice is saved. The message comes back, the same payment key goes to the provider and the same charge returns: **one charge, one invoice, booking Confirmed**. Evidence (all green; `dotnet test`):
+
+| Scenario / Escenario | Test | Result / Resultado |
+|---|---|---|
+| Consumer killed after the charge / Consumidor muerto tras cobrar | `PaymentSagaTests.Killing_the_Billing_consumer_after_the_charge_converges_to_one_charge_and_a_confirmed_booking` | 1 charge |
+| Same crash, idempotency key ignored / Misma caída sin clave | `ReliabilityTests.Without_the_idempotency_key_the_same_crash_charges_twice_so_the_failure_test_detects_it` | 2 charges: the test can fail / la prueba puede fallar |
+| Response lost after charging / Respuesta perdida | `PaymentSagaTests.A_lost_response_after_the_provider_charged_...` | 1 charge |
+| Declined, no answer, late approval / Rechazo, sin respuesta, aprobación tardía | `PaymentSagaTests` | cancelled and released; refund on late approval |
+| Duplicate messages / Mensajes repetidos | `PaymentSagaTests.Duplicate_commands_are_absorbed_...` | no double effect |
+| Broker down / Broker caído | `PaymentSagaTests.With_the_broker_down_...` | accepted; goes out when it returns |
+| Dead-letter and replay / Mensajes muertos y reproceso | `ReliabilityTests` | dead-lettered after 5 deliveries; replay completes the saga |
+| Billing down / Facturación caída | `ReliabilityTests.Billing_down_gives_a_503_...` | 503 + Retry-After; circuit opens |
+| Same guarantees on the real emulator / En el emulador real | `RealBrokerTests` (opt-in) | pass |
+
+Real broker (free, local; EULA accepted by the developer): `docker compose -f tools/servicebus/docker-compose.yml up -d` with `ACCEPT_EULA=Y` and `SB_SQL_PASSWORD` set in your shell, then `FARO_TEST_SERVICEBUS="Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"` before `dotnet test`. Dead letters: `tools/dead-letters.ps1`. Fictional provider rules by cents of the amount: `.13` declined, `.14` charged but response lost, `.15` never answers.
+
+Run it all locally / Todo local: emulator (above), then `dotnet run --project services/Faro.Billing.Service` (5090), `dotnet run --project src/Faro.Api` (5080) and the front.
+
 ## Release map
 
 Each release matches a step of the learning roadmap.
@@ -69,7 +91,7 @@ Each release matches a step of the learning roadmap.
 | 6 | SQL Server, EF Core, tenant isolation, no double booking under concurrency, Redis cache |
 | 7 | Unit, integration (Testcontainers) and architecture tests, coverage gate, mutation testing (delivered, v0.7; [strategy](docs/testing-strategy.md)) |
 | 8 | Modular monolith, ADRs, C4 diagrams (delivered, v0.8; [architecture](docs/architecture.md)) |
-| 9 | Invoicing as a service, Service Bus, outbox, saga, idempotency |
+| 9 | Invoicing as a service, Service Bus, outbox, saga, idempotency (delivered, v0.9; [ADR-007 to ADR-010](docs/adr/ADR-008-payment-saga.md)) |
 | 10 | OIDC + PKCE, per-role and per-tenant permissions, threat model |
 | 11 to 14 | Containers, Azure with Bicep, full pipeline, observability and SLOs |
 | 15, 15B, 15C | AI assistant with RAG, Python services, agent with human approval and evals |
@@ -83,7 +105,9 @@ src/Faro.SharedKernel         Ids, TimeInterval, DomainException, shared excepti
 src/Faro.Tenants              Module: tenants, locations, spaces, plans, members (Domain + Application)
 src/Faro.Bookings             Module: bookings, pricing, refunds, availability (Domain + Application)
 src/Faro.Bookings.Contracts   Public events of Bookings (BookingConfirmed, BookingCancelled)
-src/Faro.Billing              Module: draft invoices (skeleton)
+src/Faro.Billing              Module library: invoices and payment handlers (hosted by services/Faro.Billing.Service)
+src/Faro.Billing.Contracts    Messages and queue names between Bookings and Billing
+src/Faro.Messaging            Outbox, inbox, Service Bus and in-memory transports, dead-letter admin
 src/Faro.Notifications        Module: notices (skeleton)
 src/Faro.Api                  Host: ASP.NET Core minimal API, EF Core mapping, migrations
 src/Faro.Web                  Angular front end (v0.5.1)
@@ -91,7 +115,8 @@ tests/Faro.Domain.Tests       xUnit v3 + Shouldly: rules of every module
 tests/Faro.Architecture.Tests Layer and module rules (NetArchTest)
 tests/Faro.Api.Tests          HTTP tests (WebApplicationFactory, Testcontainers)
 docs/                    ADRs, design notes, AI workflow
-services/                Python AI services (later)
+services/Faro.Billing.Service  Billing process: consumer, HTTP, own database, simulated provider
+tools/servicebus         Service Bus emulator (Docker) and dead-letter script (tools/dead-letters.ps1)
 ```
 
 ## Requirements
@@ -104,7 +129,7 @@ Mandatory for every session, human or AI (full text in `AGENTS.md`): bilingual d
 
 ## Resumen en español
 
-Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: monolito modular (paso 8, v0.8): cuatro módulos (Tenants, Reservas, Facturación y Notificaciones, estos dos como esqueleto) que se comunican por eventos, casos de uso con MediatR y fronteras verificadas por tests de arquitectura (`docs/architecture.md`, ADR-003 a ADR-006); API REST con OpenAPI, validación, Problem Details, versionado, rate limiting e idempotencia sobre SQL Server y Redis. Convenciones y diagrama del recorrido de una request en `docs/api-guidelines.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
+Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: Facturación como servicio con mensajería (paso 9, v0.9): confirmar una reserva dispara una saga de pago (outbox, Azure Service Bus, inbox, idempotencia, mensajes muertos con reproceso) y sobrevive a matar al consumidor tras cobrar con un solo cobro. Antes, monolito modular (paso 8, v0.8): cuatro módulos (Tenants, Reservas, Facturación y Notificaciones, estos dos como esqueleto) que se comunican por eventos, casos de uso con MediatR y fronteras verificadas por tests de arquitectura (`docs/architecture.md`, ADR-003 a ADR-006); API REST con OpenAPI, validación, Problem Details, versionado, rate limiting e idempotencia sobre SQL Server y Redis. Convenciones y diagrama del recorrido de una request en `docs/api-guidelines.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
 
 Premisas obligatorias para toda sesión (texto completo en `AGENTS.md`): documentación en inglés y español; spec y código consistentes; accesos por `access.local.md` (ignorado por git) y login de cada CLI; rama y pull request para cada cambio; el trabajo repetitivo se convierte en skills versionados (`.claude/skills/`, `docs/skills.md`); lo viejo se marca (`Status:`, `DEPRECATED`) y se indexa en `docs/INDEX.md`.
 

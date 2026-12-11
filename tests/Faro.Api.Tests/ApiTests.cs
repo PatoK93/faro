@@ -32,10 +32,12 @@ public sealed class ApiTests : IDisposable
 
         var id = booking.GetProperty("id").GetString();
         var confirmed = await _http.PostAsync($"{s.Url}/bookings/{id}/confirm", null);
-        confirmed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        confirmed.StatusCode.ShouldBe(HttpStatusCode.Accepted); // the saga runs: the booking stays Pending until the payment is approved / la saga corre: la reserva sigue Pendiente hasta que se aprueba el pago
 
-        var read = await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}");
+        var read = await ApiFactory.WaitForAsync(_http, $"{s.Url}/bookings/{id}", b => b.GetProperty("status").GetString() != "Pending");
         read.GetProperty("status").GetString().ShouldBe("Confirmed");
+        read.GetProperty("paymentStatus").GetString().ShouldBe("Paid");
+        read.GetProperty("invoiceNumber").GetString().ShouldNotBeNullOrEmpty();
     }
 
     [Fact]
@@ -193,7 +195,7 @@ public sealed class ApiTests : IDisposable
         var s = await _factory.SeedAsync(_http);
         var created = await _http.PostAsJsonAsync($"{s.Url}/bookings", ApiFactory.Booking(s, s.Room, s.Member, 10), ApiFactory.Json);
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
-        (await _http.PostAsync($"{s.Url}/bookings/{id}/confirm", null)).EnsureSuccessStatusCode();
+        await ApiFactory.ConfirmAsync(_http, s.Url, Guid.Parse(id!));
 
         // Booking starts Tuesday 10:00 local (13:00 UTC); the window closes 30 minutes later.
         _factory.Clock.Advance(TimeSpan.FromHours(25) + TimeSpan.FromMinutes(31));

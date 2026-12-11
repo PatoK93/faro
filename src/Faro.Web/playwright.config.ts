@@ -20,6 +20,22 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
+      // Billing is its own process (step 9): the API only asks it to charge through the Service Bus emulator (tools/servicebus/docker-compose.yml).
+      // Facturación es su propio proceso (paso 9): la API solo le pide cobrar a través del emulador de Service Bus (tools/servicebus/docker-compose.yml).
+      command:
+        'dotnet run --project ../../services/Faro.Billing.Service --no-launch-profile --urls http://localhost:5090',
+      url: 'http://localhost:5090/health',
+      env: {
+        ASPNETCORE_ENVIRONMENT: 'Development',
+        ConnectionStrings__Billing: `${process.env.FARO_E2E_SQL ?? 'Server=localhost;Integrated Security=true;TrustServerCertificate=true'};Database=FaroBillingE2E_${Date.now()}`,
+        ...(process.env.FARO_E2E_SERVICEBUS
+          ? { Messaging__ServiceBusConnectionString: process.env.FARO_E2E_SERVICEBUS }
+          : {}),
+      },
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
       command: 'dotnet run --project ../Faro.Api --no-launch-profile --urls http://localhost:5080',
       url: 'http://localhost:5080/openapi/v1.json',
       env: {
@@ -28,8 +44,12 @@ export default defineConfig({
         // A fresh database per run (the API migrates and seeds it at startup), so runs never see each other's bookings.
         // Una base nueva por corrida (la API la migra y siembra al arrancar): las corridas no ven reservas de otras.
         ConnectionStrings__Faro: `${process.env.FARO_E2E_SQL ?? 'Server=localhost;Integrated Security=true;TrustServerCertificate=true'};Database=FaroE2E_${Date.now()}`,
+        ...(process.env.FARO_E2E_SERVICEBUS
+          ? { Messaging__ServiceBusConnectionString: process.env.FARO_E2E_SERVICEBUS }
+          : {}),
         Redis__Enabled: 'true',
-        Redis__ConnectionString: process.env.FARO_E2E_REDIS ?? '127.0.0.1:6379,abortConnect=false,connectTimeout=3000',
+        Redis__ConnectionString:
+          process.env.FARO_E2E_REDIS ?? '127.0.0.1:6379,abortConnect=false,connectTimeout=3000',
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

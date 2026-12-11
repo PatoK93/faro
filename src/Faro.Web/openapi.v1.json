@@ -1969,7 +1969,89 @@
         "tags": [
           "Faro.Api"
         ],
+        "summary": "Request confirmation: starts the payment saga, 202 while the booking is Pending and AwaitingPayment; poll the booking / Pedir la confirmación: inicia la saga de pago, 202 mientras la reserva sigue Pendiente y esperando pago; consultar la reserva",
         "operationId": "ConfirmBooking",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/bookings/{bookingId}/invoice": {
+      "get": {
+        "tags": [
+          "Faro.Api"
+        ],
+        "summary": "Invoice of a booking, read from the Billing service over HTTP / Factura de una reserva, leída del servicio de Facturación por HTTP",
+        "operationId": "GetBookingInvoice",
         "parameters": [
           {
             "name": "tenantId",
@@ -1996,7 +2078,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/InvoiceDto"
                 }
               }
             }
@@ -2352,7 +2434,9 @@
           "cancellationReason",
           "promoCode",
           "price",
-          "refund"
+          "refund",
+          "paymentStatus",
+          "invoiceNumber"
         ],
         "type": "object",
         "properties": {
@@ -2414,6 +2498,15 @@
               {
                 "$ref": "#/components/schemas/RefundResponse"
               }
+            ]
+          },
+          "paymentStatus": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "invoiceNumber": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -2788,6 +2881,66 @@
           "Saturday"
         ]
       },
+      "InvoiceDto": {
+        "required": [
+          "id",
+          "bookingId",
+          "number",
+          "status",
+          "net",
+          "vat",
+          "total",
+          "currency",
+          "createdAt",
+          "issuedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          },
+          "vat": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "issuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "LocationResponse": {
         "required": [
           "id",
@@ -2956,6 +3109,17 @@
             "format": "int32"
           }
         }
+      },
+      "PaymentStatus": {
+        "enum": [
+          "None",
+          "AwaitingPayment",
+          "Paid",
+          "Rejected",
+          "TimedOut",
+          "Refunding",
+          "Refunded"
+        ]
       },
       "PlanResponse": {
         "required": [

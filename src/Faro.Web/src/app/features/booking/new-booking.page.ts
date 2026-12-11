@@ -3,10 +3,16 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, of } from 'rxjs';
 import { form, FormField, max, min, submit } from '@angular/forms/signals';
-import { BookingResponse, BookingStatus, FaroApiClient } from '../../api/faro-api.generated';
+import {
+  BookingResponse,
+  BookingStatus,
+  FaroApiClient,
+  PaymentStatus,
+} from '../../api/faro-api.generated';
 import { Catalog } from '../../core/catalog';
 import { Session } from '../../core/session';
 import { MoneyPipe, ZonedPipe } from '../../shared/format';
+import { PAYMENT_POLL_MAX, PAYMENT_POLL_MS, waitForPayment } from '../../shared/payment';
 import { ProblemAlert } from '../../shared/problem-alert';
 
 /**
@@ -55,8 +61,31 @@ import { ProblemAlert } from '../../shared/problem-alert';
         @let b = booking()!;
         <section class="card" aria-label="Precio de la reserva" data-testid="price">
           <h2>Reserva {{ statusLabel(b.status) }}</h2>
-          @if (b.status === pending) {
+          @if (b.paymentStatus === awaiting) {
+            <p role="status" data-testid="paying">
+              Procesando el pago… no cierres esta pantalla, se actualiza sola.
+            </p>
+          } @else if (b.status === pending) {
             <p>La reservamos para vos por 15 minutos. Confirmala para dejarla firme.</p>
+          }
+          @if (b.invoiceNumber) {
+            <p data-testid="invoice">Factura {{ b.invoiceNumber }}</p>
+          }
+          @if (b.paymentStatus === rejected) {
+            <p role="alert" data-testid="payment-failed">
+              El pago fue rechazado, así que la reserva se canceló y el espacio quedó libre.
+            </p>
+          }
+          @if (b.paymentStatus === timedOut) {
+            <p role="alert" data-testid="payment-failed">
+              El proveedor de pagos no respondió, así que la reserva se canceló. No se te cobró
+              nada.
+            </p>
+          }
+          @if (stillWaiting()) {
+            <p role="status" data-testid="still-waiting">
+              El pago sigue en proceso. Mirá Mis reservas en unos minutos.
+            </p>
           }
           <table>
             <caption>
@@ -91,7 +120,7 @@ import { ProblemAlert } from '../../shared/problem-alert';
               </tr>
             </tfoot>
           </table>
-          @if (b.status === pending) {
+          @if (b.status === pending && b.paymentStatus === none) {
             <button type="button" (click)="confirm()" [disabled]="busy()">Confirmar reserva</button>
           } @else {
             <a routerLink="/mis-reservas">Ir a Mis reservas</a>
@@ -112,7 +141,15 @@ export class NewBookingPage {
   readonly start = input<string>();
   readonly end = input<string>();
 
+  private readonly pollMs = inject(PAYMENT_POLL_MS);
+  private readonly pollMax = inject(PAYMENT_POLL_MAX);
+
   protected readonly pending = BookingStatus.Pending;
+  protected readonly none = PaymentStatus.None;
+  protected readonly awaiting = PaymentStatus.AwaitingPayment;
+  protected readonly rejected = PaymentStatus.Rejected;
+  protected readonly timedOut = PaymentStatus.TimedOut;
+  protected readonly stillWaiting = signal(false);
   protected readonly booking = signal<BookingResponse | null>(null);
   protected readonly error = signal<unknown>(null);
   protected readonly busy = signal(false);
@@ -163,10 +200,19 @@ export class NewBookingPage {
   protected async confirm(): Promise<void> {
     this.error.set(null);
     this.busy.set(true);
+    this.stillWaiting.set(false);
     try {
-      this.booking.set(
-        await firstValueFrom(this.api.confirmBooking(this.session.tenantId, this.booking()!.id)),
+      // 202: the booking stays Pending while Billing charges; look again until the payment settles (FE-08).
+      // 202: la reserva sigue Pendiente mientras Facturación cobra; consultar de nuevo hasta que el pago se resuelva (FE-08).
+      const id = this.booking()!.id;
+      this.booking.set(await firstValueFrom(this.api.confirmBooking(this.session.tenantId, id)));
+      const settled = await waitForPayment(
+        () => firstValueFrom(this.api.getBooking(this.session.tenantId, id)),
+        this.pollMs,
+        this.pollMax,
       );
+      this.booking.set(settled);
+      this.stillWaiting.set(settled.paymentStatus === PaymentStatus.AwaitingPayment);
     } catch (e) {
       this.error.set(e);
     } finally {
@@ -179,6 +225,8 @@ export class NewBookingPage {
       ? 'pendiente'
       : s === BookingStatus.Confirmed
         ? 'confirmada'
-        : s.toLowerCase();
+        : s === BookingStatus.Cancelled
+          ? 'cancelada'
+          : s.toLowerCase();
   }
 }

@@ -25,7 +25,7 @@ public sealed class CancellationApiTests : IDisposable
     {
         var created = await _http.PostAsJsonAsync($"{s.Url}/bookings", ApiFactory.Booking(s, s.Booth, memberId, hour), ApiFactory.Json);
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
-        (await _http.PostAsync($"{s.Url}/bookings/{id}/confirm", null)).EnsureSuccessStatusCode();
+        await ApiFactory.ConfirmAsync(_http, s.Url, Guid.Parse(id));
         return id;
     }
 

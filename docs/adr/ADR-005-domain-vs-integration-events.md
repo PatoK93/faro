@@ -1,6 +1,6 @@
 # ADR-005: Events between modules: in-process now, integration events later / Eventos entre módulos: en proceso ahora, de integración después
 
-Status: current
+Status: current (partly superseded: Bookings → Billing now uses the outbox, ADR-009; Notifications and SpaceChanged remain in process)
 
 Date / Fecha: 2026-12-10 · Step / Paso: 8 (v0.8) · Spec: UC-52 · Prepares / Prepara: NFR-05 (v0.9)
 
