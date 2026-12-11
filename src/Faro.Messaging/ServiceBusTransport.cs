@@ -130,7 +130,18 @@ public sealed class ServiceBusTransport(ServiceBusClient client) : IMessageTrans
     {
         public async ValueTask DisposeAsync()
         {
-            await processor.StopProcessingAsync().ConfigureAwait(false);
+            // Shutdown must not hang on a slow broker: wait a few seconds for the drain, then dispose anyway. Anything unfinished is redelivered (at least once).
+            // El apagado no debe colgarse por un broker lento: esperar unos segundos el drenaje y liberar igual. Lo no terminado se reentrega (al menos una vez).
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            try
+            {
+                await processor.StopProcessingAsync(limit.Token).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is OperationCanceledException or TimeoutException)
+            {
+                // fall through to dispose / seguir a liberar
+            }
+
             await processor.DisposeAsync().ConfigureAwait(false);
         }
     }
