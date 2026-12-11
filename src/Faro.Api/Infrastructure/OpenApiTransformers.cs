@@ -12,7 +12,7 @@ namespace Faro.Api.Infrastructure;
 internal static class OpenApiTransformers
 {
     private const string ProblemSchema = "ProblemDetails";
-    private static readonly string[] ProblemStatuses = ["400", "404", "409", "422"];
+    private static readonly string[] ProblemStatuses = ["400", "401", "403", "404", "409", "422", "429"];
 
     public static OpenApiOptions AddFaroTransformers(this OpenApiOptions options)
     {
@@ -20,6 +20,7 @@ internal static class OpenApiTransformers
         {
             FixVersionInPaths(document);
             AddProblemDetails(document);
+            AddBearerScheme(document);
             return Task.CompletedTask;
         });
         options.AddSchemaTransformer((schema, _, _) =>
@@ -35,6 +36,22 @@ internal static class OpenApiTransformers
             return Task.CompletedTask;
         });
         return options;
+    }
+
+    /// <summary>Declares the JWT bearer scheme and requires it on every operation, so the contract says the API is not open (API2, API9). / Declara el esquema bearer JWT y lo exige en toda operación, así el contrato dice que la API no es abierta (API2, API9).</summary>
+    private static void AddBearerScheme(OpenApiDocument document)
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "Access token from the identity provider (OIDC, authorization code with PKCE). / Token de acceso del proveedor de identidad (OIDC, authorization code con PKCE).",
+        };
+        document.Security ??= [];
+        document.Security.Add(new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] });
     }
 
     private static void FixVersionInPaths(OpenApiDocument document)

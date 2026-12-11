@@ -119,6 +119,10 @@ services/Faro.Billing.Service  Billing process: consumer, HTTP, own database, si
 tools/servicebus         Service Bus emulator (Docker) and dead-letter script (tools/dead-letters.ps1)
 ```
 
+## Identity and security (step 10) / Identidad y seguridad
+
+Keycloak local: `KC_ADMIN_PASSWORD=<your-choice>` then `docker compose -f tools/keycloak/docker-compose.yml up -d` (http://localhost:8180, realm `faro`, synthetic users ana/olga/tomas/beto in `tools/keycloak/make-realm.mjs`). Details: `docs/adr/ADR-011-identity-and-api-security.md`, `docs/threat-model.md`, `docs/owasp-api-top10.md`. Calls to the API need `Authorization: Bearer <token>`. / Keycloak local: ver comando arriba; las llamadas a la API necesitan token Bearer.
+
 ## Requirements
 
 .NET 10 SDK. Tests run with the Microsoft Testing Platform runner (configured in `global.json`).

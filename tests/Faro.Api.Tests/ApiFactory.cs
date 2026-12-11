@@ -5,6 +5,7 @@ using Faro.Api.Data;
 using Faro.Api.Infrastructure;
 using Faro.Messaging;
 using Faro.Api.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -15,7 +16,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Shouldly;
 
 namespace Faro.Api.Tests;
@@ -41,6 +44,10 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     private readonly Dictionary<string, string?> _settings = new()
     {
         ["RateLimiting:PermitLimit"] = "100000",
+        ["RateLimiting:AnonymousPermitLimit"] = "100000",
+        ["Auth:Authority"] = TestTokens.Issuer,
+        ["Auth:Audience"] = TestTokens.Audience,
+        ["ServiceAuth:Key"] = ServiceKeyForTests,
         ["Expiration:SweepSeconds"] = "30",
         ["Seed:Enabled"] = "false",
         ["Database:MigrateOnStartup"] = "true",
@@ -52,7 +59,33 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         ["Logging:LogLevel:Default"] = "Warning", // EF logs every SQL command at Information: megabytes per test run. / EF registra cada comando SQL en Information: megabytes por corrida.
     };
 
+    /// <summary>The key the API and the Billing service of a factory share (UC-76). / La clave que comparten la API y el servicio de Facturación de una factory.</summary>
+    public const string ServiceKeyForTests = "test-service-key-0123456789";
+
     public FakeTimeProvider Clock { get; } = new(Now);
+
+    /// <summary>
+    /// A client that is a TenantAdmin of whatever tenant the URL names (and of a new one for POST /tenants): the default of the older tests, which exercise rules and not access.
+    /// Un cliente que es TenantAdmin del tenant que nombre la URL (y de uno nuevo en POST /tenants): el valor por defecto de los tests anteriores, que prueban reglas y no accesos.
+    /// </summary>
+    public new HttpClient CreateClient() => CreateDefaultClient(new TestTokens.AutoAuth(Roles.TenantAdmin, null));
+
+    /// <summary>A Member of the URL's tenant with the given member id. / Un Member del tenant de la URL con el id de miembro dado.</summary>
+    public HttpClient CreateMemberClient(Guid memberId) => CreateDefaultClient(new TestTokens.AutoAuth(Roles.Member, memberId));
+
+    /// <summary>An Operator of the URL's tenant. / Un Operator del tenant de la URL.</summary>
+    public HttpClient CreateOperatorClient() => CreateDefaultClient(new TestTokens.AutoAuth(Roles.Operator, null));
+
+    /// <summary>No credentials at all. / Sin credenciales.</summary>
+    public HttpClient CreateAnonymousClient() => base.CreateClient();
+
+    /// <summary>A client carrying exactly this token. / Un cliente con exactamente este token.</summary>
+    public HttpClient CreateClientWithToken(string token)
+    {
+        var http = base.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return http;
+    }
 
     /// <summary>The broker shared by the API and the Billing service of this factory; it can be taken down. / El broker compartido por la API y el servicio de Facturación de esta factory; se puede tirar abajo.</summary>
     public FlakyTransport Broker => _broker ??= new FlakyTransport(RealTransport ?? new InMemoryTransport());
@@ -71,6 +104,9 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     public Func<HttpMessageHandler>? BillingHandler { get; init; }
 
     public bool HonorIdempotencyKey { get; init; } = true;
+
+    /// <summary>Authority of a real identity provider (Keycloak): the API discovers its keys instead of trusting the test key. / Authority de un proveedor de identidad real (Keycloak): la API descubre sus claves en lugar de confiar en la clave de prueba.</summary>
+    public string? RealAuthority { get; init; }
 
     /// <summary>Replaces the availability cache (default: none). / Reemplaza la caché de disponibilidad (por defecto: ninguna).</summary>
     public IAvailabilityCache? Cache { get; init; }
@@ -135,9 +171,28 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         _settings["ConnectionStrings:Faro"] = ConnectionString;
+        if (RealAuthority is not null)
+        {
+            _settings["Auth:Authority"] = RealAuthority;
+        }
+
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(_settings));
         builder.ConfigureTestServices(s =>
         {
+            // Trust the test key instead of fetching the provider's keys (no network, no Keycloak). / Confiar en la clave de prueba en lugar de pedir las del proveedor (sin red, sin Keycloak).
+            s.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
+            {
+                if (RealAuthority is not null)
+                {
+                    return;
+                }
+
+                var configuration = new OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
+                configuration.SigningKeys.Add(TestTokens.PublicKey);
+                o.Configuration = configuration;
+                o.ConfigurationManager = new Microsoft.IdentityModel.Protocols.StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+                o.TokenValidationParameters.ValidIssuer = TestTokens.Issuer;
+            });
             s.RemoveAll<IMessageTransport>();
             s.AddSingleton<IMessageTransport>(Broker);
             s.AddHttpClient<BillingClient>().ConfigurePrimaryHttpMessageHandler(() => BillingHandler?.Invoke() ?? Billing.Server.CreateHandler());

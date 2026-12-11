@@ -1,0 +1,16 @@
+# Keeps dependencies and actions current so known vulnerabilities do not wait for the weekly scan (UC-77).
+# Mantiene al día dependencias y actions para que las vulnerabilidades conocidas no esperen al escaneo semanal (UC-77).
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /src/Faro.Web
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /tools/keycloak
+    schedule: { interval: weekly }

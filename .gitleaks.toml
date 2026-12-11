@@ -1,0 +1,18 @@
+# Secret scan rules (UC-76, UC-77). The default rules apply; the list below only allows what is on purpose public in this repo.
+# Reglas del escaneo de secretos (UC-76, UC-77). Rigen las reglas por defecto; la lista de abajo solo permite lo que es público a propósito en este repo.
+title = "Faro"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic values for local development and tests: not secrets / Valores sintéticos para desarrollo local y pruebas: no son secretos"
+regexes = [
+  '''dev-only-key-not-a-secret-\d+''',
+  '''Faro-demo-2026!''',
+  '''SAS_KEY_VALUE''',
+]
+paths = [
+  '''tools/keycloak/realm-faro\.json''',
+  '''src/Faro\.Web/package-lock\.json''',
+]

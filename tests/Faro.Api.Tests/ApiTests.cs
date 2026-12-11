@@ -144,11 +144,13 @@ public sealed class ApiTests : IDisposable
     public async Task Rate_limit_returns_429_problem_with_retry_after()
     {
         using var limited = new ApiFactory().With("RateLimiting:PermitLimit", "2");
-        using var http = limited.CreateClient();
+        // The limit is per token subject (UC-75): one signed-in client, one budget. / El límite es por sujeto del token (UC-75): un cliente con sesión, un presupuesto.
+        var tenant = Guid.NewGuid();
+        using var http = limited.CreateClientWithToken(TestTokens.Issue(tenant, Roles.TenantAdmin, subject: "the-same-client"));
 
-        (await http.GetAsync($"/api/v1/tenants/{Guid.NewGuid()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await http.GetAsync($"/api/v1/tenants/{Guid.NewGuid()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        var third = await http.GetAsync($"/api/v1/tenants/{Guid.NewGuid()}");
+        (await http.GetAsync($"/api/v1/tenants/{tenant}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await http.GetAsync($"/api/v1/tenants/{tenant}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var third = await http.GetAsync($"/api/v1/tenants/{tenant}");
 
         third.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         third.Headers.Contains("Retry-After").ShouldBeTrue();

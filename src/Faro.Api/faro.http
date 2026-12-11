@@ -4,6 +4,17 @@
 
 @host = http://localhost:5080
 
+### Step 10: every call needs a token. Get one from the local Keycloak (user tomas = TenantAdmin; password in tools/keycloak/make-realm.mjs), then add "Authorization: Bearer {{token}}" to each request.
+### Paso 10: toda llamada necesita token. Pedirlo al Keycloak local (usuario tomas = TenantAdmin) y agregar el header Authorization a cada pedido.
+# @name login
+POST http://localhost:8180/realms/faro/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+client_id=faro-tests&grant_type=password&username=tomas&password=<see make-realm.mjs>
+
+###
+@token = {{login.response.body.access_token}}
+
 ### 1. Tenant
 # @name tenant
 POST {{host}}/api/v1/tenants

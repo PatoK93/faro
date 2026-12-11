@@ -1,5 +1,5 @@
 import { ComponentFixture } from '@angular/core/testing';
-import { environment } from '../../environments/environment';
+import { TEST_TENANT } from './test-providers';
 import { HttpTestingController } from '@angular/common/http/testing';
 
 export type Reply = unknown | { status: number; body: unknown };
@@ -55,7 +55,7 @@ export async function settle(
 export const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 15));
 
 export const catalogReplies = (spaces: object[]): Record<string, Reply> => ({
-  [`GET ${environment.tenantId}$`]: {
+  [`GET ${TEST_TENANT}$`]: {
     id: 't',
     name: 'Nido Cowork',
     currency: 'Ars',

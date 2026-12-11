@@ -58,6 +58,7 @@ public sealed class ReliabilityTests
 
         await Until(() => factory.Broker.Pending(Queues.BillingCommands) == 0);
         using var billing = factory.Billing.CreateClient();
+        billing.DefaultRequestHeaders.Add("X-Faro-Service-Key", ApiFactory.ServiceKeyForTests);
         var dead = await billing.GetFromJsonAsync<JsonElement>($"/admin/dead-letters/{Queues.BillingCommands}");
 
         dead.GetArrayLength().ShouldBe(3);
@@ -75,6 +76,7 @@ public sealed class ReliabilityTests
 
         (await http.PostAsync($"{s.Url}/bookings/{created.Id}/confirm", null)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
         using var billing = factory.Billing.CreateClient();
+        billing.DefaultRequestHeaders.Add("X-Faro-Service-Key", ApiFactory.ServiceKeyForTests);
         await Until(async () => (await billing.GetFromJsonAsync<JsonElement>($"/admin/dead-letters/{Queues.BillingCommands}")).GetArrayLength() == 1);
         var dead = (await billing.GetFromJsonAsync<JsonElement>($"/admin/dead-letters/{Queues.BillingCommands}"))[0];
         dead.GetProperty("reason").GetString().ShouldBe("MaxDeliveryCountExceeded");

@@ -39,6 +39,22 @@ export function toApiProblem(e: HttpErrorResponse, body: unknown = e.error): Api
         'No pudimos comunicarnos con el servidor. Revisá tu conexión o intentá de nuevo en unos minutos.',
     });
   }
+  // FE-14: 401 and 403 are explained in plain language, whatever the API wrote in English. / FE-14: 401 y 403 se explican en lenguaje claro, sin importar lo que la API escribió en inglés.
+  if (e.status === 401) {
+    return new ApiProblem(401, {
+      title: 'Tu sesión venció',
+      detail: 'Ingresá de nuevo para seguir.',
+    });
+  }
+  // A 403 with a business code (TenantSuspended, MemberBlocked...) keeps its own explanation; one without it is a permission failure.
+  // Un 403 con código de negocio (TenantSuspended, MemberBlocked...) conserva su explicación; uno sin código es una falla de permisos.
+  if (e.status === 403 && !(isProblem(body) && body.code)) {
+    return new ApiProblem(403, {
+      title: 'No tenés permiso para esto',
+      detail:
+        'Tu cuenta no puede hacer esta acción. Si creés que es un error, hablá con un administrador.',
+    });
+  }
   if (isProblem(body)) {
     return new ApiProblem(e.status, body);
   }

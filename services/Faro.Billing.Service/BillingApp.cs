@@ -37,12 +37,14 @@ internal static class BillingApp
         builder.Services.AddQueueConsumer(Queues.BillingCommands, "billing");
         builder.Services.AddOutboxPublisher();
         builder.Services.AddProblemDetails();
+        builder.Services.AddServiceKey(builder.Environment.IsDevelopment()); // callers must be another Faro service (UC-76) / quien llama debe ser otro servicio de Faro (UC-76)
 
         var app = builder.Build();
         app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "faro-billing" }));
         app.MapGet("/api/v1/tenants/{tenantId:guid}/invoices/by-booking/{bookingId:guid}", async (Guid tenantId, Guid bookingId, IBillingDb db, CancellationToken ct) =>
-            await InvoiceQueries.FindByBookingAsync(db, tenantId, bookingId, ct).ConfigureAwait(false) is { } invoice ? Results.Ok(invoice) : Results.NotFound());
-        app.MapDeadLetterAdmin(Queues.BillingCommands);
+            await InvoiceQueries.FindByBookingAsync(db, tenantId, bookingId, ct).ConfigureAwait(false) is { } invoice ? Results.Ok(invoice) : Results.NotFound())
+            .RequireServiceKey();
+        app.MapDeadLetterAdmin(g => g.RequireServiceKey(), Queues.BillingCommands);
         return app;
     }
 

@@ -4,6 +4,7 @@ using Asp.Versioning;
 using Faro.Api.Data;
 using Faro.Api.Endpoints;
 using Faro.Api.Infrastructure;
+using Faro.Api.Security;
 using Faro.Api.Services;
 using Faro.Billing.Contracts;
 using Faro.Messaging;
@@ -68,6 +69,17 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithHeaders("Content-Type", "Idempotency-Key", "Authorization", "X-Correlation-Id")
     .WithExposedHeaders("Idempotency-Replayed", "Retry-After", "X-Correlation-Id", "Location")));
 
+// Identity (step 10): the API only validates tokens; the login lives in the identity provider (Keycloak locally).
+// Identidad (paso 10): la API solo valida tokens; el login vive en el proveedor de identidad (Keycloak en local).
+builder.Services.AddFaroAuth();
+builder.Services.AddServiceKey(builder.Environment.IsDevelopment());
+// A body larger than this is refused before it is read (API4, resource consumption). / Un cuerpo mayor se rechaza antes de leerlo (API4, consumo de recursos).
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.Limits.MaxRequestBodySize = 256 * 1024;
+    k.AddServerHeader = false; // do not announce the web server (API8) / no anunciar el servidor web (API8)
+});
+
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // Lifetimes: singleton = state and pure services; scoped = per request; the clock is injectable (TimeProvider).
@@ -108,6 +120,7 @@ builder.Services.AddOutboxPublisher();
 builder.Services.AddOptions<BillingServiceOptions>().BindConfiguration(BillingServiceOptions.Section);
 builder.Services.AddHttpClient<BillingClient>((sp, http) =>
     http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<BillingServiceOptions>>().Value.BaseUrl))
+    .AddServiceKeyHeader()
     .AddStandardResilienceHandler(o =>
     {
         o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(2);
@@ -143,10 +156,14 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("per-client", http =>
     {
+        // Signed-in callers are counted by token subject, so a shared office IP does not share one budget and a stolen IP does not borrow another's (UC-75).
+        // Anonymous callers (no valid token, e.g. someone guessing) are counted by IP with a lower limit.
+        // A los autenticados se los cuenta por sujeto del token, así una IP compartida no comparte presupuesto (UC-75). A los anónimos (sin token válido) por IP y con un límite menor.
         var limits = http.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;
-        return RateLimitPartition.GetFixedWindowLimiter(
-            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.PermitLimit, Window = TimeSpan.FromSeconds(limits.WindowSeconds) });
+        var subject = http.User.FindFirst("sub")?.Value;
+        return subject is not null
+            ? RateLimitPartition.GetFixedWindowLimiter("sub:" + subject, _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.PermitLimit, Window = TimeSpan.FromSeconds(limits.WindowSeconds) })
+            : RateLimitPartition.GetFixedWindowLimiter("ip:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"), _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.AnonymousPermitLimit, Window = TimeSpan.FromSeconds(limits.WindowSeconds) });
     });
     o.OnRejected = async (ctx, ct) =>
     {
@@ -168,22 +185,31 @@ var app = builder.Build();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseCors();
-app.UseRateLimiter();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
 
-app.MapOpenApi();
+app.UseCors();
+// Order: who you are, then how many requests you may make, then what you may do. / Orden: quién sos, cuántos pedidos podés hacer, qué podés hacer.
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
+
+app.MapOpenApi().AllowAnonymous();
 if (!app.Environment.IsDevelopment())
 {
     // Without Development there is no UI: say where the contract is. / Sin Development no hay UI: indicar dónde está el contrato.
-    app.MapGet("/", () => Results.Ok(new { name = "Faro API", environment = app.Environment.EnvironmentName, openapi = "/openapi/v1.json", ui = "Set ASPNETCORE_ENVIRONMENT=Development for /scalar" })).ExcludeFromDescription();
+    app.MapGet("/", () => Results.Ok(new { name = "Faro API", environment = app.Environment.EnvironmentName, openapi = "/openapi/v1.json", ui = "Set ASPNETCORE_ENVIRONMENT=Development for /scalar" })).ExcludeFromDescription().AllowAnonymous();
 }
 if (app.Environment.IsDevelopment())
 {
     // .NET 10 ships the OpenAPI document but no browser UI (Swagger UI left the template): Scalar reads /openapi/v1.json.
     // .NET 10 trae el documento OpenAPI pero no una UI (Swagger UI salió de la plantilla): Scalar lee /openapi/v1.json.
     // "/" has no endpoint: send the browser to the API UI. / "/" no tiene endpoint: llevar al navegador a la UI.
-    app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
-    app.MapScalarApiReference(o => o.WithTitle("Faro API v1").AddDocument("v1", routePattern: "/openapi/{documentName}.json"));
+    app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription().AllowAnonymous();
+    app.MapScalarApiReference(o => o.WithTitle("Faro API v1").AddDocument("v1", routePattern: "/openapi/{documentName}.json")).AllowAnonymous();
 }
 
 using (var startup = app.Services.CreateScope())
@@ -201,7 +227,7 @@ using (var startup = app.Services.CreateScope())
 }
 
 app.MapFaro();
-app.MapDeadLetterAdmin(Queues.BookingReplies);
+app.MapDeadLetterAdmin(g => g.RequireAuthorization(FaroPolicies.Platform), Queues.BookingReplies);
 
 await app.RunAsync().ConfigureAwait(false);
 

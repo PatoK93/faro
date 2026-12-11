@@ -5,6 +5,11 @@ Status: current
 **EN:** Angular 22 + TypeScript 6 (strict). Four screens: spaces (UC-20), availability (UC-21), new booking (UC-22), my bookings (UC-23). Decisions: `docs/adr/ADR-001-angular-front.md`. Angular rules for AI: `CLAUDE.md` here; Angular CLI MCP in `.mcp.json`.
 **ES:** Angular 22 + TypeScript 6 (estricto). Cuatro pantallas: espacios, disponibilidad, nueva reserva y mis reservas. Decisiones en el ADR-001. Reglas de Angular para la IA en `CLAUDE.md`; Angular CLI MCP en `.mcp.json`.
 
+## Login (step 10)
+
+**EN:** Every screen needs a login through Keycloak (code + PKCE, `angular-oauth2-oidc`). Start Keycloak first (`tools/keycloak`, see root README). Users: ana (Member), olga (Operator), tomas (TenantAdmin). e2e logs in by the real login page (`e2e/auth.ts`).
+**ES:** Toda pantalla exige login por Keycloak. Levantar Keycloak primero. El e2e entra por la página de login real.
+
 ## Run / Correr
 
 ```powershell

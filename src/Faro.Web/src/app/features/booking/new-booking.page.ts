@@ -26,7 +26,12 @@ import { ProblemAlert } from '../../shared/problem-alert';
   imports: [FormField, RouterLink, MoneyPipe, ZonedPipe, ProblemAlert],
   template: `
     <h1>Nueva reserva</h1>
-    @if (!spaceId() || !start() || !end()) {
+    @if (!memberId) {
+      <!-- FE-13: a staff account has no member id, so it cannot book for itself. / FE-13: una cuenta del personal no tiene miembro, así que no puede reservar para sí. -->
+      <p role="status" data-testid="needs-member">
+        Las reservas se crean desde una cuenta de miembro. Tu cuenta es del personal.
+      </p>
+    } @else if (!spaceId() || !start() || !end()) {
       <p>Elegí primero una franja en <a routerLink="/disponibilidad">Disponibilidad</a>.</p>
     } @else {
       @if (space.value(); as sp) {
@@ -158,6 +163,8 @@ export class NewBookingPage {
   // Una clave por visita a la pantalla: reintentar tras perder la respuesta devuelve la primera reserva, nunca una segunda.
   private readonly idempotencyKey = crypto.randomUUID();
 
+  protected readonly memberId = this.session.memberId;
+
   private readonly model = signal({ attendees: 1, promoCode: '' });
   protected readonly f = form(this.model, (p) => {
     min(p.attendees, 1, { message: 'Tiene que haber al menos 1 asistente' });
@@ -173,6 +180,10 @@ export class NewBookingPage {
 
   protected reserve(): Promise<boolean> {
     return submit(this.f, async () => {
+      const memberId = this.memberId;
+      if (!memberId) {
+        return;
+      }
       this.error.set(null);
       this.busy.set(true);
       try {
@@ -180,7 +191,7 @@ export class NewBookingPage {
         this.booking.set(
           await firstValueFrom(
             this.api.createBooking(this.session.tenantId, this.idempotencyKey, {
-              memberId: this.session.memberId,
+              memberId,
               spaceId: this.spaceId()!,
               start: this.start()!,
               end: this.end()!,

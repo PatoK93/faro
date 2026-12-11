@@ -1,0 +1,70 @@
+name: Security
+
+# Step 10 (UC-77, NFR-27): a pull request with a vulnerable dependency, a flagged code pattern or a secret does not merge.
+# Paso 10 (UC-77, NFR-27): un pull request con una dependencia vulnerable, un patrón de código marcado o un secreto no se mergea.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 9 * * 1" # Mondays: new advisories appear without any code change / lunes: aparecen avisos nuevos sin cambios de código
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    # NuGet (direct and transitive) and npm, high or critical fail. / NuGet (directas y transitivas) y npm, alta o crítica fallan.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: NuGet vulnerable packages / Paquetes NuGet vulnerables
+        run: |
+          dotnet restore
+          dotnet list package --vulnerable --include-transitive | tee nuget-audit.txt
+          if grep -E "^\s+>\s.*\s(High|Critical)\s" nuget-audit.txt; then
+            echo "::error::High or critical vulnerable NuGet package / Paquete NuGet con vulnerabilidad alta o crítica"; exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Faro.Web/package-lock.json
+      - name: npm audit
+        working-directory: src/Faro.Web
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+
+  codeql:
+    # Static analysis for C# and TypeScript. Results show in the Security tab. / Análisis estático de C# y TypeScript. Los resultados salen en la pestaña Security.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  secrets:
+    # Looks for keys, tokens and passwords in the whole history. No license needed: the open-source scanner runs from its image. / Busca claves, tokens y contraseñas en todo el historial. Sin licencia: el escáner open source corre desde su imagen.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --verbose --config /repo/.gitleaks.toml

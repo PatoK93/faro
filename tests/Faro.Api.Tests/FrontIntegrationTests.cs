@@ -12,6 +12,8 @@ namespace Faro.Api.Tests;
 /// </summary>
 public sealed class FrontIntegrationTests
 {
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
     private const string Origin = "http://localhost:4200";
     private const string SeedTenant = "/api/v1/tenants/11111111-1111-4111-8111-111111111111";
 
@@ -88,7 +90,7 @@ public sealed class FrontIntegrationTests
     public async Task OpenApi_document_and_scalar_ui_are_served_in_development()
     {
         using var factory = new ApiFactory();
-        using var http = factory.CreateClient();
+        using var http = factory.CreateAnonymousClient(); // the contract and the UI need no sign-in (UC-71) / el contrato y la UI no piden sesión (UC-71)
 
         var doc = await http.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
         doc.GetProperty("paths").EnumerateObject().Any().ShouldBeTrue();
@@ -134,11 +136,18 @@ public sealed class FrontIntegrationTests
         }
 
         dir.ShouldNotBeNull();
-        var snapshot = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(dir.FullName, "src", "Faro.Web", "openapi.v1.json"))).RootElement;
+        var snapshotPath = Path.Combine(dir.FullName, "src", "Faro.Web", "openapi.v1.json");
+        if (Environment.GetEnvironmentVariable("FARO_UPDATE_OPENAPI") == "1")
+        {
+            // Opt-in: rewrite the front's snapshot from the live contract, then run npm run api:gen. / Opt-in: reescribe el snapshot del front desde el contrato vivo; después correr npm run api:gen.
+            await File.WriteAllTextAsync(snapshotPath, JsonSerializer.Serialize(live, Indented) + "\n");
+        }
+
+        var snapshot = JsonDocument.Parse(await File.ReadAllTextAsync(snapshotPath)).RootElement;
 
         // "servers" depends on the host that served the document, so it is left out.
         // Compared as JSON, not as text, so line endings and indentation do not matter. / Se compara como JSON, no como texto.
-        foreach (var part in new[] { "paths", "components" })
+        foreach (var part in new[] { "paths", "components", "security" })
         {
             JsonNode.DeepEquals(JsonNode.Parse(snapshot.GetProperty(part).GetRawText()), JsonNode.Parse(live.GetProperty(part).GetRawText())).ShouldBeTrue(part);
         }

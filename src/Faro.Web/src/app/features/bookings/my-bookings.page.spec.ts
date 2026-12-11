@@ -1,7 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { asBlob, catalogReplies, settle, tick } from '../../testing/settle';
-import { booking, space, testProviders } from '../../testing/test-providers';
+import { booking, fakeAuth, space, testProviders } from '../../testing/test-providers';
 import { MyBookingsPage } from './my-bookings.page';
 
 describe('MyBookingsPage (UC-23)', () => {
@@ -114,5 +114,53 @@ describe('MyBookingsPage (UC-23)', () => {
     const row = el(f).querySelector('[data-testid="booking-row"]')!;
     expect(row.textContent).toContain('Pago rechazado');
     expect(row.textContent).not.toContain('Confirmar Room A');
+  });
+
+  describe('FE-13: staff actions follow the role', () => {
+    const asStaff = () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [MyBookingsPage],
+        providers: testProviders(fakeAuth({ roles: ['Operator'], member: null })),
+      });
+      ctrl = TestBed.inject(HttpTestingController);
+    };
+
+    it('a Member sees no check-in and no operator reason', async () => {
+      const f = await open([booking({ status: 'Confirmed', paymentStatus: 'Paid' })], {
+        'GET /refund-preview': refund,
+      });
+      expect(button(f, 'Check-in')).toBeUndefined();
+      expect(el(f).querySelector('h1')?.textContent).toBe('Mis reservas');
+      button(f, 'Cancelar Room A').click();
+      await settle(f, ctrl, { 'GET /refund-preview': refund });
+      expect(el(f).textContent).not.toContain('Motivo del operador');
+    });
+
+    it('an Operator lists the tenant, can check in, and cancels with an operator reason', async () => {
+      asStaff();
+      const f = await open([booking({ status: 'Confirmed', paymentStatus: 'Paid' })], {
+        'GET /refund-preview': refund,
+      });
+      expect(el(f).querySelector('h1')?.textContent).toBe('Reservas del tenant');
+      expect(button(f, 'Check-in Room A')).toBeDefined();
+
+      button(f, 'Cancelar Room A').click();
+      await settle(f, ctrl, { 'GET /refund-preview': refund });
+      expect(el(f).textContent).toContain('Motivo del operador');
+      const reason = el(f).querySelector('input[type="text"]') as HTMLInputElement;
+      reason.value = 'Obra en el piso';
+      reason.dispatchEvent(new Event('input'));
+      f.detectChanges();
+      button(f, 'Confirmar cancelación').click();
+      await tick();
+      const req = ctrl.expectOne((r) => r.method === 'POST' && r.url.endsWith('/cancel'));
+      expect(JSON.parse(req.request.body as string)).toMatchObject({
+        reason: 'Obra en el piso',
+        operatorReason: 'Maintenance',
+      });
+      req.flush(asBlob(booking({ status: 'Cancelled', refund })));
+      await settle(f, ctrl, list([]));
+    });
   });
 });

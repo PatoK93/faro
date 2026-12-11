@@ -40,7 +40,7 @@ flowchart LR
 | Concurrency / Concurrencia | Create and confirm run in a SERIALIZABLE transaction with an update lock on the space row. | No double booking (BR-06), see ADR-002. / Sin doble reserva (BR-06), ver ADR-002. |
 | Options | `RateLimiting` and `Expiration` sections, validated at startup. | Fails fast on bad config. / Falla rápido con configuración mala. |
 | Logging | JSON console, `LoggerMessage` source generator, never personal data. | Machine readable; cheap when disabled. / Legible por máquinas; barato si está apagado. |
-| Rate limit | Fixed window per client IP (the client is identified by IP until identity arrives in step 10), 429 + `Retry-After`. | Protects the API; per tenant limits come with identity (step 10). / Protege la API; límites por tenant llegan con identidad (paso 10). |
+| Rate limit | Fixed window per token subject (per IP and a lower limit when anonymous), 429 + `Retry-After` (step 10). | Protects the API; one noisy client does not slow the others. / Protege la API; un cliente ruidoso no frena a los demás. |
 | Idempotency / Idempotencia | `POST .../bookings` accepts `Idempotency-Key`: same key and body replays the first answer (`Idempotency-Replayed: true`); same key with another body is 422. | A retried POST after a timeout must not book twice. / Un POST reintentado tras un timeout no debe reservar dos veces. |
 | Catalog / Catálogo (UC-10) | `PUT` edits name, capacity, rate, attributes (spaces) or name, address, hours (locations); `DELETE` is a logical delete (`Inactive`, 204): the item leaves default listings (`includeInactive=true` brings it back), takes no new bookings (409 `SpaceInactive` / `LocationInactive`) and keeps its existing bookings. Space type and location time zone never change. | History and bookings stay valid; the time zone anchors every booking. / El historial y las reservas siguen válidos; la zona horaria ancla toda reserva. |
 | Availability / Disponibilidad (UC-11) | `GET .../availability?date=&durationMinutes=&spaceId=` or `&type=` (exactly one). 30-minute start grid, local date of the location, answers in the location offset, sorted by start. Applies BR-01 to BR-07; not the member rules (BR-08, BR-10). | One predictable grid for clients (BR-02). / Una grilla predecible para los clientes (BR-02). |
@@ -59,8 +59,8 @@ flowchart LR
 |---|---|
 | 200 / 201 | OK / created with `Location`. |
 | 400 | Malformed body, failed validation, bad query (for example `to` before `from`, or availability without exactly one of `spaceId`/`type`). / Cuerpo mal formado, validación o query inválida. |
-| 401 | Not authenticated. Not used yet (step 10). / Sin autenticar. Todavía no se usa (paso 10). |
-| 403 | Authenticated but not allowed: `TenantSuspended`, `MemberBlocked`, `CrossTenantOperation`. / Autenticado pero no permitido. |
+| 401 | No token or an invalid one (expired, wrong audience/issuer/signature), with `WWW-Authenticate: Bearer` (step 10). / Sin token o inválido, con `WWW-Authenticate: Bearer` (paso 10). |
+| 403 | Authenticated but not allowed: role too low, route tenant differs from the token tenant (step 10), `TenantSuspended`, `MemberBlocked`, `CrossTenantOperation`. / Autenticado pero no permitido. |
 | 404 | Resource does not exist in this tenant (`NotFound`, `SpaceNotFound`, `LocationNotFound`). |
 | 409 | Valid request, but it clashes with the current state: `SpaceNotAvailable`, `MemberHasOverlappingBooking`, `SpaceUnderMaintenance`, `SpaceInactive`, `LocationInactive`, `InvalidStateTransition`, `BookingExpired`, check-in window errors. / Pedido válido que choca con el estado actual. |
 | 422 | Well formed, but breaks a business rule of the request itself: duration, opening hours, lead time, capacity, idempotency key reuse. / Bien formado pero rompe una regla del pedido mismo. |
