@@ -115,3 +115,8 @@ Exit code 137 = 128 + 9 (SIGKILL). 143 = 128 + 15 (SIGTERM: the kubelet stopped 
   **ES:** Un cambio de ConfigMap por `envFrom` no reinicia pods; el chart agrega la anotación `checksum/config`.
 - **EN:** In the Production environment there is no Scalar UI (development only): the end-to-end test for it is skipped with `FARO_E2E_CONTAINERS=1`.
   **ES:** En Production no hay UI Scalar (solo desarrollo): ese test se omite con `FARO_E2E_CONTAINERS=1`.
+
+## 6. Azure and emulators / Azure y emuladores (step 12, UC-95, UC-97)
+
+**EN:** Nothing runs in Azure (see [ADR-013](adr/ADR-013-azure-iac.md)). Local equivalent: `pwsh tools/azure/reset-local.ps1` deletes volumes and recreates SQL Server, the Service Bus emulator, Redis, Keycloak, API, Billing and Web. Check the infrastructure code: `pwsh tools/azure/validate.ps1`. Flip the cache flag without restarting: change `FeatureManagement:availability-cache` in the configuration source (App Configuration in Azure; in local, an environment variable `FeatureManagement__availability-cache=false` on the next start). When there is budget: [costs](costs.md), then `deploy/bicep/README.md`.
+**ES:** Nada corre en Azure. Equivalente local: `tools/azure/reset-local.ps1` borra volúmenes y recrea todo. Validar el código de infraestructura: `tools/azure/validate.ps1`. Cambiar el flag de la caché sin reiniciar: cambiar `FeatureManagement:availability-cache` en la fuente de configuración (App Configuration en Azure).

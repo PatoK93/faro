@@ -3,6 +3,10 @@
 # Imagen del servicio de Facturación (UC-80). Construir desde la raíz del repo. Misma estrategia que la API.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+# Optional extra root CA for build machines behind an HTTPS-inspecting antivirus or proxy (deploy/docker/extra-ca/README.md). Build stage only.
+# CA raíz extra opcional para máquinas con antivirus o proxy que inspecciona HTTPS. Solo la etapa de build.
+COPY deploy/docker/extra-ca/ /usr/local/share/ca-certificates/extra/
+RUN update-ca-certificates
 COPY Directory.Build.props Directory.Packages.props global.json .editorconfig ./
 COPY --parents src/**/*.csproj services/**/*.csproj ./
 RUN dotnet restore services/Faro.Billing.Service/Faro.Billing.Service.csproj

@@ -93,7 +93,9 @@ Each release matches a step of the learning roadmap.
 | 8 | Modular monolith, ADRs, C4 diagrams (delivered, v0.8; [architecture](docs/architecture.md)) |
 | 9 | Invoicing as a service, Service Bus, outbox, saga, idempotency (delivered, v0.9; [ADR-007 to ADR-010](docs/adr/ADR-008-payment-saga.md)) |
 | 10 | OIDC + PKCE, per-role and per-tenant permissions, threat model |
-| 11 to 14 | Containers, Azure with Bicep, full pipeline, observability and SLOs |
+| 11 | Containers and Kubernetes (delivered, v0.11; [ADR-012](docs/adr/ADR-012-containers-and-kubernetes.md), [runbook](docs/runbook.md)) |
+| 12 | Azure with Bicep, managed identities, Entra ID, feature flag; validated and run on emulators, not deployed (delivered, v0.12; [ADR-013](docs/adr/ADR-013-azure-iac.md), [costs](docs/costs.md)) |
+| 13 and 14 | Full pipeline, observability and SLOs |
 | 15, 15B, 15C | AI assistant with RAG, Python services, agent with human approval and evals |
 | 16 | One service on AWS with Terraform and Bedrock |
 

@@ -14,14 +14,22 @@ export interface FaroClaims {
 }
 
 /** Reads the payload of a JWT. It does not verify anything: only the API validates the token; the front just reads who it says you are. / Lee el payload de un JWT. No verifica nada: solo la API valida el token; el front solo lee quién dice que sos. */
-export function decodeClaims(token: string | null): FaroClaims {
+export function decodeClaims(token: string | null, names = environment.oidc.claims): FaroClaims {
   if (!token) {
     return {};
   }
   try {
     const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const json = new TextDecoder().decode(Uint8Array.from(atob(payload), (c) => c.charCodeAt(0)));
-    return JSON.parse(json) as FaroClaims;
+    const claims = JSON.parse(json) as Record<string, unknown>;
+    // Entra ID names the tenant and member claims differently: read them from the configured names (FE-17). / Entra ID nombra distinto los claims de tenant y miembro: se leen de los nombres configurados (FE-17).
+    // Entra ID sends directory-extension claims as one-element arrays: take the first value. / Entra ID manda los claims de extensión como arreglos de un elemento: se toma el primer valor.
+    const one = (v: unknown) => (Array.isArray(v) ? (v[0] as string | undefined) : (v as string | undefined));
+    return {
+      ...claims,
+      tenant_id: one(claims[names.tenant]) ?? one(claims['tenant_id']),
+      member_id: one(claims[names.member]) ?? one(claims['member_id']),
+    } as FaroClaims;
   } catch {
     return {};
   }
@@ -59,7 +67,7 @@ export class AuthService {
       redirectUri: `${window.location.origin}/`,
       postLogoutRedirectUri: `${window.location.origin}/`,
       responseType: 'code',
-      scope: 'openid profile',
+      scope: environment.oidc.scope,
       requireHttps: environment.oidc.requireHttps,
       showDebugInformation: false,
     });

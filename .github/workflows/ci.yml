@@ -127,3 +127,13 @@ jobs:
         run: |
           helm lint deploy/helm/faro --set secrets.sqlPassword=x --set secrets.serviceKey=y --set secrets.keycloakAdminPassword=z --set deps.acceptEula=Y
           helm template faro deploy/helm/faro --set secrets.sqlPassword=x --set secrets.serviceKey=y --set secrets.keycloakAdminPassword=z --set deps.acceptEula=Y > /dev/null
+
+  bicep:
+    # Infrastructure as code (step 12, NFR-37): compiles and passes the linter, where rules are errors (deploy/bicep/bicepconfig.json). Creates nothing in Azure, needs no login.
+    # Infraestructura como código (paso 12, NFR-37): compila y pasa el linter, donde las reglas son errores. No crea nada en Azure ni necesita login.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: az bicep install
+      - run: az bicep build --file deploy/bicep/main.bicep --stdout > /dev/null
+      - run: az bicep build-params --file deploy/bicep/params/dev.bicepparam --stdout > /dev/null
