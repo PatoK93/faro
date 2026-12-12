@@ -37,7 +37,7 @@ export default defineConfig({
       // Facturación es su propio proceso (paso 9): la API solo le pide cobrar a través del emulador de Service Bus (tools/servicebus/docker-compose.yml).
       command:
         'dotnet run --project ../../services/Faro.Billing.Service --no-launch-profile --urls http://localhost:5090',
-      url: 'http://localhost:5090/health',
+      url: 'http://localhost:5090/health/live',
       env: {
         ASPNETCORE_ENVIRONMENT: 'Development',
         ConnectionStrings__Billing: `${process.env.FARO_E2E_SQL ?? 'Server=localhost;Integrated Security=true;TrustServerCertificate=true'};Database=FaroBillingE2E_${Date.now()}`,

@@ -73,6 +73,10 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
 // Identidad (paso 10): la API solo valida tokens; el login vive en el proveedor de identidad (Keycloak en local).
 builder.Services.AddFaroAuth();
 builder.Services.AddServiceKey(builder.Environment.IsDevelopment());
+builder.Services.AddFaroHealth();
+// Graceful shutdown (UC-82): after SIGTERM the host stops taking requests and has this long to finish the ones in flight and stop the outbox and consumers.
+// Apagado ordenado (UC-82): tras SIGTERM el host deja de aceptar pedidos y tiene este plazo para terminar los que están en curso y detener el outbox y los consumidores.
+builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(builder.Configuration.GetValue("Host:ShutdownSeconds", 25)));
 // A body larger than this is refused before it is read (API4, resource consumption). / Un cuerpo mayor se rechaza antes de leerlo (API4, consumo de recursos).
 builder.WebHost.ConfigureKestrel(k =>
 {
@@ -197,6 +201,7 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 
+app.MapFaroHealth();
 app.MapOpenApi().AllowAnonymous();
 if (!app.Environment.IsDevelopment())
 {

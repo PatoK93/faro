@@ -1,7 +1,9 @@
 using Faro.Billing.Contracts;
 using Faro.Billing.Service.Data;
 using Faro.Messaging;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Faro.Billing.Service;
 
@@ -38,9 +40,13 @@ internal static class BillingApp
         builder.Services.AddOutboxPublisher();
         builder.Services.AddProblemDetails();
         builder.Services.AddServiceKey(builder.Environment.IsDevelopment()); // callers must be another Faro service (UC-76) / quien llama debe ser otro servicio de Faro (UC-76)
+        // Liveness looks at nothing else; readiness needs the database (UC-82). / Liveness no mira nada más; readiness necesita la base (UC-82).
+        builder.Services.AddHealthChecks().AddCheck<BillingDatabaseReadyCheck>("database", tags: ["ready"]);
+        builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(builder.Configuration.GetValue("Host:ShutdownSeconds", 25)));
 
         var app = builder.Build();
-        app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "faro-billing" }));
+        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
         app.MapGet("/api/v1/tenants/{tenantId:guid}/invoices/by-booking/{bookingId:guid}", async (Guid tenantId, Guid bookingId, IBillingDb db, CancellationToken ct) =>
             await InvoiceQueries.FindByBookingAsync(db, tenantId, bookingId, ct).ConfigureAwait(false) is { } invoice ? Results.Ok(invoice) : Results.NotFound())
             .RequireServiceKey();
@@ -68,4 +74,12 @@ internal static class BillingApp
 internal sealed class DatabaseSettings
 {
     public bool MigrateOnStartup { get; set; } = true;
+}
+
+internal sealed class BillingDatabaseReadyCheck(BillingDbContext db) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
+        await db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false)
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Unhealthy("database unreachable");
 }

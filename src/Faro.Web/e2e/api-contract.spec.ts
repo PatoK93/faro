@@ -38,7 +38,10 @@ test.describe('API from the front origin', () => {
     expect(doc.components.schemas.ProblemDetails).toBeDefined();
   });
 
+  // The Scalar UI exists only with ASPNETCORE_ENVIRONMENT=Development; the container stack runs as Production (UC-81, FE-16).
+  // La UI Scalar existe solo en Development; el stack de contenedores corre como Production (UC-81, FE-16).
   test('serves the Scalar API reference UI', async ({ page }) => {
+    test.skip(!!process.env['FARO_E2E_CONTAINERS'], 'Scalar is development-only / Scalar es solo de desarrollo');
     await page.goto(`${api}/scalar`);
     await expect(page).toHaveTitle(/Faro API v1/);
   });

@@ -51,6 +51,9 @@ internal sealed class AuthOptions
     [Required]
     public string Authority { get; set; } = string.Empty;
 
+    /// <summary>Optional address of the discovery document when the API reaches the provider by another name than the browser does (inside a cluster: http://keycloak:8080/realms/faro/.well-known/openid-configuration). The issuer is still validated against Authority's token. / Dirección opcional del documento de descubrimiento cuando la API alcanza al proveedor por otro nombre que el navegador (dentro de un clúster). El emisor se sigue validando contra el token de Authority.</summary>
+    public string? MetadataAddress { get; set; }
+
     [Required]
     public string Audience { get; set; } = "faro-api";
 
@@ -122,6 +125,11 @@ internal static class FaroAuthExtensions
         {
             var options = auth.Value;
             jwt.Authority = options.Authority;
+            if (!string.IsNullOrWhiteSpace(options.MetadataAddress))
+            {
+                jwt.MetadataAddress = options.MetadataAddress;
+            }
+
             jwt.RequireHttpsMetadata = options.RequireHttpsMetadata;
             jwt.MapInboundClaims = false; // keep "sub", "roles", "tenant_id" as they are in the token / dejar "sub", "roles", "tenant_id" como vienen en el token
             // A rejected token is logged by kind (expired, bad signature, wrong audience...), never with the token itself. / Un token rechazado se registra por tipo (vencido, firma mala, audiencia errónea...), nunca con el token.
