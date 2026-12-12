@@ -1,0 +1,16 @@
+{
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": ["/*.{js,css,ico,png,jpg,svg,woff,woff2,json,txt,map}"]
+  },
+  "globalHeaders": {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer"
+  },
+  "routes": [
+    { "route": "/index.html", "headers": { "Cache-Control": "no-store" } },
+    { "route": "/*.js", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
+    { "route": "/*.css", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } }
+  ]
+}

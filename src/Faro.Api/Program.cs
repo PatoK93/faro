@@ -6,6 +6,7 @@ using Faro.Api.Endpoints;
 using Faro.Api.Infrastructure;
 using Faro.Api.Security;
 using Faro.Api.Services;
+using Faro.Azure;
 using Faro.Billing.Contracts;
 using Faro.Messaging;
 using Faro.Notifications.Application;
@@ -14,10 +15,16 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.FeatureManagement;
 using Scalar.AspNetCore;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Optional Azure sources (UC-91, UC-92): Key Vault and App Configuration with the managed identity, only when their addresses are configured; otherwise nothing changes.
+// Fuentes opcionales de Azure (UC-91, UC-92): Key Vault y App Configuration con la identidad administrada, solo si sus direcciones están configuradas; si no, nada cambia.
+builder.AddFaroAzure();
+builder.Services.AddFeatureManagement();
 
 // Structured logging: one JSON object per line, ready for a log collector (step 14).
 // Logging estructurado: un objeto JSON por línea, listo para un recolector de logs (paso 14).
@@ -48,16 +55,22 @@ builder.Services.AddDbContext<FaroDbContext>(o => o.UseSqlServer(
 builder.Services.AddSingleton<IAvailabilityCache>(sp =>
 {
     var redis = sp.GetRequiredService<IOptions<RedisOptions>>().Value;
+    IAvailabilityCache inner;
     if (!redis.Enabled || string.IsNullOrWhiteSpace(redis.ConnectionString))
     {
-        return new NoAvailabilityCache();
+        inner = new NoAvailabilityCache();
+    }
+    else
+    {
+        var options = ConfigurationOptions.Parse(redis.ConnectionString);
+        options.AbortOnConnectFail = false; // start even if Redis is down; the cache fails open
+        options.SyncTimeout = 700;
+        options.AsyncTimeout = 700;
+        inner = new RedisAvailabilityCache(ConnectionMultiplexer.Connect(options), sp.GetRequiredService<ILogger<RedisAvailabilityCache>>());
     }
 
-    var options = ConfigurationOptions.Parse(redis.ConnectionString);
-    options.AbortOnConnectFail = false; // start even if Redis is down; the cache fails open
-    options.SyncTimeout = 700;
-    options.AsyncTimeout = 700;
-    return new RedisAvailabilityCache(ConnectionMultiplexer.Connect(options), sp.GetRequiredService<ILogger<RedisAvailabilityCache>>());
+    // The "availability-cache" feature flag turns the cache on and off without a redeploy (UC-93). / El feature flag "availability-cache" enciende y apaga la caché sin redesplegar (UC-93).
+    return new FlaggedAvailabilityCache(inner, sp.GetRequiredService<IFeatureManager>());
 });
 
 // CORS: the browser blocks cross-origin calls unless the API says the origin is allowed (Postman has no such check).
@@ -186,6 +199,7 @@ var app = builder.Build();
 
 // Pipeline order matters: errors first, then limits, then endpoints.
 // El orden del pipeline importa: primero errores, después límites, después endpoints.
+app.UseFaroAzure(); // refreshes App Configuration (feature flags) per request; no-op without it / refresca App Configuration (feature flags) por request; sin efecto si no está
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();

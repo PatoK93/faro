@@ -1,3 +1,4 @@
+using Faro.Azure;
 using Faro.Billing.Contracts;
 using Faro.Billing.Service.Data;
 using Faro.Messaging;
@@ -18,6 +19,7 @@ internal static class BillingApp
     public static WebApplication Create(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+        builder.AddFaroAzure(); // Key Vault and App Configuration with the managed identity, only when configured (UC-91, UC-92) / solo si están configurados
         builder.Logging.ClearProviders();
         builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);
 

@@ -5,6 +5,10 @@
 # Multi-stage: la etapa del SDK compila; la de ejecución solo lleva lo publicado sobre una base mínima «chiseled» (sin shell, sin gestor de paquetes, usuario sin root).
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+# Optional extra root CA for build machines behind an HTTPS-inspecting antivirus or proxy (deploy/docker/extra-ca/README.md). Build stage only.
+# CA raíz extra opcional para máquinas con antivirus o proxy que inspecciona HTTPS. Solo la etapa de build.
+COPY deploy/docker/extra-ca/ /usr/local/share/ca-certificates/extra/
+RUN update-ca-certificates
 # Layer cache: project files and build settings first, so a code change does not repeat the restore. / Caché de capas: primero los proyectos y la configuración, así un cambio de código no repite el restore.
 COPY Directory.Build.props Directory.Packages.props global.json .editorconfig ./
 COPY --parents src/**/*.csproj services/**/*.csproj ./

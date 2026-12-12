@@ -5,6 +5,8 @@ export const environment = {
   oidc: {
     issuer: 'http://localhost:8180/realms/faro',
     clientId: 'faro-web',
+    scope: 'openid profile',
     requireHttps: false,
+    claims: { tenant: 'tenant_id', member: 'member_id' },
   },
 };

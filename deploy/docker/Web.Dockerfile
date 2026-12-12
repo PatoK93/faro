@@ -4,7 +4,9 @@
 FROM node:24-alpine AS build
 WORKDIR /web
 COPY src/Faro.Web/package.json src/Faro.Web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# Optional extra root CA (deploy/docker/extra-ca/README.md); build stage only. / CA raíz extra opcional; solo la etapa de build.
+COPY deploy/docker/extra-ca/ /extra-ca/
+RUN CA=$(ls /extra-ca/*.crt 2>/dev/null | head -1); if [ -n "$CA" ]; then export NODE_EXTRA_CA_CERTS="$CA"; fi; npm ci --no-audit --no-fund
 COPY src/Faro.Web/ ./
 RUN npx ng build --configuration production
 

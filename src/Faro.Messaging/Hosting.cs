@@ -19,6 +19,9 @@ public sealed class MessagingOptions
 
     public string? ServiceBusConnectionString { get; set; }
 
+    /// <summary>Fully qualified namespace (e.g. sb-faro-dev.servicebus.windows.net). When set, the client signs in with DefaultAzureCredential (managed identity) and no connection string exists (UC-91). / Espacio de nombres completo. Si está, el cliente ingresa con DefaultAzureCredential (identidad administrada) y no existe connection string (UC-91).</summary>
+    public string? ServiceBusNamespace { get; set; }
+
     /// <summary>Milliseconds between looks at the outbox. / Milisegundos entre revisiones del outbox.</summary>
     public int OutboxPollMilliseconds { get; set; } = 500;
 
@@ -157,8 +160,14 @@ public static class MessagingServiceCollectionExtensions
                 return new InMemoryTransport();
             }
 
+            // Managed identity (UC-91): no connection string exists when the namespace name is set. / Identidad administrada (UC-91): sin connection string cuando se da el espacio de nombres.
+            if (!string.IsNullOrWhiteSpace(o.ServiceBusNamespace))
+            {
+                return new ServiceBusTransport(new ServiceBusClient(o.ServiceBusNamespace, new Azure.Identity.DefaultAzureCredential()));
+            }
+
             return new ServiceBusTransport(new ServiceBusClient(
-                o.ServiceBusConnectionString ?? throw new InvalidOperationException("Set Messaging:ServiceBusConnectionString (dotnet user-secrets).")));
+                o.ServiceBusConnectionString ?? throw new InvalidOperationException("Set Messaging:ServiceBusConnectionString (dotnet user-secrets) or Messaging:ServiceBusNamespace (managed identity).")));
         });
         services.TryAddSingleton<IFaultInjector, NoFaults>();
         services.TryAddSingleton(TimeProvider.System);

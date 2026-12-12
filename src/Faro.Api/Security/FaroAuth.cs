@@ -59,6 +59,12 @@ internal sealed class AuthOptions
 
     /// <summary>False only for the local Keycloak over HTTP; production keeps it true. / False solo para el Keycloak local por HTTP; producción lo deja en true.</summary>
     public bool RequireHttpsMetadata { get; set; } = true;
+
+    /// <summary>Name of the claim that carries the tenant when the provider cannot emit "tenant_id" (Entra ID emits a directory extension claim). The API copies it to "tenant_id" after validation (UC-94). / Nombre del claim que lleva el tenant cuando el proveedor no puede emitir "tenant_id" (Entra ID emite un claim de extensión de directorio). La API lo copia a "tenant_id" tras validar (UC-94).</summary>
+    public string TenantClaim { get; set; } = FaroClaims.TenantId;
+
+    /// <summary>Same for the member id. / Lo mismo para el id de miembro.</summary>
+    public string MemberClaim { get; set; } = FaroClaims.MemberId;
 }
 
 /// <summary>
@@ -107,6 +113,21 @@ internal static partial class AuthLog
 
 internal static class FaroAuthExtensions
 {
+    /// <summary>Copies a provider-specific claim to its canonical name, unless the canonical one is already there (it never overrides a real tenant_id). / Copia un claim propio del proveedor a su nombre canónico, salvo que el canónico ya exista (nunca pisa un tenant_id real).</summary>
+    internal static void MapClaim(ClaimsIdentity identity, string source, string canonical)
+    {
+        if (string.Equals(source, canonical, StringComparison.Ordinal) || identity.HasClaim(c => c.Type == canonical))
+        {
+            return;
+        }
+
+        var value = identity.FindFirst(source)?.Value;
+        if (!string.IsNullOrEmpty(value))
+        {
+            identity.AddClaim(new Claim(canonical, value));
+        }
+    }
+
     /// <summary>
     /// JWT bearer (UC-71) plus the role and tenant policies (UC-72). The fallback policy asks for a signed-in user on every endpoint that says nothing
     /// else, so a forgotten endpoint is closed, not open (NFR-25).
@@ -138,6 +159,18 @@ internal static class FaroAuthExtensions
                 OnAuthenticationFailed = ctx =>
                 {
                     AuthLog.TokenRejected(ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Faro.Auth"), ctx.Exception.GetType().Name + ": " + ctx.Exception.Message.Split('\n')[0]);
+                    return Task.CompletedTask;
+                },
+                // Providers that name the tenant and member claims differently (Entra ID) are mapped to the canonical names once, here; the rest of the API only knows these two (UC-94).
+                // Los proveedores que nombran distinto los claims de tenant y miembro (Entra ID) se llevan una vez a los nombres canónicos acá; el resto de la API solo conoce estos dos (UC-94).
+                OnTokenValidated = ctx =>
+                {
+                    if (ctx.Principal?.Identity is ClaimsIdentity identity)
+                    {
+                        MapClaim(identity, options.TenantClaim, FaroClaims.TenantId);
+                        MapClaim(identity, options.MemberClaim, FaroClaims.MemberId);
+                    }
+
                     return Task.CompletedTask;
                 },
             };
