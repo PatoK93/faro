@@ -53,3 +53,9 @@ Status: current
 
 **EN:** Needs Docker. Keycloak: `KC_ADMIN_PASSWORD=<your-choice> docker compose -f tools/keycloak/docker-compose.yml up -d` (port 8180, realm `faro`, synthetic users). New packages come with `dotnet restore` and `npm install`. e2e starts Keycloak itself if it is not running. ZAP, Juice Shop and gitleaks are Docker images pulled on demand.
 **ES:** Necesita Docker. Keycloak: comando arriba (puerto 8180, realm `faro`, usuarios sintéticos). Los paquetes nuevos los traen `dotnet restore` y `npm install`. El e2e levanta Keycloak solo si no está. ZAP, Juice Shop y gitleaks son imágenes Docker que se bajan a pedido.
+
+## Containers and Kubernetes (step 11) / Contenedores y Kubernetes (paso 11)
+
+**EN:** Needs Docker. New tools: `kind` and `helm` (`winget install -e --id Kubernetes.kind --source winget`, `winget install -e --id Helm.Helm --source winget`; open a new shell so PATH updates); `kubectl` comes with Docker Desktop. The cluster, k6 (container `grafana/k6`), metrics-server and Traefik are pulled on demand and deleted with `deploy/kind/down.ps1`. Compose: `deploy/compose/.env` from `.env.example` (git-ignored; EULA already accepted by the owner on 2026-12-10). Everything in `docs/runbook.md`.
+**ES:** Necesita Docker. Herramientas nuevas: `kind` y `helm` (winget, comandos arriba; abrir una terminal nueva); `kubectl` viene con Docker Desktop. El clúster, k6, metrics-server y Traefik se bajan a pedido y se borran con `deploy/kind/down.ps1`. Compose: `deploy/compose/.env` desde `.env.example`. Todo en `docs/runbook.md`.
+

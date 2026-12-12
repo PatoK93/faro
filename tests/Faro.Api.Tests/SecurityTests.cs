@@ -380,7 +380,7 @@ public sealed partial class SecurityTests : IDisposable
     }
 
     private static bool IsPublic(string url) =>
-        url == "/" || url.StartsWith("/openapi", StringComparison.Ordinal) || url.StartsWith("/scalar", StringComparison.Ordinal);
+        url == "/" || url.StartsWith("/health/", StringComparison.Ordinal) || url.StartsWith("/openapi", StringComparison.Ordinal) || url.StartsWith("/scalar", StringComparison.Ordinal);
 
     private static HttpRequestMessage Request(HttpMethod method, string url)
     {

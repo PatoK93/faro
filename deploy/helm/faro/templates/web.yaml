@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 101, runAsGroup: 101, fsGroup: 101 }
+      containers:
+        - name: web
+          image: {{ .Values.images.web }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports: [{ name: http, containerPort: 8080 }]
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 5 }
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+          {{- include "faro.containerSecurity" . | nindent 10 }}
+          # nginx writes its pid, temp files and cache here; the rest of the filesystem is read-only. / nginx escribe acá su pid, temporales y caché; el resto es de solo lectura.
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /var/cache/nginx }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: cache, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  # NodePort so kind can publish it on localhost:4200 (deploy/kind/kind-config.yaml). / NodePort para que kind lo publique en localhost:4200.
+  type: NodePort
+  selector: { app: web }
+  ports: [{ name: http, port: 8080, targetPort: http, nodePort: {{ .Values.web.nodePort }} }]

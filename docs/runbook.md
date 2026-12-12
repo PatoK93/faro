@@ -1,0 +1,117 @@
+# Runbook: containers and Kubernetes / Contenedores y Kubernetes
+
+Status: current
+
+**EN:** How to run Faro in containers, what each number in the chart is based on, and how to diagnose three failures provoked on purpose (step 11, UC-80 to UC-86). Measured on 2026-12-11/12 on Docker Desktop (15 GB) with kind v0.33 (Kubernetes 1.37), Traefik 3.8, .NET 10.
+**ES:** Cómo correr Faro en contenedores, en qué se basa cada número del chart y cómo diagnosticar tres fallas provocadas a propósito (paso 11, UC-80 a UC-86). Medido el 2026-12-11/12 en Docker Desktop (15 GB) con kind v0.33 (Kubernetes 1.37), Traefik 3.8 y .NET 10.
+
+## 1. Run it / Correrlo
+
+| What / Qué | Command / Comando |
+|---|---|
+| Compose (Web 4200, API 5080, Billing 5090, Keycloak 8180) | `cd deploy/compose; cp .env.example .env` (fill it, `ACCEPT_EULA=Y` after reading the EULAs) then `docker compose up -d --build`; delete: `docker compose down -v` |
+| kind + Helm | `docker compose -f deploy/compose/compose.yaml build`, then `deploy/kind/up.ps1 -AcceptEula`; delete: `deploy/kind/down.ps1` |
+| End-to-end against containers / Punta a punta contra contenedores | `cd src/Faro.Web; $env:FARO_E2E_CONTAINERS=1; npm run e2e:node24` on a FRESH stack (the tests share state; a second run on the same data fails on taken slots). Raise the limit first: `RATE_LIMIT_PERMIT=100000` (compose) or `-RateLimit 100000` (kind). |
+| Load / Carga | `docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=20 -e DURATION=60s grafana/k6 run - < tools/k6/load.js` |
+
+**EN:** SQL Server, Redis, Keycloak and the emulator use `emptyDir` in kind: deleting the SQL pod wipes every database. After that restart in this order: `redis`, `servicebus`, then `api` and `billing` (`kubectl -n faro rollout restart deploy/...`), or the emulator and the API keep stale state.
+**ES:** SQL Server, Redis, Keycloak y el emulador usan `emptyDir` en kind: borrar el pod de SQL borra todas las bases. Después reiniciar en este orden: `redis`, `servicebus`, luego `api` y `billing`.
+
+**EN:** If an antivirus intercepts TLS to localhost (AVG Web Shield did here: `x509: certificate signed by unknown authority`, intermittent), do not disable verification. Run kubectl inside the node and render the chart on the host: `helm template faro deploy/helm/faro -n faro --set ... | docker exec -i faro-control-plane kubectl apply -n faro -f -`, and `docker exec -i faro-control-plane kubectl ...` for the rest. Traefik was installed with Helm before the interception started; with the problem active, render it the same way.
+**ES:** Si un antivirus intercepta el TLS a localhost, no desactivar la verificación: kubectl dentro del nodo y el chart renderizado en el host (comando arriba).
+
+## 2. Images / Imágenes (UC-80, NFR-31)
+
+| Image / Imagen | Base | Size in Docker Desktop (uncompressed) / en el nodo (compressed) | User / Usuario |
+|---|---|---|---|
+| faro-api | `aspnet:10.0-noble-chiseled-extra` | 361 MB / 104 MB | `app` (64198) |
+| faro-billing | same / igual | 352 MB / 101 MB | `app` (64198) |
+| faro-web | `nginx-unprivileged:stable-alpine` | 91 MB / 26 MB | `nginx` (101) |
+
+**EN:** `chiseled-extra` instead of `chiseled`: the plain one has no ICU and `Microsoft.Data.SqlClient` stops with «Globalization Invariant Mode is not supported»; it also needs the time zones of OD-01. No shell in the image: use `kubectl debug` or a busybox pod to look inside. Layer cache: `Directory.*`, `.editorconfig` and the `.csproj` files are copied before the code, so a code change skips `dotnet restore`.
+**ES:** `chiseled-extra` en vez de `chiseled`: la común no trae ICU y SqlClient se detiene; además hacen falta las zonas horarias de OD-01. Sin shell en la imagen. Caché de capas: primero proyectos, después código.
+
+## 3. What each number is based on / En qué se basa cada número (UC-84)
+
+Load: `tools/k6/load.js`, 20 virtual users, `spaces` + `plans` through Traefik, about 1.700 req/s (read endpoints with a token). / Carga: 20 usuarios virtuales, unos 1.700 req/s.
+
+| Measurement / Medición | Value / Valor | Decision / Decisión |
+|---|---|---|
+| API memory idle / en reposo | 86 a 97 MiB | request 128Mi |
+| API memory under load / bajo carga | 117 a 120 MiB (peak) | limit 256Mi: 2x the peak; the OOM test below uses 64Mi |
+| API CPU idle / en reposo | 45 a 83 m just after load, a few m at rest | request 100m (HPA reference) |
+| API CPU under load / bajo carga | ~1.500 a 1.900 m per pod with 5 pods | **no CPU limit** (throttling adds latency; the node's CPU is shared) |
+| Billing memory | 73 a 81 MiB | request 96Mi, limit 192Mi |
+| Web (nginx) memory | 15 a 16 MiB | request 16Mi, limit 64Mi |
+| Autoscaling / Autoescalado | 2 pods → 5 pods during a 30 s run at 70% of the CPU request; back to 2 after the stabilization window (5 min) | `hpa` 2 to 5 |
+
+**EN:** Memory has a limit and CPU does not on purpose: memory is not compressible (over the limit the kernel kills the process: OOMKilled), CPU is (over its request it only slows down).
+**ES:** Memoria con límite y CPU sin límite a propósito: la memoria no se comprime (pasarse mata el proceso), la CPU sí (pasarse solo enlentece).
+
+## 4. Rolling update under load / Rolling update bajo carga (UC-85, NFR-33)
+
+`kubectl -n faro rollout restart deploy/api` while k6 runs 20 users for 60 s, 5 pods:
+
+| | Requests | Failed / Fallidas |
+|---|---|---|
+| Chart as is: `maxUnavailable: 0`, readiness, `preStop sleep 5`, `terminationGracePeriodSeconds: 40` | 94.845 | **0 (0,00%)** |
+| Control: no readiness, no preStop, `maxUnavailable: 100%`, grace 1 s | 26.851 | **2.164 (8,05%)** |
+
+**EN:** What makes it work: (1) `maxUnavailable: 0` and `maxSurge: 1`: a new pod must be Ready before an old one is removed. (2) readiness: the Service only sends traffic to a pod that answers `/health/ready`. (3) `preStop sleep 5`: after the pod is marked Terminating, Traefik and kube-proxy need a few seconds to stop sending it requests; the sleep keeps the app serving meanwhile. (4) After SIGTERM the host stops accepting, finishes in-flight requests and stops the outbox and consumers within `Host:ShutdownSeconds` (25), less than the grace period (40).
+**ES:** Qué lo hace posible: (1) un pod nuevo debe estar Ready antes de sacar uno viejo; (2) readiness: el Service solo manda tráfico a quien responde `/health/ready`; (3) `preStop sleep 5`: tras marcar el pod Terminating, Traefik y kube-proxy tardan unos segundos en dejar de enviarle pedidos; (4) tras SIGTERM el host deja de aceptar, termina lo que está en curso y detiene outbox y consumidores en 25 s, menos que los 40 s de gracia.
+
+### From «Kubernetes replaces a pod» to «the new one gets traffic» / Del reemplazo al tráfico nuevo
+
+1. The Deployment controller creates a new ReplicaSet (pod template changed) and scales it up by 1 (`maxSurge`). / Crea un ReplicaSet nuevo y lo sube en 1.
+2. The scheduler picks a node; the kubelet pulls the image (cached) and starts the container as user `app`. / El scheduler elige nodo y el kubelet arranca el contenedor.
+3. The **startup** probe (`/health/live`, every 3 s, up to 40 tries) waits while the API migrates and seeds; liveness and readiness do not run before it passes. / La probe de arranque espera mientras la API migra.
+4. The **readiness** probe (`/health/ready`: database answers) passes: the pod becomes Ready and its IP enters the EndpointSlice of Service `api`; Traefik and kube-proxy pick it up and traffic starts. / Readiness pasa: la IP entra al EndpointSlice y llega tráfico.
+5. Only now the controller scales the old ReplicaSet down by 1 (`maxUnavailable: 0`): the old pod gets a deletion timestamp, goes out of the EndpointSlice, and the kubelet runs `preStop` (sleep 5). / Recién ahí baja el ReplicaSet viejo.
+6. SIGTERM reaches the app: stops accepting, finishes in-flight requests, stops the outbox and consumers; if it takes more than 40 s the kubelet sends SIGKILL. / SIGTERM; si pasa de 40 s, SIGKILL.
+7. Steps 1 to 6 repeat until all pods are new. / Se repite hasta que todos son nuevos.
+
+## 5. Three provoked failures / Tres fallas provocadas (UC-86)
+
+### 5.1 OOMKilled
+
+**EN:** Provoked with `kubectl -n faro set resources deploy/api --requests=memory=32Mi --limits=memory=64Mi`.
+**ES:** Provocada bajando el límite de memoria a 64Mi.
+
+| Symptom / Síntoma | Command / Comando | Cause / Causa | Fix / Arreglo |
+|---|---|---|---|
+| New pod `CrashLoopBackOff`, restarts grow; the old pods keep serving (rollout stalls, `maxUnavailable: 0`) | `kubectl -n faro get pods`; `kubectl -n faro describe pod <pod>` shows `Last State: Terminated, Reason: OOMKilled, Exit Code: 137` | The process used more memory than the limit (64Mi < the 86 to 120 MiB measured); the kernel killed it | Raise the limit from a measurement (section 3), or find the leak; `kubectl rollout undo deploy/api` to go back |
+
+Exit code 137 = 128 + 9 (SIGKILL). 143 = 128 + 15 (SIGTERM: the kubelet stopped it, e.g. a failed probe). / 137 = SIGKILL; 143 = SIGTERM (el kubelet lo detuvo, p. ej. una probe).
+
+### 5.2 Readiness fails: pods out of the Service / Readiness falla: pods fuera del Service
+
+**EN:** Provoked with `kubectl -n faro scale deploy/sql --replicas=0` (the dependency of `/health/ready`).
+**ES:** Provocada apagando SQL Server.
+
+| Symptom / Síntoma | Command / Comando | Cause / Causa | Fix / Arreglo |
+|---|---|---|---|
+| Every API call returns **503** `no available server` (Traefik); pods `0/1 Running` with **0 restarts** | `kubectl -n faro get pods`; `kubectl -n faro get endpointslices -l kubernetes.io/service-name=api` (no ready endpoint); `describe pod` shows `Readiness probe failed ... 503` | readiness says «I cannot serve» because the database does not answer; liveness (`/health/live`) still passes, so nothing is restarted (restarting would not fix a database) | Bring the database back. In this local cluster its data is `emptyDir` and is gone: restart `api` and `billing` so they migrate again (section 1) |
+
+**EN:** This is the difference liveness vs readiness: liveness answers «should the kubelet restart me?», readiness answers «should the Service send me traffic?». A liveness that looked at the database would have restarted all five pods for nothing.
+**ES:** Liveness responde «¿me reinicia el kubelet?»; readiness responde «¿el Service me manda tráfico?». Un liveness que mirara la base habría reiniciado los cinco pods sin arreglar nada.
+
+### 5.3 ImagePullBackOff
+
+**EN:** Provoked with `kubectl -n faro set image deploy/api api=faro-api:nope`.
+**ES:** Provocada con una imagen inexistente.
+
+| Symptom / Síntoma | Command / Comando | Cause / Causa | Fix / Arreglo |
+|---|---|---|---|
+| New pod `ErrImagePull` then `ImagePullBackOff`; the rollout never finishes (`error: timed out waiting for the condition`); old pods stay | `kubectl -n faro get pods`; `describe pod` → Events `Failed to pull image "faro-api:nope"` | The tag does not exist in the node or in a registry (in kind: `kind load docker-image` was not run) | `kubectl -n faro rollout undo deploy/api`; fix the tag or load the image |
+
+**EN:** A missing required variable behaves like the OOM case from outside (`CrashLoopBackOff`, exit code 1 or 134): `kubectl logs <pod> --previous` shows the exception.
+**ES:** Una variable obligatoria faltante se ve como el caso OOM desde afuera: `kubectl logs <pod> --previous` muestra la excepción.
+
+### Found while testing / Hallado probando
+
+- **EN:** `$(VAR)` in a Kubernetes `env` value is only expanded for variables declared **before** it; with the secret declared after, the connection string kept the literal text and SQL Server answered «Login failed» (pods never became ready: the startup probe killed them with exit 143). Fixed in the chart (`SQL_PASSWORD` first).
+  **ES:** `$(VAR)` solo se expande con variables declaradas antes; con el orden al revés la cadena quedó literal y SQL rechazó el ingreso.
+- **EN:** Changing a ConfigMap read with `envFrom` does not restart pods; the chart adds a `checksum/config` annotation so a values change rolls them.
+  **ES:** Un cambio de ConfigMap por `envFrom` no reinicia pods; el chart agrega la anotación `checksum/config`.
+- **EN:** In the Production environment there is no Scalar UI (development only): the end-to-end test for it is skipped with `FARO_E2E_CONTAINERS=1`.
+  **ES:** En Production no hay UI Scalar (solo desarrollo): ese test se omite con `FARO_E2E_CONTAINERS=1`.

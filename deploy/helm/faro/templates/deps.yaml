@@ -1,0 +1,132 @@
+{{- if .Values.deps.enabled }}
+# Local-only dependencies (UC-83): SQL Server, Redis, Keycloak and the Service Bus emulator. Data lives in emptyDir: it is lost with the pod, which is what a throwaway local cluster wants.
+# Dependencias solo locales (UC-83). Los datos viven en emptyDir: se pierden con el pod, lo que quiere un clúster local descartable.
+# ConfigMaps keycloak-realm and servicebus-config are created from tools/ by deploy/kind/up.ps1 (one source of truth). / Los ConfigMaps los crea up.ps1 desde tools/ (una sola fuente).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sql
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: sql } }
+  template:
+    metadata: { labels: { app: sql } }
+    spec:
+      containers:
+        - name: sql
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: tds, containerPort: 1433 }]
+          env:
+            - { name: ACCEPT_EULA, value: {{ required "set deps.acceptEula=Y after reading the EULA" .Values.deps.acceptEula | quote }} }
+            - name: MSSQL_SA_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "faro.secretName" . }}, key: SQL_PASSWORD } }
+          readinessProbe: { tcpSocket: { port: tds }, periodSeconds: 5 }
+          resources: { requests: { cpu: 200m, memory: 1536Mi }, limits: { memory: 3Gi } }
+          volumeMounts: [{ name: data, mountPath: /var/opt/mssql }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: sql }
+spec: { selector: { app: sql }, ports: [{ port: 1433, targetPort: tds }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: redis } }
+  template:
+    metadata: { labels: { app: redis } }
+    spec:
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: redis, containerPort: 6379 }]
+          readinessProbe: { tcpSocket: { port: redis }, periodSeconds: 5 }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: redis }
+spec: { selector: { app: redis }, ports: [{ port: 6379, targetPort: redis }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: servicebus
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: servicebus } }
+  template:
+    metadata: { labels: { app: servicebus } }
+    spec:
+      # The emulator needs SQL up first. / El emulador necesita SQL arriba primero.
+      initContainers:
+        - name: wait-sql
+          image: busybox:stable
+          command: ["sh", "-c", "until nc -z sql 1433; do sleep 2; done"]
+      containers:
+        - name: servicebus
+          image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: amqp, containerPort: 5672 }]
+          env:
+            - { name: ACCEPT_EULA, value: {{ .Values.deps.acceptEula | quote }} }
+            - { name: SQL_SERVER, value: sql }
+            - name: MSSQL_SA_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "faro.secretName" . }}, key: SQL_PASSWORD } }
+          readinessProbe: { tcpSocket: { port: amqp }, periodSeconds: 5 }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } }
+          volumeMounts: [{ name: config, mountPath: /ServiceBus_Emulator/ConfigFiles/Config.json, subPath: Config.json, readOnly: true }]
+      volumes: [{ name: config, configMap: { name: servicebus-config } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: servicebus }
+spec: { selector: { app: servicebus }, ports: [{ port: 5672, targetPort: amqp }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: keycloak } }
+  template:
+    metadata: { labels: { app: keycloak } }
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8.2
+          imagePullPolicy: IfNotPresent
+          args: ["start-dev", "--import-realm"]
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            - { name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin }
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "faro.secretName" . }}, key: KC_ADMIN_PASSWORD } }
+            - { name: KC_HTTP_PORT, value: "8080" }
+            - { name: KC_HOSTNAME, value: {{ regexReplaceAll "/realms/.*$" .Values.public.issuer "" | quote }} }
+            - { name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true" }
+          readinessProbe: { httpGet: { path: /realms/faro, port: http }, periodSeconds: 5, failureThreshold: 40 }
+          resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: realm, mountPath: /opt/keycloak/data/import/realm-faro.json, subPath: realm-faro.json, readOnly: true }]
+      volumes: [{ name: realm, configMap: { name: keycloak-realm } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: keycloak }
+spec:
+  type: NodePort
+  selector: { app: keycloak }
+  ports: [{ name: http, port: 8080, targetPort: http, nodePort: {{ .Values.keycloak.nodePort }} }]
+{{- end }}
