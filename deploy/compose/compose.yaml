@@ -1,0 +1,116 @@
+# Whole Faro system in containers (UC-81): SQL Server, Redis, Keycloak, Azure Service Bus emulator, API, Billing and Web. Free, local, no cloud account.
+# Todo el sistema Faro en contenedores (UC-81). Gratis, local, sin cuenta en la nube.
+#
+# Up / Levantar:   cd deploy/compose; cp .env.example .env  (fill it)  ;  docker compose up -d --build
+# Down and delete data / Bajar y borrar datos:   docker compose down -v
+# Web http://localhost:4200  API http://localhost:5080  Billing http://localhost:5090  Keycloak http://localhost:8180
+# Same ports as the development setup, so the Web image works unchanged. Dev mode only: no TLS, no hardening. / Mismos puertos que en desarrollo, así la imagen Web funciona igual. Solo desarrollo.
+name: faro
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?set ACCEPT_EULA=Y after reading the EULA}
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:?set SQL_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 5s
+      retries: 30
+    volumes:
+      - sqldata:/var/opt/mssql
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+  servicebus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?set ACCEPT_EULA=Y after reading the EULA}
+      SQL_SERVER: sql
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:?set SQL_PASSWORD}
+    volumes:
+      - ../../tools/servicebus/Config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "8180:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?set KC_ADMIN_PASSWORD}
+      KC_HTTP_PORT: "8080"
+      # The browser reaches Keycloak at localhost:8180 and the API at keycloak:8080: the issuer in the tokens is the public one. / El navegador alcanza Keycloak en localhost:8180 y la API en keycloak:8080: el emisor de los tokens es el público.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - ../../tools/keycloak/realm-faro.json:/opt/keycloak/data/import/realm-faro.json:ro
+  api:
+    image: faro-api:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Api.Dockerfile
+    depends_on:
+      sql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      servicebus:
+        condition: service_started
+    ports:
+      - "5080:5080"
+    environment:
+      ConnectionStrings__Faro: "Server=sql;Database=Faro;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=true"
+      Redis__Enabled: "true"
+      Redis__ConnectionString: "redis:6379,abortConnect=false,connectTimeout=700,syncTimeout=700"
+      Database__MigrateOnStartup: "true"
+      Seed__Enabled: "true"
+      Auth__Authority: http://localhost:8180/realms/faro
+      Auth__MetadataAddress: http://keycloak:8080/realms/faro/.well-known/openid-configuration
+      Auth__Audience: faro-api
+      Auth__RequireHttpsMetadata: "false"
+      ServiceAuth__Key: ${SERVICE_KEY:?set SERVICE_KEY}
+      Cors__AllowedOrigins__0: http://localhost:4200
+      BillingService__BaseUrl: http://billing:5090/
+      Messaging__ServiceBusConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+      Messaging__AdminEndpoints: "true"
+      # 100 per minute by default (the API's own default); the end-to-end run raises it: RATE_LIMIT_PERMIT=100000 docker compose up -d. / 100 por minuto por defecto; la corrida de punta a punta lo sube.
+      RateLimiting__PermitLimit: ${RATE_LIMIT_PERMIT:-100}
+      Logging__LogLevel__Default: Information
+      Logging__LogLevel__Microsoft: Warning
+    restart: unless-stopped
+  billing:
+    image: faro-billing:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Billing.Dockerfile
+    depends_on:
+      sql:
+        condition: service_healthy
+      servicebus:
+        condition: service_started
+    ports:
+      - "5090:5090"
+    environment:
+      ConnectionStrings__Billing: "Server=sql;Database=FaroBilling;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=true"
+      ServiceAuth__Key: ${SERVICE_KEY:?set SERVICE_KEY}
+      Messaging__ServiceBusConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+      Messaging__AdminEndpoints: "true"
+      Logging__LogLevel__Default: Information
+      Logging__LogLevel__Microsoft: Warning
+    restart: unless-stopped
+  web:
+    image: faro-web:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Web.Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "4200:8080"
+volumes:
+  sqldata:

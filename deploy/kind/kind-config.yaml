@@ -1,0 +1,11 @@
+# Local Kubernetes cluster for Faro (UC-83). Free, in Docker, no cloud account. Publishes on localhost the same ports as development:
+# Web 4200, API 5080 (through the Ingress controller), Keycloak 8180. / Clúster local de Kubernetes para Faro. Publica en localhost los mismos puertos que desarrollo.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: faro
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30200, hostPort: 4200, protocol: TCP }
+      - { containerPort: 30080, hostPort: 5080, protocol: TCP }
+      - { containerPort: 30180, hostPort: 8180, protocol: TCP }

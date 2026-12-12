@@ -1,0 +1,19 @@
+# Keep the build context small and free of secrets and dev leftovers (UC-80).
+# Contexto de build chico y sin secretos ni restos de desarrollo (UC-80).
+**/bin/
+**/obj/
+**/node_modules/
+**/TestResults/
+**/test-results/
+**/playwright-report/
+src/Faro.Web/dist/
+src/Faro.Web/.angular/
+.git/
+private/
+access.local.md
+**/.env
+**/*.user
+**/appsettings.Development.json
+docs/
+deploy/helm/
+deploy/compose/

@@ -98,3 +98,32 @@ jobs:
         with:
           name: playwright-report
           path: src/Faro.Web/playwright-report
+
+  containers:
+    # Step 11: the three images build, the compose file and the Helm chart are valid. Nothing is pushed anywhere.
+    # Paso 11: las tres imágenes construyen, el compose y el chart de Helm son válidos. No se sube nada.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the images / Construir las imágenes
+        run: |
+          docker build -f deploy/docker/Api.Dockerfile -t faro-api:ci .
+          docker build -f deploy/docker/Billing.Dockerfile -t faro-billing:ci .
+          docker build -f deploy/docker/Web.Dockerfile -t faro-web:ci .
+      - name: Images run as non-root / Las imágenes corren sin root
+        run: |
+          for i in faro-api faro-billing faro-web; do
+            u=$(docker image inspect $i:ci --format '{{.Config.User}}')
+            echo "$i user=$u"; test -n "$u" && test "$u" != "root" && test "$u" != "0"
+          done
+      - name: Compose file is valid / El compose es válido
+        run: docker compose -f deploy/compose/compose.yaml config -q
+        env:
+          ACCEPT_EULA: Y
+          SQL_PASSWORD: placeholder-not-a-secret
+          KC_ADMIN_PASSWORD: placeholder-not-a-secret
+          SERVICE_KEY: placeholder-not-a-secret
+      - name: Helm chart lints and renders / El chart lintea y renderiza
+        run: |
+          helm lint deploy/helm/faro --set secrets.sqlPassword=x --set secrets.serviceKey=y --set secrets.keycloakAdminPassword=z --set deps.acceptEula=Y
+          helm template faro deploy/helm/faro --set secrets.sqlPassword=x --set secrets.serviceKey=y --set secrets.keycloakAdminPassword=z --set deps.acceptEula=Y > /dev/null

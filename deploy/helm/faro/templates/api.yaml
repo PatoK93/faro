@@ -1,0 +1,121 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  labels: {{- include "faro.labels" . | nindent 4 }}
+data:
+  Redis__Enabled: "true"
+  Redis__ConnectionString: "redis:6379,abortConnect=false,connectTimeout=700,syncTimeout=700"
+  Database__MigrateOnStartup: "true"
+  Seed__Enabled: {{ .Values.api.seed | quote }}
+  Auth__Authority: {{ .Values.public.issuer | quote }}
+  Auth__MetadataAddress: "http://keycloak:8080/realms/faro/.well-known/openid-configuration"
+  Auth__Audience: faro-api
+  Auth__RequireHttpsMetadata: "false"
+  Cors__AllowedOrigins__0: {{ .Values.public.webOrigin | quote }}
+  BillingService__BaseUrl: "http://billing:5090/"
+  Messaging__ServiceBusConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+  Messaging__AdminEndpoints: "true"
+  RateLimiting__PermitLimit: {{ .Values.api.rateLimitPermit | quote }}
+  Host__ShutdownSeconds: {{ .Values.api.shutdownSeconds | quote }}
+  Logging__LogLevel__Default: Information
+  Logging__LogLevel__Microsoft: Warning
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.api.hpa.enabled }}
+  replicas: {{ .Values.api.replicas }}
+  {{- end }}
+  # Rolling update without losing requests (UC-85): never remove a pod before its replacement is Ready. / Rolling update sin perder requests (UC-85).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: api }
+  template:
+    metadata:
+      labels: { app: api }
+      # Config changes roll the pods (envFrom does not do it by itself). / Un cambio de config renueva los pods (envFrom no lo hace solo).
+      annotations:
+        checksum/config: {{ list .Values.api .Values.public | toYaml | sha256sum }}
+    spec:
+      # Longer than preStop (5 s) + the app's shutdown plazo; after it the kubelet sends SIGKILL. / Mayor que preStop más el plazo de apagado de la app.
+      terminationGracePeriodSeconds: 40
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 64198, runAsGroup: 64198, fsGroup: 64198 }
+      containers:
+        - name: api
+          image: {{ .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports: [{ name: http, containerPort: 5080 }]
+          envFrom: [{ configMapRef: { name: api-config } }]
+          env:
+            # Defined first: $(SQL_PASSWORD) below is only expanded for variables declared before it. / Primero: $(SQL_PASSWORD) solo se expande con variables declaradas antes.
+            - name: SQL_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "faro.secretName" . }}, key: SQL_PASSWORD } }
+            - name: ConnectionStrings__Faro
+              value: "Server=sql;Database=Faro;User Id=sa;Password=$(SQL_PASSWORD);TrustServerCertificate=true"
+            - name: ServiceAuth__Key
+              valueFrom: { secretKeyRef: { name: {{ include "faro.secretName" . }}, key: SERVICE_KEY } }
+          # startup: the API migrates and seeds before it listens, so give it time without letting liveness kill it. / startup: la API migra y siembra antes de escuchar.
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 3, failureThreshold: 40 }
+          # liveness: "the process answers", never the database (UC-82). / liveness: «el proceso responde», nunca la base.
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, failureThreshold: 3 }
+          # readiness: "I can serve now" (database up). Out of the Service while it fails. / readiness: «puedo atender» (base arriba). Fuera del Service mientras falle.
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, failureThreshold: 2 }
+          lifecycle:
+            # Give the Service/Ingress time to stop sending traffic before SIGTERM reaches the app. / Dar tiempo a que Service e Ingress dejen de enviar tráfico antes de SIGTERM.
+            preStop: { sleep: { seconds: 5 } }
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- include "faro.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  selector: { app: api }
+  ports: [{ name: http, port: 5080, targetPort: http }]
+{{- if .Values.api.hpa.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: api }
+  minReplicas: {{ .Values.api.hpa.minReplicas }}
+  maxReplicas: {{ .Values.api.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ .Values.api.hpa.targetCPUUtilizationPercentage }} } }
+{{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+spec:
+  minAvailable: {{ .Values.api.pdb.minAvailable }}
+  selector:
+    matchLabels: { app: api }
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
+{{- end }}

@@ -1,0 +1,58 @@
+# Faro chart values (UC-83). Secrets are NEVER set here: pass them with --set or point to an existing Secret (UC-76).
+# Valores del chart de Faro (UC-83). Los secretos NUNCA van acá: pasarlos con --set o apuntar a un Secret existente (UC-76).
+images:
+  api: faro-api:dev
+  billing: faro-billing:dev
+  web: faro-web:dev
+  pullPolicy: IfNotPresent
+
+# Required unless existingSecret is set. / Obligatorios salvo que se indique existingSecret.
+secrets:
+  existingSecret: ""   # a Secret with keys SQL_PASSWORD, SERVICE_KEY, KC_ADMIN_PASSWORD
+  sqlPassword: ""
+  serviceKey: ""
+  keycloakAdminPassword: ""
+
+# Local-only dependencies (SQL Server, Redis, Keycloak, Service Bus emulator). Off in any real cluster: use managed services there (step 12).
+# Dependencias solo locales. Apagadas en un clúster real: ahí se usan servicios administrados (paso 12).
+deps:
+  enabled: true
+  acceptEula: ""       # "Y" after reading the SQL Server and Service Bus emulator EULAs. / "Y" tras leer los EULA.
+
+# URLs as the BROWSER sees them (the web image is built for these). / URLs como las ve el NAVEGADOR (la imagen web está construida para estas).
+public:
+  webOrigin: http://localhost:4200
+  issuer: http://localhost:8180/realms/faro
+
+api:
+  replicas: 2
+  seed: true
+  rateLimitPermit: 100
+  shutdownSeconds: 25
+  # Measured values, see docs/runbook.md (UC-84). / Valores medidos, ver docs/runbook.md (UC-84).
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  hpa: { enabled: true, minReplicas: 2, maxReplicas: 5, targetCPUUtilizationPercentage: 70 }
+  pdb: { minAvailable: 1 }
+
+billing:
+  replicas: 1
+  shutdownSeconds: 25
+  resources:
+    requests: { cpu: 25m, memory: 96Mi }
+    limits: { memory: 192Mi }
+
+web:
+  replicas: 2
+  nodePort: 30200
+  resources:
+    requests: { cpu: 5m, memory: 16Mi }
+    limits: { memory: 64Mi }
+
+ingress:
+  enabled: true
+  className: traefik
+
+keycloak:
+  nodePort: 30180
