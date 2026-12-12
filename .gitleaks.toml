@@ -5,7 +5,7 @@ title = "Faro"
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Synthetic values for local development and tests: not secrets / Valores sintéticos para desarrollo local y pruebas: no son secretos"
 regexes = [
   '''dev-only-key-not-a-secret-\d+''',
@@ -16,3 +16,9 @@ paths = [
   '''tools/keycloak/realm-faro\.json''',
   '''src/Faro\.Web/package-lock\.json''',
 ]
+
+[[allowlists]]
+description = "Built-in Azure role ids are public / Los ids de roles integrados de Azure son públicos"
+regexTarget = "line"
+regexes = ['''[A-Za-z]+RoleId = '[0-9a-f-]{36}''']
+paths = ['''deploy/bicep/modules/.*\.bicep''']
