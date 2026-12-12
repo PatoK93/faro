@@ -14,7 +14,7 @@ jobs:
     # Integration tests start their own SQL Server and Redis containers (Testcontainers, step 7, NFR-17).
     # Las pruebas de integración levantan sus propios contenedores de SQL Server y Redis (Testcontainers, paso 7).
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -48,7 +48,7 @@ jobs:
       run:
         working-directory: src/Faro.Web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: SQL Server with a random per-run password / SQL Server con clave aleatoria por corrida
         run: |
           PW="Aa1-$(openssl rand -hex 16)"
@@ -104,7 +104,7 @@ jobs:
     # Paso 11: las tres imágenes construyen, el compose y el chart de Helm son válidos. No se sube nada.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the images / Construir las imágenes
         run: |
           docker build -f deploy/docker/Api.Dockerfile -t faro-api:ci .
