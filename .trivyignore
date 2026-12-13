@@ -5,3 +5,13 @@
 # The chiseled image has no shell and no setuid programs and runs as a non-root user, so there is nothing to attack in practice. Decision of Patricio, 2026-12-13. Remove it when the base image is rebuilt.
 # No hay shell ni programas setuid en la imagen chiseled y corre sin root. Se quita cuando Microsoft reconstruya la imagen base.
 CVE-2026-136270 exp:2026-12-27
+#
+# nginx 1.30.6-r1 in the web image (nginx-unprivileged base, built by nginx.org and pinned in /etc/apk/world, so apk upgrade cannot update it). Fix: 1.30.7-r0.
+# The affected features (mail module, resolver, TLS, HTTP/2) are not used: nginx serves static files over plain HTTP on 8080 as non-root. Decision of Patricio, 2026-12-13. Remove when nginx.org publishes the rebuilt image.
+# nginx de la base nginx-unprivileged (compilación de nginx.org, fijado en apk): no se puede actualizar con apk upgrade. No se usan mail, resolver, TLS ni HTTP/2. Se quita cuando salga la imagen nueva.
+CVE-2026-113425 exp:2026-12-27
+CVE-2026-121810 exp:2026-12-27
+CVE-2026-123007 exp:2026-12-27
+CVE-2026-123633 exp:2026-12-27
+CVE-2026-118899 exp:2026-12-27
+CVE-2026-123634 exp:2026-12-27
