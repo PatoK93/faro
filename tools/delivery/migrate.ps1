@@ -16,6 +16,9 @@ New-Item -ItemType Directory -Force $out | Out-Null
 Push-Location $Root
 try {
     Invoke-Native dotnet @('tool', 'restore')
+    # A clean checkout (the runner) has no obj/: dotnet ef does not restore by itself, and the self-contained bundle needs the runtime-specific assets. / Un checkout limpio (el runner) no tiene obj/: dotnet ef no restaura solo y el bundle autocontenido necesita los assets del runtime.
+    Invoke-Native dotnet @('restore', 'src/Faro.Api/Faro.Api.csproj', '-r', $rid)
+    Invoke-Native dotnet @('restore', 'services/Faro.Billing.Service/Faro.Billing.Service.csproj', '-r', $rid)
     Invoke-Native dotnet @('ef', 'migrations', 'bundle', '--project', 'src/Faro.Api', '--output', "$out/api$exe", '--target-runtime', $rid, '--self-contained', '--force')
     Invoke-Native dotnet @('ef', 'migrations', 'bundle', '--project', 'services/Faro.Billing.Service', '--context', 'BillingDbContext', '--output', "$out/billing$exe", '--target-runtime', $rid, '--self-contained', '--force')
 }
