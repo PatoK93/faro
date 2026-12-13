@@ -48,6 +48,14 @@ Step / Paso: 13 (v0.13). Spec: UC-100 to UC-107, NFR-44 to NFR-50, FE-19, FE-20.
 - **EN:** The Azure Pipelines file is checked by `tools/delivery/validate-pipeline.js` (Node) against Microsoft's schema; the script handles two known false positives of that schema on purpose (compile-time `${{ if }}` blocks and a boolean parameter default) and was run locally, but the CI job that calls it has not run on GitHub yet. No real agent, service connection or environment approval was exercised.
 - **ES:** Los workflows no corrieron en GitHub (`cd.yml` no está en `main`); los environments `dev` y `prod` y el runner propio no están creados. Los scripts se probaron a mano en kind (con rollback) y las imágenes con Trivy. `dora.ps1` solo con datos de ejemplo. Azure Pipelines pasa el esquema salvo dos falsos positivos conocidos; no se probó con un agente real.
 
+## Vulnerability gate exceptions / Excepciones del gate de vulnerabilidades
+
+**EN:** The image gate (Trivy, high or critical with a known fix fails) reads `.trivyignore`. Each exception is scoped to one CVE, justified in the file and has an expiry date: after it the exception stops applying and the gate fails again, so it cannot be forgotten. Current: CVE-2026-136270 (glibc `libc6` in Microsoft's chiseled base image, fix `2.39-0ubuntu8.13` not published yet; no shell, no setuid programs, non-root user), expires 2026-12-27, decision of Patricio on 2026-12-13. Remove it when the base image is rebuilt.
+**ES:** El gate de imágenes lee `.trivyignore`. Cada excepción es de un solo CVE, está justificada en el archivo y vence: pasada la fecha deja de aplicar y el gate vuelve a fallar. Vigente: CVE-2026-136270 (glibc en la imagen base chiseled de Microsoft, el parche aún no está publicado), vence el 2026-12-27, decisión de Patricio del 2026-12-13. Se quita cuando se reconstruya la base.
+
+**EN:** Not verified locally: antivirus TLS interception blocks Trivy's database download on this machine (see `docs/runbook.md`), so the exception was first exercised by the CI of the pull request.
+**ES:** No verificado en local: el antivirus intercepta el TLS y Trivy no puede bajar su base de datos; la excepción se probó recién en el CI del pull request.
+
 ## Run it / Correrlo
 
 ```powershell

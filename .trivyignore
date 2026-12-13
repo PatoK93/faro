@@ -1,0 +1,7 @@
+# Scoped exceptions of the image vulnerability gate (UC-100, NFR-45). Each line: CVE, expiry. After the date the exception stops applying and the gate fails again, so it must be reviewed.
+# Excepciones acotadas del gate de vulnerabilidades de imágenes. Cada línea: CVE y vencimiento. Pasada la fecha deja de aplicar y el gate vuelve a fallar: hay que revisarla.
+#
+# CVE-2026-136270: glibc (libc6 2.39-0ubuntu8.12), privilege escalation in AT_SECURE programs. The fix (2.39-0ubuntu8.13) is not yet in Microsoft's base image dotnet/aspnet:10.0-noble-chiseled-extra.
+# The chiseled image has no shell and no setuid programs and runs as a non-root user, so there is nothing to attack in practice. Decision of Patricio, 2026-12-13. Remove it when the base image is rebuilt.
+# No hay shell ni programas setuid en la imagen chiseled y corre sin root. Se quita cuando Microsoft reconstruya la imagen base.
+CVE-2026-136270 exp:2026-12-27

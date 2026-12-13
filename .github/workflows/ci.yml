@@ -120,7 +120,7 @@ jobs:
         # High or critical with a known fix fails the build. Without a fix there is nothing to update: those are reported by the weekly Security workflow. / Alta o crítica con arreglo disponible falla.
         run: |
           for i in faro-api faro-billing faro-web; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $i:ci
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.69.3 image --ignorefile /.trivyignore --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $i:ci
           done
       - name: Compose file is valid / El compose es válido
         run: docker compose -f deploy/compose/compose.yaml config -q
