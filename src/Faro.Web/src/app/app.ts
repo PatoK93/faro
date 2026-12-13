@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth.service';
+import { environment } from '../environments/environment';
 
 @Component({
   selector: 'app-root',
@@ -38,8 +39,13 @@ import { AuthService } from './core/auth.service';
       </p>
     }
     <main id="main" tabindex="-1"><router-outlet /></main>
+    <footer>
+      <small data-testid="version">Faro {{ version }}</small>
+    </footer>
   `,
 })
 export class App {
   protected readonly auth = inject(AuthService);
+  // Shown so the post-deploy smoke test can check which build is running (FE-20). / Se muestra para que la prueba de humo vea qué build corre (FE-20).
+  protected readonly version = environment.version;
 }

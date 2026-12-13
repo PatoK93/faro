@@ -1,0 +1,80 @@
+# Azure Pipelines version of the Faro delivery flow (step 13, UC-106). Same stages and the same scripts (tools/delivery) as .github/workflows/cd.yml.
+# VALIDATED against the pipeline schema in CI, NEVER RUN: there is no Azure DevOps project (decision of 2026-12-13, no cost). To use it see docs/delivery.md.
+# Versión de Azure Pipelines del flujo de entrega de Faro. Mismas etapas y mismos scripts que cd.yml. Validada contra el esquema, NUNCA ejecutada.
+name: $(Build.BuildId)
+
+trigger:
+  branches:
+    include: [main]
+pr:
+  branches:
+    include: [main]
+
+parameters:
+  - name: runAzureWhatIf # Bicep what-if needs a service connection with workload identity federation (OIDC, no stored secret). Off: nothing to connect to.
+    type: boolean
+    default: false
+
+variables:
+  - group: faro-delivery # variable group: registry name and owner. NEVER secrets here: use a Key Vault-backed group or federated identity.
+  - name: majorMinor
+    value: '0.13'
+  - name: version
+    value: $[format('{0}.{1}', variables['majorMinor'], variables['Build.BuildId'])]
+
+stages:
+  - stage: CI
+    displayName: Build, test and gates
+    jobs:
+      - job: BuildAndTest
+        pool: { vmImage: ubuntu-latest }
+        steps:
+          - checkout: self
+          - task: UseDotNet@2
+            inputs: { useGlobalJson: true }
+          - script: dotnet build --configuration Release
+            displayName: Build
+          - script: dotnet test --configuration Release --no-build
+            displayName: Unit, architecture and integration tests
+            env: { FARO_TEST_REAL_BROKER: '1' }
+          - script: pwsh tools/check-coverage.ps1 -Threshold 80
+            displayName: Domain coverage gate (80%)
+          - script: |
+              dotnet list package --vulnerable --include-transitive | tee nuget-audit.txt
+              if grep -E "^\s+>\s.*\s(High|Critical)\s" nuget-audit.txt; then exit 1; fi
+            displayName: Dependency gate (NuGet, high or critical)
+          - script: az bicep build --file deploy/bicep/main.bicep --stdout > /dev/null
+            displayName: Infrastructure validation (Bicep)
+          - ${{ if eq(parameters.runAzureWhatIf, true) }}:
+              - task: AzureCLI@2
+                displayName: Bicep what-if (federated identity, no secret)
+                inputs:
+                  azureSubscription: faro-oidc # service connection of type "workload identity federation"
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: pwsh tools/azure/validate.ps1 -WhatIf
+
+  - stage: Publish
+    displayName: Build images once and publish
+    dependsOn: CI
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: Images
+        pool: { vmImage: ubuntu-latest }
+        steps:
+          - template: .azure/templates/build-images.yml
+            parameters: { version: $(version), prefix: $(registryPrefix) }
+
+  - stage: DeployDev
+    displayName: Deploy to dev
+    dependsOn: Publish
+    jobs:
+      - template: .azure/templates/deploy.yml
+        parameters: { environment: dev, version: $(version), prefix: $(registryPrefix) }
+
+  - stage: DeployProd
+    displayName: Deploy to prod (approval on the environment)
+    dependsOn: DeployDev
+    jobs:
+      - template: .azure/templates/deploy.yml
+        parameters: { environment: prod, version: $(version), prefix: $(registryPrefix) }

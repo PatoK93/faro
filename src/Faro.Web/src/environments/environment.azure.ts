@@ -3,6 +3,7 @@
 // No secrets: the client is a public SPA registration (authorization code + PKCE); there is no client secret to put here, and none may be added.
 // Sin secretos: el cliente es un registro SPA público (código de autorización + PKCE); no hay client secret para poner acá y no se debe agregar ninguno.
 export const environment = {
+  version: 'dev',
   apiBaseUrl: 'https://<api-fqdn>',
   oidc: {
     issuer: 'https://login.microsoftonline.com/<tenant-id>/v2.0',

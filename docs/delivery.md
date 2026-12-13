@@ -1,0 +1,69 @@
+# Delivery: CI/CD end to end / Entrega: CI/CD de punta a punta
+
+Status: current
+
+Step / Paso: 13 (v0.13). Spec: UC-100 to UC-107, NFR-44 to NFR-50, FE-19, FE-20. Decision record: [ADR-014](adr/ADR-014-cicd.md).
+
+## Flow / Flujo
+
+**EN:** One pull request runs CI (`.github/workflows/ci.yml`: build, tests, 80% domain coverage, NuGet and image vulnerability gates, Bicep, workflow lint). A green CI on `main` triggers CD (`cd.yml`): build the three images **once**, scan them, publish to GHCR with the version `<VERSION>.<run number>` (`VERSION` holds major.minor), then deploy that same artifact to **dev** automatically and to **prod** after a human approves the `prod` environment. Nothing is rebuilt per environment.
+**ES:** Un pull request corre CI (build, pruebas, 80% de cobertura de dominio, gates de dependencias e imágenes, Bicep, lint de workflows). Un CI verde en `main` dispara CD: se construyen las tres imágenes **una vez**, se escanean, se publican en GHCR con la versión `<VERSION>.<número de run>` y esa misma versión va a **dev** sola y a **prod** tras la aprobación humana del environment `prod`. Nada se reconstruye por entorno.
+
+| Step / Paso | Script (`tools/delivery/`) | What it does / Qué hace |
+|---|---|---|
+| Build | `build-images.ps1` | Three images with one version (UC-101) / Tres imágenes con una versión |
+| Cluster | `cluster.ps1 [-Down]` | Local kind cluster with namespaces `faro-dev` and `faro-prod`; `-Down` deletes it / Clúster kind local; `-Down` lo borra |
+| Deploy | `deploy.ps1 -Env dev\|prod -Version X` | Images, Secret per environment, dependencies, migrations, `helm --atomic`, smoke, rollback if the smoke fails (UC-102) |
+| Migrations | `migrate.ps1` | EF migration bundles for API and Billing, run before the app (UC-103) / Bundles de EF antes de la app |
+| Smoke | `smoke.ps1` | Readiness (with database), `/version`, 401 without token, Billing replicas, front and `/config.json` version (UC-104) |
+| Rollback | `rollback.ps1 -Env prod [-Revision N]` | Previous Helm revision plus a new smoke test (UC-105) / Revisión anterior de Helm y nueva prueba de humo |
+| Metrics | `dora.ps1 [-Days 30]` | Deployment frequency, lead time, change failure rate and time to restore from the real `cd.yml` runs (UC-107) |
+
+## Branches and versions / Ramas y versiones
+
+**EN:** Short-lived branches (`feature/`, `fix/`, `chore/`, `docs/`) and a pull request into `main`; nothing goes straight to `main`. Release version = `VERSION` (major.minor, edit it by hand) + the CD run number; the released commit gets the tag `v<version>`.
+**ES:** Ramas cortas y pull request a `main`. Versión = `VERSION` (mayor.menor, se edita a mano) + número de run de CD; el commit publicado recibe la etiqueta `v<versión>`.
+
+## Approvals, secrets, flags / Aprobaciones, secretos, flags
+
+- **EN:** `prod` needs a required reviewer on the GitHub environment. Registry login uses the workflow token (`GITHUB_TOKEN`), no stored secret. Cluster Secrets are random and live only in the cluster. Azure access in the Azure Pipelines version uses workload identity federation (OIDC), no stored secret.
+- **ES:** `prod` exige un reviewer en el environment de GitHub. El login al registro usa el token del workflow. Los Secrets del clúster son aleatorios y viven solo en el clúster. En Azure Pipelines el acceso a Azure es por federación de identidad (OIDC).
+- **EN:** Deploy is separate from release with the `availability-cache` feature flag (step 12): the code ships off or on without a new deploy. The web image is the same in dev and prod: its API URL and identity provider come from `/config.json` at runtime (FE-19), and the footer shows its version (FE-20).
+- **ES:** El despliegue se separa del lanzamiento con el flag `availability-cache`. La imagen Web es la misma en dev y prod: su configuración sale de `/config.json` y el pie muestra la versión.
+
+## Rollback
+
+**EN:** `deploy.ps1` uses `helm --atomic` (a failed rollout returns on its own) and runs the smoke test; if it fails it calls `rollback.ps1`. The database is **not** rolled back: migrations must be backward compatible (expand, then contract in a later release) so the previous app version works on the new schema.
+**ES:** `deploy.ps1` usa `helm --atomic` y la prueba de humo; si falla, llama a `rollback.ps1`. La base **no** se revierte: las migraciones son compatibles hacia atrás (expandir y contraer en otro release).
+
+## Azure Pipelines
+
+**EN:** `azure-pipelines.yml` and `.azure/templates/` implement the same stages with the same scripts. It is validated against its schema and **never run**: Azure DevOps is discarded (Patricio's order of 2026-12-13: it has a free tier, but no organization is created, ever; AGENTS.md premise 17). The file stays as a written and validated deliverable.
+**ES:** Mismas etapas y scripts. Se valida contra el esquema y **nunca se corrió**: Azure DevOps está descartado (orden de Patricio del 2026-12-13: tiene nivel gratuito, pero no se crea organización); el archivo queda como entregable escrito y validado.
+
+## What was not verified / Qué no se pudo verificar
+
+- **EN:** The GitHub workflows (`ci.yml` changes, `cd.yml`) have not run on GitHub: `cd.yml` is not on `main` yet. The `dev` and `prod` environments (with the required reviewer on `prod`) and the self-hosted runner with label `faro-delivery` are **not created** in the repository; the deploy jobs wait for them.
+- **EN:** The deploy, migration, smoke and rollback scripts were exercised by hand against a local kind cluster (including a manual rollback) and the images scanned with Trivy. `dora.ps1` was tested only with sample data: the real-run path needs `cd.yml` on `main`.
+- **EN:** The Azure Pipelines file is checked by `tools/delivery/validate-pipeline.js` (Node) against Microsoft's schema; the script handles two known false positives of that schema on purpose (compile-time `${{ if }}` blocks and a boolean parameter default) and was run locally, but the CI job that calls it has not run on GitHub yet. No real agent, service connection or environment approval was exercised.
+- **ES:** Los workflows no corrieron en GitHub (`cd.yml` no está en `main`); los environments `dev` y `prod` y el runner propio no están creados. Los scripts se probaron a mano en kind (con rollback) y las imágenes con Trivy. `dora.ps1` solo con datos de ejemplo. Azure Pipelines pasa el esquema salvo dos falsos positivos conocidos; no se probó con un agente real.
+
+## Vulnerability gate exceptions / Excepciones del gate de vulnerabilidades
+
+**EN:** The image gate (Trivy, high or critical with a known fix fails) reads `.trivyignore`. Each exception is scoped to one CVE, justified in the file and has an expiry date: after it the exception stops applying and the gate fails again, so it cannot be forgotten. Current: CVE-2026-136270 (glibc `libc6` in Microsoft chiseled base image, fix not published yet; no shell, no setuid programs, non-root user) and six nginx CVEs in the web image (nginx.org build pinned by the base image, `apk upgrade` cannot update it; mail, resolver, TLS and HTTP/2 unused), all expire 2026-12-27, decision of Patricio on 2026-12-13. Remove it when the base image is rebuilt.
+**ES:** El gate de imágenes lee `.trivyignore`. Cada excepción es de un solo CVE, está justificada en el archivo y vence: pasada la fecha deja de aplicar y el gate vuelve a fallar. Vigentes: CVE-2026-136270 (glibc en la base chiseled de Microsoft) y seis CVE de nginx en la imagen Web (compilación de nginx.org fijada por la base, apk upgrade no la actualiza; no se usan mail, resolver, TLS ni HTTP/2), vencen el 2026-12-27, decisión de Patricio del 2026-12-13. Se quita cuando se reconstruya la base.
+
+**EN:** Not verified locally: antivirus TLS interception blocks Trivy's database download on this machine (see `docs/runbook.md`), so the exception was first exercised by the CI of the pull request.
+**ES:** No verificado en local: el antivirus intercepta el TLS y Trivy no puede bajar su base de datos; la excepción se probó recién en el CI del pull request.
+
+## Run it / Correrlo
+
+```powershell
+tools/delivery/cluster.ps1                                   # create the cluster / crear el clúster
+tools/delivery/build-images.ps1 -Version 0.13.0
+tools/delivery/deploy.ps1 -Env dev -Version 0.13.0 -AcceptEula
+tools/delivery/rollback.ps1 -Env dev
+tools/delivery/cluster.ps1 -Down                             # delete everything / borrar todo
+```
+
+If antivirus intercepts TLS to the local API server, set `FARO_KUBE_VIA_DOCKER=1` (kubectl and helm run inside the kind network; see `docs/runbook.md`).

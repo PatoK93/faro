@@ -116,6 +116,12 @@ jobs:
             u=$(docker image inspect $i:ci --format '{{.Config.User}}')
             echo "$i user=$u"; test -n "$u" && test "$u" != "root" && test "$u" != "0"
           done
+      - name: Image vulnerability gate / Gate de vulnerabilidades de las imágenes (step 13, UC-100, NFR-45)
+        # High or critical with a known fix fails the build. Without a fix there is nothing to update: those are reported by the weekly Security workflow. / Alta o crítica con arreglo disponible falla.
+        run: |
+          for i in faro-api faro-billing faro-web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.69.3 image --ignorefile /.trivyignore --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $i:ci
+          done
       - name: Compose file is valid / El compose es válido
         run: docker compose -f deploy/compose/compose.yaml config -q
         env:
@@ -137,3 +143,30 @@ jobs:
       - run: az bicep install
       - run: az bicep build --file deploy/bicep/main.bicep --stdout > /dev/null
       - run: az bicep build-params --file deploy/bicep/params/dev.bicepparam --stdout > /dev/null
+
+  delivery:
+    # Step 13 (UC-100, UC-106, NFR-48): the pipelines themselves are checked as code. Nothing is deployed here; deploying is cd.yml.
+    # Paso 13: los pipelines se validan como código. Acá no se despliega nada; eso es cd.yml.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GitHub Actions workflows lint / Lint de los workflows
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color -shellcheck=
+      - name: PowerShell scripts parse / Los scripts de PowerShell compilan
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem tools/delivery -Filter *.ps1) {
+            $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e)
+            if ($e) { $e | ForEach-Object { "::error file=$($f.Name)::$($_.Message)" }; $bad++ }
+          }
+          if ($bad) { exit 1 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Azure Pipelines YAML matches its schema / El YAML de Azure Pipelines cumple su esquema
+        # Validated, never run here: there is no Azure DevOps project (decision of 2026-12-13). Node, not Python. / Se valida, no se corre.
+        run: |
+          npm install --silent --prefix "$RUNNER_TEMP/validator" ajv@8 yaml
+          curl -sSfL https://raw.githubusercontent.com/microsoft/azure-pipelines-vscode/main/service-schema.json -o "$RUNNER_TEMP/azure-pipelines-schema.json"
+          NODE_PATH="$RUNNER_TEMP/validator/node_modules" node tools/delivery/validate-pipeline.js "$RUNNER_TEMP/azure-pipelines-schema.json" azure-pipelines.yml .azure/templates/*.yml

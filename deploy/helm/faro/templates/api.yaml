@@ -1,3 +1,4 @@
+{{- if .Values.apps.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,7 +7,8 @@ metadata:
 data:
   Redis__Enabled: "true"
   Redis__ConnectionString: "redis:6379,abortConnect=false,connectTimeout=700,syncTimeout=700"
-  Database__MigrateOnStartup: "true"
+  # false where the pipeline runs the migration bundle first (step 13, UC-103). / false donde el pipeline corre antes el bundle de migraciones (paso 13, UC-103).
+  Database__MigrateOnStartup: {{ .Values.migrateOnStartup | quote }}
   Seed__Enabled: {{ .Values.api.seed | quote }}
   Auth__Authority: {{ .Values.public.issuer | quote }}
   Auth__MetadataAddress: "http://keycloak:8080/realms/faro/.well-known/openid-configuration"
@@ -41,7 +43,7 @@ spec:
       labels: { app: api }
       # Config changes roll the pods (envFrom does not do it by itself). / Un cambio de config renueva los pods (envFrom no lo hace solo).
       annotations:
-        checksum/config: {{ list .Values.api .Values.public | toYaml | sha256sum }}
+        checksum/config: {{ list .Values.api .Values.public .Values.migrateOnStartup | toYaml | sha256sum }}
     spec:
       # Longer than preStop (5 s) + the app's shutdown plazo; after it the kubelet sends SIGKILL. / Mayor que preStop más el plazo de apagado de la app.
       terminationGracePeriodSeconds: 40
@@ -82,7 +84,13 @@ metadata:
   labels: {{- include "faro.labels" . | nindent 4 }}
 spec:
   selector: { app: api }
+  {{- if .Values.api.nodePort }}
+  # Published on the host by kind in the delivery environments (deploy/kind/kind-delivery.yaml). / Publicado en el host por kind en los entornos de entrega.
+  type: NodePort
+  ports: [{ name: http, port: 5080, targetPort: http, nodePort: {{ .Values.api.nodePort }} }]
+  {{- else }}
   ports: [{ name: http, port: 5080, targetPort: http }]
+  {{- end }}
 {{- if .Values.api.hpa.enabled }}
 ---
 apiVersion: autoscaling/v2
@@ -118,4 +126,5 @@ spec:
     - http:
         paths:
           - { path: /, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
+{{- end }}
 {{- end }}

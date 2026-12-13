@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './core/auth.service';
 import { fakeAuth } from './testing/test-providers';
+import { environment } from '../environments/environment';
 
 describe('App', () => {
   const render = async (auth: ReturnType<typeof fakeAuth>) => {
@@ -50,5 +51,11 @@ describe('App', () => {
     const { el } = await render(fakeAuth({ tenant: null }));
     const warning = el.querySelector('[data-testid="no-tenant"]');
     expect(warning?.getAttribute('role')).toBe('alert');
+  });
+
+  it('FE-20: the footer shows the running version, which the smoke test reads / el pie muestra la versión que lee la prueba de humo', async () => {
+    const { el } = await render(fakeAuth());
+    const version = el.querySelector('footer [data-testid="version"]');
+    expect(version?.textContent?.trim()).toBe(`Faro ${environment.version}`);
   });
 });

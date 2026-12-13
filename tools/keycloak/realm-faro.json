@@ -141,15 +141,19 @@
       "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://localhost:4200/*",
-        "http://127.0.0.1:4200/*"
+        "http://127.0.0.1:4200/*",
+        "http://localhost:4210/*",
+        "http://localhost:4220/*"
       ],
       "webOrigins": [
         "http://localhost:4200",
-        "http://127.0.0.1:4200"
+        "http://127.0.0.1:4200",
+        "http://localhost:4210",
+        "http://localhost:4220"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:4200/*##http://127.0.0.1:4200/*"
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://127.0.0.1:4200/*##http://localhost:4210/*##http://localhost:4220/*"
       },
       "defaultClientScopes": [
         "basic",

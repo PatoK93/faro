@@ -14,7 +14,8 @@ COPY Directory.Build.props Directory.Packages.props global.json .editorconfig ./
 COPY --parents src/**/*.csproj services/**/*.csproj ./
 RUN dotnet restore src/Faro.Api/Faro.Api.csproj
 COPY src ./src
-RUN dotnet publish src/Faro.Api/Faro.Api.csproj -c Release --no-restore -o /out -p:UseAppHost=false -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false
+ARG VERSION=0.0.0-dev
+RUN dotnet publish src/Faro.Api/Faro.Api.csproj -c Release --no-restore -o /out -p:UseAppHost=false -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false -p:InformationalVersion=$VERSION -p:IncludeSourceRevisionInInformationalVersion=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS runtime
 WORKDIR /app

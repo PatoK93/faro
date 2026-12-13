@@ -21,7 +21,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     // Order: token first, then error normalization on the way back. / Orden: primero el token, después la normalización de errores a la vuelta.
     provideHttpClient(withInterceptors([authInterceptor, problemInterceptor])),
-    { provide: API_BASE_URL, useValue: environment.apiBaseUrl },
+    // Factory, not a value: /config.json is applied before bootstrap, after this module loads (FE-19). / Factoría y no valor: /config.json se aplica antes del arranque, después de cargar este módulo (FE-19).
+    { provide: API_BASE_URL, useFactory: () => environment.apiBaseUrl },
     // OIDC (UC-70): the library only talks to the identity provider; our interceptor decides where the token goes. / OIDC (UC-70): la librería solo habla con el proveedor de identidad; nuestro interceptor decide a dónde va el token.
     provideOAuthClient(),
     provideAppInitializer(() => inject(AuthService).init()),

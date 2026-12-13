@@ -33,4 +33,17 @@ public sealed class HealthTests
         (await http.GetAsync("/health/ready")).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         (await http.GetAsync("/health/live")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    /// <summary>UC-104: the post-deploy smoke test reads the running version without a token. / La prueba de humo lee la versión sin token.</summary>
+    [Fact]
+    public async Task Version_answers_without_a_token()
+    {
+        using var factory = new ApiFactory();
+        using var http = factory.CreateAnonymousClient();
+
+        var response = await http.GetAsync("/version");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("\"version\":");
+    }
 }
