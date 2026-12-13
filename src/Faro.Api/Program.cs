@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
@@ -216,6 +217,8 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapFaroHealth();
+// Deployed version for the post-deploy smoke test and rollbacks (UC-104). Operational, not part of the OpenAPI contract. / Versión desplegada para la prueba de humo y los rollbacks (UC-104). Operativo, fuera del contrato OpenAPI.
+app.MapGet("/version", () => Results.Ok(new { version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown" })).ExcludeFromDescription().AllowAnonymous();
 app.MapOpenApi().AllowAnonymous();
 if (!app.Environment.IsDevelopment())
 {
