@@ -9,6 +9,9 @@ COPY deploy/docker/extra-ca/ /extra-ca/
 RUN CA=$(ls /extra-ca/*.crt 2>/dev/null | head -1); if [ -n "$CA" ]; then export NODE_EXTRA_CA_CERTS="$CA"; fi; npm ci --no-audit --no-fund
 COPY src/Faro.Web/ ./
 RUN npx ng build --configuration production
+ARG VERSION=0.0.0-dev
+# Default version in config.json; each environment overrides it (and the API URL) with its own file (FE-19). / Versión por defecto en config.json; cada entorno lo pisa con su archivo (FE-19).
+RUN printf '{ "version": "%s" }\n' "$VERSION" > /web/dist/faro-web/browser/config.json
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 COPY deploy/docker/nginx.conf /etc/nginx/conf.d/default.conf

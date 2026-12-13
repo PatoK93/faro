@@ -1,0 +1,9 @@
+# Environment "dev" in the delivery cluster (step 13, UC-102). Same chart, same images; only these values change. No secrets.
+# Entorno "dev" en el clúster de entrega (paso 13). Mismo chart y mismas imágenes; solo cambian estos valores. Sin secretos.
+secrets: { existingSecret: faro-env-secrets }
+ingress: { enabled: false }
+public: { webOrigin: "http://localhost:4210", apiOrigin: "http://localhost:5110", issuer: "http://localhost:8190/realms/faro" }
+web: { nodePort: 30210, replicas: 1 }
+api: { nodePort: 30211, replicas: 1, hpa: { enabled: false, minReplicas: 1, maxReplicas: 1, targetCPUUtilizationPercentage: 70 }, pdb: { minAvailable: 0 } }
+keycloak: { nodePort: 30212 }
+migrateOnStartup: false

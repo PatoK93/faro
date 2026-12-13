@@ -12,7 +12,8 @@ COPY --parents src/**/*.csproj services/**/*.csproj ./
 RUN dotnet restore services/Faro.Billing.Service/Faro.Billing.Service.csproj
 COPY src ./src
 COPY services ./services
-RUN dotnet publish services/Faro.Billing.Service/Faro.Billing.Service.csproj -c Release --no-restore -o /out -p:UseAppHost=false -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false
+ARG VERSION=0.0.0-dev
+RUN dotnet publish services/Faro.Billing.Service/Faro.Billing.Service.csproj -c Release --no-restore -o /out -p:UseAppHost=false -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false -p:InformationalVersion=$VERSION -p:IncludeSourceRevisionInInformationalVersion=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS runtime
 WORKDIR /app

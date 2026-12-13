@@ -6,6 +6,12 @@ images:
   web: faro-web:dev
   pullPolicy: IfNotPresent
 
+# Step 13 (UC-102/103): version shown by the front and the API; apps/deps can be released apart (deps = what a managed service is in the cloud); migrations run in the pipeline.
+# Paso 13: versión que muestran el front y la API; apps y deps se pueden publicar por separado; las migraciones corren en el pipeline.
+version: dev
+apps: { enabled: true }
+migrateOnStartup: true
+
 # Required unless existingSecret is set. / Obligatorios salvo que se indique existingSecret.
 secrets:
   existingSecret: ""   # a Secret with keys SQL_PASSWORD, SERVICE_KEY, KC_ADMIN_PASSWORD
@@ -23,8 +29,10 @@ deps:
 public:
   webOrigin: http://localhost:4200
   issuer: http://localhost:8180/realms/faro
+  apiOrigin: http://localhost:5080
 
 api:
+  nodePort: 0   # 0 = ClusterIP behind the Ingress / 0 = ClusterIP detrás del Ingress
   replicas: 2
   seed: true
   rateLimitPermit: 100

@@ -1,3 +1,4 @@
+{{- if .Values.apps.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,6 +7,7 @@ metadata:
 data:
   Messaging__ServiceBusConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
   Messaging__AdminEndpoints: "true"
+  Database__MigrateOnStartup: {{ .Values.migrateOnStartup | quote }}
   Host__ShutdownSeconds: {{ .Values.billing.shutdownSeconds | quote }}
   Logging__LogLevel__Default: Information
   Logging__LogLevel__Microsoft: Warning
@@ -26,7 +28,7 @@ spec:
     metadata:
       labels: { app: billing }
       annotations:
-        checksum/config: {{ .Values.billing | toYaml | sha256sum }}
+        checksum/config: {{ list .Values.billing .Values.migrateOnStartup | toYaml | sha256sum }}
     spec:
       terminationGracePeriodSeconds: 40
       automountServiceAccountToken: false
@@ -63,3 +65,4 @@ metadata:
 spec:
   selector: { app: billing }
   ports: [{ name: http, port: 5090, targetPort: http }]
+{{- end }}

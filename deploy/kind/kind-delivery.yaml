@@ -1,0 +1,15 @@
+# Delivery cluster for step 13 (UC-102): two environments (namespaces faro-dev and faro-prod) published on localhost. Free, in Docker.
+# Clúster de entrega del paso 13: dos entornos (namespaces faro-dev y faro-prod) publicados en localhost. Gratis, en Docker.
+# dev: Web 4210, API 5110, Keycloak 8190. prod: Web 4220, API 5120, Keycloak 8200 (values in deploy/helm/faro/env).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: faro-delivery
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30210, hostPort: 4210, protocol: TCP }
+      - { containerPort: 30211, hostPort: 5110, protocol: TCP }
+      - { containerPort: 30212, hostPort: 8190, protocol: TCP }
+      - { containerPort: 30220, hostPort: 4220, protocol: TCP }
+      - { containerPort: 30221, hostPort: 5120, protocol: TCP }
+      - { containerPort: 30222, hostPort: 8200, protocol: TCP }

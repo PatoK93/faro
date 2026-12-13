@@ -1,3 +1,14 @@
+{{- if .Values.apps.enabled }}
+# Runtime settings of the single Web image (step 13, FE-19): version, API URL and identity provider, no secrets. / Ajustes en runtime de la imagen Web única.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  labels: {{- include "faro.labels" . | nindent 4 }}
+data:
+  config.json: |
+    { "version": {{ .Values.version | quote }}, "apiBaseUrl": {{ .Values.public.apiOrigin | quote }}, "oidc": { "issuer": {{ .Values.public.issuer | quote }} } }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,6 +24,8 @@ spec:
   template:
     metadata:
       labels: { app: web }
+      annotations:
+        checksum/config: {{ list .Values.version .Values.public | toYaml | sha256sum }}
     spec:
       automountServiceAccountToken: false
       securityContext: { runAsUser: 101, runAsGroup: 101, fsGroup: 101 }
@@ -31,9 +44,11 @@ spec:
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
             - { name: cache, mountPath: /var/cache/nginx }
+            - { name: config, mountPath: /usr/share/nginx/html/config.json, subPath: config.json, readOnly: true }
       volumes:
         - { name: tmp, emptyDir: {} }
         - { name: cache, emptyDir: {} }
+        - { name: config, configMap: { name: web-config } }
 ---
 apiVersion: v1
 kind: Service
@@ -45,3 +60,4 @@ spec:
   type: NodePort
   selector: { app: web }
   ports: [{ name: http, port: 8080, targetPort: http, nodePort: {{ .Values.web.nodePort }} }]
+{{- end }}
