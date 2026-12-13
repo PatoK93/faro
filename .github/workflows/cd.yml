@@ -60,6 +60,9 @@ jobs:
     needs: build
     runs-on: [self-hosted, faro-delivery]
     environment: dev
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,6 +71,7 @@ jobs:
         shell: powershell
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FARO_KUBE_VIA_DOCKER: ${{ vars.FARO_KUBE_VIA_DOCKER }}
         run: |
           $env:GHCR_TOKEN | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
           tools/delivery/cluster.ps1
@@ -80,6 +84,7 @@ jobs:
     environment: prod
     permissions:
       contents: write
+      packages: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,6 +93,7 @@ jobs:
         shell: powershell
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FARO_KUBE_VIA_DOCKER: ${{ vars.FARO_KUBE_VIA_DOCKER }}
         run: |
           $env:GHCR_TOKEN | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
           tools/delivery/deploy.ps1 -Env prod -Version '${{ needs.build.outputs.version }}' -ImagePrefix '${{ needs.build.outputs.prefix }}' -AcceptEula

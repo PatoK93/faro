@@ -66,4 +66,4 @@ tools/delivery/rollback.ps1 -Env dev
 tools/delivery/cluster.ps1 -Down                             # delete everything / borrar todo
 ```
 
-If antivirus intercepts TLS to the local API server, set `FARO_KUBE_VIA_DOCKER=1` (kubectl and helm run inside the kind network; see `docs/runbook.md`).
+If antivirus intercepts TLS to the local API server, set `FARO_KUBE_VIA_DOCKER=1` (kubectl and helm run inside the kind network; see `docs/runbook.md`). On the self-hosted runner it comes from the repository variable `FARO_KUBE_VIA_DOCKER` (value `1`), read by `cd.yml`; the runner machine here needs it.
