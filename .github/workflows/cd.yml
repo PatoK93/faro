@@ -1,0 +1,98 @@
+name: CD
+
+# Step 13 (UC-101, UC-102): a green CI on main becomes one set of images, goes to dev on its own and to prod after a human approves the `prod` environment.
+# Paso 13: un CI verde en main se vuelve un conjunto de imágenes, va a dev solo y a prod después de que una persona aprueba el environment `prod`.
+# Deploy jobs run on the project owner's own runner (label faro-delivery) that hosts the local kind cluster; this workflow is NEVER triggered by pull requests.
+# Los jobs de despliegue corren en el runner propio del dueño (etiqueta faro-delivery) que aloja el clúster kind; este workflow NUNCA lo disparan pull requests.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Only after a green CI on main (or a manual run of main). / Solo tras un CI verde en main (o corrida manual de main).
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prefix: ${{ steps.v.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Version = <major.minor from VERSION>.<run number> / Versión
+        id: v
+        run: |
+          echo "version=$(tr -d '[:space:]' < VERSION).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/" >> "$GITHUB_OUTPUT"
+      - name: Log in to GHCR with the workflow token (no stored secret) / Login a GHCR con el token del workflow
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build the images once / Construir las imágenes una vez
+        shell: pwsh
+        run: tools/delivery/build-images.ps1 -Version '${{ steps.v.outputs.version }}' -ImagePrefix '${{ steps.v.outputs.prefix }}'
+      - name: Scan the release images / Escanear las imágenes del release
+        run: |
+          for i in api billing web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
+          done
+      - name: Publish and record the digests / Publicar y registrar los digests
+        run: |
+          for i in api billing web; do
+            ref="${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
+            docker push "$ref"
+            echo "- \`$ref\` $(docker image inspect "$ref" --format '{{index .RepoDigests 0}}')" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  deploy-dev:
+    needs: build
+    runs-on: [self-hosted, faro-delivery]
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Deploy, migrate and smoke test dev / Desplegar, migrar y probar dev
+        shell: powershell
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $env:GHCR_TOKEN | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+          tools/delivery/cluster.ps1
+          tools/delivery/deploy.ps1 -Env dev -Version '${{ needs.build.outputs.version }}' -ImagePrefix '${{ needs.build.outputs.prefix }}' -AcceptEula
+
+  deploy-prod:
+    # The `prod` environment has a required reviewer (repository settings): the run waits here for the approval. / El environment `prod` exige aprobación.
+    needs: [build, deploy-dev]
+    runs-on: [self-hosted, faro-delivery]
+    environment: prod
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Deploy, migrate and smoke test prod (rolls back by itself on failure) / Desplegar a prod (vuelve solo si falla)
+        shell: powershell
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $env:GHCR_TOKEN | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+          tools/delivery/deploy.ps1 -Env prod -Version '${{ needs.build.outputs.version }}' -ImagePrefix '${{ needs.build.outputs.prefix }}' -AcceptEula
+      - name: Tag the released commit / Etiquetar el commit publicado
+        shell: bash
+        run: |
+          git tag "v${{ needs.build.outputs.version }}"
+          git push origin "v${{ needs.build.outputs.version }}"
