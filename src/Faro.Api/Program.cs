@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
+using Faro.Ai;
 using Faro.Api.Data;
 using Faro.Api.Endpoints;
 using Faro.Api.Infrastructure;
@@ -109,6 +110,10 @@ builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(sp => new BookingScheduler(sp.GetRequiredService<TimeProvider>()));
 // Modular monolith (ADR-003): each module exposes a database port; the one FaroDbContext implements all of them, per request.
 // Monolito modular (ADR-003): cada módulo expone un puerto de base de datos; el único FaroDbContext los implementa, por request.
+// AI assistant (step 15): providers behind IChatClient, vector search, tenant data adapters. / Asistente de IA (paso 15): proveedores detrás de IChatClient, búsqueda vectorial, adaptadores de datos del tenant.
+builder.Services.AddFaroAi(builder.Configuration);
+builder.Services.AddScoped<IPolicySource, TenantPolicySource>();
+builder.Services.AddScoped<IAvailabilityTool, AvailabilityTool>();
 builder.Services.AddScoped<ITenantsDb>(sp => sp.GetRequiredService<FaroDbContext>());
 builder.Services.AddScoped<IBookingsDb>(sp => sp.GetRequiredService<FaroDbContext>());
 builder.Services.AddScoped<IMessagingDb>(sp => sp.GetRequiredService<FaroDbContext>());
@@ -252,6 +257,7 @@ using (var startup = app.Services.CreateScope())
 }
 
 app.MapFaro();
+app.MapAssistant();
 app.MapDeadLetterAdmin(g => g.RequireAuthorization(FaroPolicies.Platform), Queues.BookingReplies);
 
 await app.RunAsync().ConfigureAwait(false);

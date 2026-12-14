@@ -1,3 +1,4 @@
+using Faro.Ai;
 using Faro.Api.Security;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,8 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = "A resource with the same key already exists.", Type = "urn:faro:problem:conflict" },
             IdempotencyKeyReuseException i => new ProblemDetails { Status = StatusCodes.Status422UnprocessableEntity, Title = "Idempotency key reused", Detail = i.Message, Type = "urn:faro:problem:idempotency-key-reuse" },
             BillingUnavailableException b => Unavailable(b),
+            InvalidQuestionException q => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "Bad request", Detail = q.Message, Type = "urn:faro:problem:bad-request" },
+            AiUnavailableException a => new ProblemDetails { Status = StatusCodes.Status503ServiceUnavailable, Title = "Assistant unavailable", Detail = a.Message, Type = "urn:faro:problem:assistant-unavailable" },
             _ => null,
         };
 
