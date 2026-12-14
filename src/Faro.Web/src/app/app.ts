@@ -23,6 +23,9 @@ import { environment } from '../environments/environment';
         <a routerLink="/mis-reservas" routerLinkActive="active" ariaCurrentWhenActive="page"
           >Mis reservas</a
         >
+        <a routerLink="/asistente" routerLinkActive="active" ariaCurrentWhenActive="page"
+          >Asistente</a
+        >
       </nav>
       <div class="account">
         @if (auth.isLoggedIn()) {

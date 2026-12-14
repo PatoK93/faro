@@ -36,6 +36,12 @@ public:
 telemetry:
   otlpEndpoint: ""
 
+# Support assistant (step 15, UC-120). Off by default in the cluster; Fake needs no model. / Asistente de soporte (paso 15, UC-120). Apagado por defecto en el clúster; Fake no necesita modelo.
+ai:
+  enabled: false
+  provider: Fake        # Fake | Ollama | Anthropic
+  ollamaUrl: http://host.docker.internal:11434
+
 api:
   nodePort: 0   # 0 = ClusterIP behind the Ingress / 0 = ClusterIP detrás del Ingress
   replicas: 2

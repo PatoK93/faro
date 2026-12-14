@@ -2865,6 +2865,120 @@ export class FaroApiClient {
         }
         return _observableOf(null as any);
     }
+
+    /**
+     * Ask the support assistant; answers cite their sources / Preguntar al asistente de soporte; las respuestas citan sus fuentes
+     * @return OK
+     */
+    askAssistant(tenantId: string, body: AskRequest): Observable<AssistantAnswerResponse> {
+        let url_ = this.baseUrl + "/api/v1/tenants/{tenantId}/assistant/ask";
+        if (tenantId === undefined || tenantId === null)
+            throw new globalThis.Error("The parameter 'tenantId' must be defined.");
+        url_ = url_.replace("{tenantId}", encodeURIComponent("" + tenantId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processAskAssistant(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processAskAssistant(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<AssistantAnswerResponse>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<AssistantAnswerResponse>;
+        }));
+    }
+
+    protected processAskAssistant(response: HttpResponseBase): Observable<AssistantAnswerResponse> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AssistantAnswerResponse;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Problem Details", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Problem Details", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Problem Details", status, _responseText, _headers, result403);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Not Found", status, _responseText, _headers);
+            }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Problem Details", status, _responseText, _headers, result409);
+            }));
+        } else if (status === 422) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result422: any = null;
+            result422 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Problem Details", status, _responseText, _headers, result422);
+            }));
+        } else if (status === 429) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result429: any = null;
+            result429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Problem Details", status, _responseText, _headers, result429);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+}
+
+/** A question for the support assistant (UC-123). / Una pregunta para el asistente de soporte (UC-123). */
+export interface AskRequest {
+    question: string;
+
+    [key: string]: any;
+}
+
+/** The assistant's answer; grounded=false means it did not find evidence and says so. / La respuesta del asistente; grounded=false significa que no encontró evidencia y lo dice. */
+export interface AssistantAnswerResponse {
+    answer: string;
+    citations: CitationResponse[];
+    grounded: boolean;
+
+    [key: string]: any;
 }
 
 export interface AvailabilityResponse {
@@ -2925,6 +3039,14 @@ export interface CancellationPolicyResponse {
     fullRefundBeyondHours: number;
     partialRefundFromHours: number;
     partialRate: number;
+
+    [key: string]: any;
+}
+
+/** A cited source: the document and the fragment used. / Una fuente citada: el documento y el fragmento usado. */
+export interface CitationResponse {
+    source: string;
+    snippet: string;
 
     [key: string]: any;
 }

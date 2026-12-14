@@ -60,6 +60,9 @@ export default defineConfig({
         ...(process.env.FARO_E2E_SERVICEBUS
           ? { Messaging__ServiceBusConnectionString: process.env.FARO_E2E_SERVICEBUS }
           : {}),
+        // Assistant (step 15): deterministic provider and in-memory vectors, no model needed. / Asistente (paso 15): proveedor determinista y vectores en memoria, sin modelo.
+        Ai__Enabled: 'true',
+        Ai__Provider: 'Fake',
         Redis__Enabled: 'true',
         Redis__ConnectionString:
           process.env.FARO_E2E_REDIS ?? '127.0.0.1:6379,abortConnect=false,connectTimeout=3000',

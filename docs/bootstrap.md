@@ -54,6 +54,11 @@ Status: current
 **EN:** Needs Docker. Keycloak: `KC_ADMIN_PASSWORD=<your-choice> docker compose -f tools/keycloak/docker-compose.yml up -d` (port 8180, realm `faro`, synthetic users). New packages come with `dotnet restore` and `npm install`. e2e starts Keycloak itself if it is not running. ZAP, Juice Shop and gitleaks are Docker images pulled on demand.
 **ES:** Necesita Docker. Keycloak: comando arriba (puerto 8180, realm `faro`, usuarios sintéticos). Los paquetes nuevos los traen `dotnet restore` y `npm install`. El e2e levanta Keycloak solo si no está. ZAP, Juice Shop y gitleaks son imágenes Docker que se bajan a pedido.
 
+## AI assistant (step 15) / Asistente de IA (paso 15)
+
+**EN:** Docker (the `pgvector/pgvector:pg17` image, also used by Testcontainers) and, for a real model, Ollama on the host: `ollama pull gemma4:12b` (chat, ~8 GB) and `ollama pull nomic-embed-text` (embeddings, ~270 MB). New NuGet packages (restored by `dotnet restore`): Microsoft.Extensions.AI, OllamaSharp, Anthropic, Npgsql, Pgvector, Testcontainers.PostgreSql. No key is needed except for the Anthropic provider: `dotnet user-secrets set "Ai:AnthropicApiKey" "<API_KEY>" --project src/Faro.Api` (never in the repo). Without a model use `Ai:Provider=Fake`. See `docs/ai.md`.
+**ES:** Docker (imagen `pgvector/pgvector:pg17`, también la usa Testcontainers) y, para un modelo real, Ollama en el host con los dos modelos de arriba. Paquetes NuGet nuevos: los de arriba. Solo el proveedor Anthropic necesita clave (user-secrets). Sin modelo: `Ai:Provider=Fake`.
+
 ## Observability (step 14) / Observabilidad (paso 14)
 
 **EN:** Needs Docker only. The `otel` service of `deploy/compose` pulls `grafana/otel-lgtm` (about 1 GB; 2 to 3 GB of memory while running); k6 runs as the `grafana/k6` container (nothing installed). npm needs the `@opentelemetry/*` packages already in `package.json` (`npm install` brings them). No Azure, no account, no key.

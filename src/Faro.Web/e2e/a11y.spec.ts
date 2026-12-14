@@ -9,6 +9,7 @@ for (const [name, path] of [
   ['availability', '/disponibilidad'],
   ['new booking (empty)', '/reservar'],
   ['my bookings', '/mis-reservas'],
+  ['assistant', '/asistente'],
 ] as const) {
   test(`${name} has no accessibility violations`, async ({ page }) => {
     await page.goto(path);

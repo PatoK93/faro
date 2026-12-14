@@ -28,6 +28,11 @@ const screens: Routes = [
     loadComponent: () =>
       import('./features/bookings/my-bookings.page').then((m) => m.MyBookingsPage),
   },
+  {
+    path: 'asistente',
+    title: 'Asistente · Faro',
+    loadComponent: () => import('./features/assistant/assistant.page').then((m) => m.AssistantPage),
+  },
   { path: '**', redirectTo: 'espacios' },
 ];
 

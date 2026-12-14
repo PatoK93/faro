@@ -18,6 +18,18 @@ services:
       retries: 30
     volumes:
       - sqldata:/var/opt/mssql
+  # PostgreSQL + pgvector for the assistant (step 15, UC-121). Internal to the Compose network (no published port), so trust auth is enough for a throwaway local database.
+  # PostgreSQL + pgvector para el asistente (paso 15, UC-121). Interno a la red de Compose (sin puerto publicado): alcanza la autenticación trust en una base local descartable.
+  pgvector:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: faro_ai
+      POSTGRES_USER: faro
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U faro -d faro_ai"]
+      interval: 5s
+      retries: 20
   redis:
     image: redis:8-alpine
     healthcheck:
@@ -72,8 +84,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      pgvector:
+        condition: service_healthy
       servicebus:
         condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "5080:5080"
     environment:
@@ -96,6 +112,11 @@ services:
       Logging__LogLevel__Default: Information
       Telemetry__OtlpEndpoint: http://otel:4317
       Logging__LogLevel__Microsoft: Warning
+      # Assistant (step 15): local Ollama on the host by default; AI_PROVIDER=Fake runs without a model (end-to-end tests). / Asistente (paso 15): Ollama local en el host por defecto; AI_PROVIDER=Fake corre sin modelo (pruebas de punta a punta).
+      Ai__Enabled: ${AI_ENABLED:-true}
+      Ai__Provider: ${AI_PROVIDER:-Ollama}
+      Ai__OllamaUrl: http://host.docker.internal:11434
+      Ai__VectorConnectionString: "Host=pgvector;Database=faro_ai;Username=faro"
     restart: unless-stopped
   billing:
     image: faro-billing:dev
