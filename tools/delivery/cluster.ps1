@@ -6,6 +6,6 @@ Usage / Uso: tools/delivery/cluster.ps1 [-Down]
 param([switch]$Down)
 . "$PSScriptRoot/common.ps1"
 if ($Down) { Invoke-Native kind @('delete', 'cluster', '--name', $ClusterName); return }
-$existing = kind get clusters
-if ($existing -contains $ClusterName) { "Cluster $ClusterName already exists / ya existe"; return }
+# `kind get clusters` writes to stderr when there is none, which Windows PowerShell 5.1 turns into an error. / Sin clústeres escribe a stderr y PS 5.1 lo vuelve error.
+if (Test-Native docker @('container', 'inspect', "$ClusterName-control-plane")) { "Cluster $ClusterName already exists / ya existe"; return }
 Invoke-Native kind @('create', 'cluster', '--config', (Join-Path $Root 'deploy/kind/kind-delivery.yaml'))

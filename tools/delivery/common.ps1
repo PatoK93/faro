@@ -8,7 +8,9 @@ $script:Ports = @{ dev = @{ web = 4210; api = 5110 }; prod = @{ web = 4220; api 
 function Invoke-Native {
     # Runs a native command and fails on a non-zero exit code. / Corre un comando nativo y falla si el código de salida no es 0.
     param([Parameter(Mandatory)][string]$File, [string[]]$Arguments = @())
-    & $File @Arguments
+    # Native tools (kind, helm) print progress to stderr; Windows PowerShell 5.1 would turn that into an error under 'Stop'. / Las herramientas nativas escriben progreso a stderr y PS 5.1 lo volvería error.
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { & $File @Arguments } finally { $ErrorActionPreference = $old }
     # Never print the arguments: they can carry a connection string or a password. / Nunca imprimir los argumentos: pueden llevar una contraseña.
     if ($LASTEXITCODE -ne 0) { throw "$File $(@($Arguments | Select-Object -First 2) -join ' ') ... failed (exit $LASTEXITCODE) / falló" }
 }
@@ -29,7 +31,8 @@ $script:ViaDocker = ($env:FARO_KUBE_VIA_DOCKER -eq '1')
 $script:ToolsImage = 'alpine/k8s:1.34.1'
 if ($script:ViaDocker) {
     $script:KubeCfg = Join-Path ([IO.Path]::GetTempPath()) 'faro-delivery.kubeconfig'
-    kind get kubeconfig --name $ClusterName --internal | Set-Content $script:KubeCfg -Encoding ascii
+    # The cluster may not exist yet (cluster.ps1 creates it); the next script that runs finds it. / El clúster puede no existir todavía.
+    if (Test-Native docker @('container', 'inspect', "$ClusterName-control-plane")) { kind get kubeconfig --name $ClusterName --internal | Set-Content $script:KubeCfg -Encoding ascii }
     function Invoke-InTools([string]$Tool, [string[]]$ToolArgs, $Pipe) {
         $mapped = $ToolArgs | ForEach-Object { ($_ -replace [regex]::Escape($script:Root), '/work') -replace '\\', '/' }
         $Pipe | docker run --rm -i --network kind -v "$($script:KubeCfg):/kube/config:ro" -v "$($script:Root):/work:ro" -e KUBECONFIG=/kube/config -e HOME=/tmp -w /work $script:ToolsImage $Tool @mapped
