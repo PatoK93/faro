@@ -121,8 +121,11 @@ jobs:
         run: |
           $env:GHCR_TOKEN | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
           tools/delivery/deploy.ps1 -Env prod -Version '${{ needs.build.outputs.version }}' -ImagePrefix '${{ needs.build.outputs.prefix }}' -AcceptEula
-      - name: Tag the released commit / Etiquetar el commit publicado
+      - name: Tag the released commit (API, a push of the tag can be refused when the commit touches workflows) / Etiquetar el commit (por API)
         shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git tag "v${{ needs.build.outputs.version }}"; if ($LASTEXITCODE -ne 0) { exit 1 }
-          git push origin "v${{ needs.build.outputs.version }}"; if ($LASTEXITCODE -ne 0) { exit 1 }
+          $sha = git rev-parse HEAD
+          gh api "repos/$env:GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v${{ needs.build.outputs.version }}" -f "sha=$sha"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
