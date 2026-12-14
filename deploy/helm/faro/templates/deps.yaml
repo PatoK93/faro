@@ -36,6 +36,35 @@ spec: { selector: { app: sql }, ports: [{ port: 1433, targetPort: tds }] }
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: pgvector
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: pgvector } }
+  template:
+    metadata: { labels: { app: pgvector } }
+    spec:
+      containers:
+        - name: pgvector
+          image: pgvector/pgvector:pg17
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: POSTGRES_DB, value: faro_ai }
+            - { name: POSTGRES_USER, value: faro }
+            # Cluster-internal, throwaway (emptyDir): trust auth, no secret. / Interno al clúster y descartable (emptyDir): trust, sin secreto.
+            - { name: POSTGRES_HOST_AUTH_METHOD, value: trust }
+          ports: [{ name: pg, containerPort: 5432 }]
+          readinessProbe: { tcpSocket: { port: pg }, periodSeconds: 5 }
+          resources: { requests: { cpu: 20m, memory: 128Mi }, limits: { memory: 384Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: pgvector }
+spec: { selector: { app: pgvector }, ports: [{ port: 5432, targetPort: pg }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: redis
   labels: {{- include "faro.labels" . | nindent 4 }}
 spec:

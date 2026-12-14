@@ -18,6 +18,11 @@ data:
   BillingService__BaseUrl: "http://billing:5090/"
   Messaging__ServiceBusConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
   Messaging__AdminEndpoints: "true"
+  # Assistant (step 15): off unless ai.enabled; vector store in the cluster, model by URL. / Asistente (paso 15): apagado salvo ai.enabled; almacén vectorial en el clúster, modelo por URL.
+  Ai__Enabled: {{ .Values.ai.enabled | quote }}
+  Ai__Provider: {{ .Values.ai.provider | quote }}
+  Ai__OllamaUrl: {{ .Values.ai.ollamaUrl | quote }}
+  Ai__VectorConnectionString: "Host=pgvector;Database=faro_ai;Username=faro"
   RateLimiting__PermitLimit: {{ .Values.api.rateLimitPermit | quote }}
   Host__ShutdownSeconds: {{ .Values.api.shutdownSeconds | quote }}
   Logging__LogLevel__Default: Information
