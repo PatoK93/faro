@@ -19,7 +19,7 @@ describe('App', () => {
   it('renders the four navigation links and a skip link', async () => {
     const { el } = await render(fakeAuth());
     const links = Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(links).toEqual(['Espacios', 'Disponibilidad', 'Nueva reserva', 'Mis reservas']);
+    expect(links).toEqual(['Espacios', 'Disponibilidad', 'Nueva reserva', 'Mis reservas', 'Asistente']);
     expect(el.querySelector('a.skip')?.getAttribute('href')).toBe('#main');
   });
 
