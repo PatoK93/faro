@@ -14,8 +14,8 @@ jobs:
     # Integration tests start their own SQL Server and Redis containers (Testcontainers, step 7, NFR-17).
     # Las pruebas de integración levantan sus propios contenedores de SQL Server y Redis (Testcontainers, paso 7).
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet build --configuration Release
@@ -48,7 +48,7 @@ jobs:
       run:
         working-directory: src/Faro.Web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: SQL Server with a random per-run password / SQL Server con clave aleatoria por corrida
         run: |
           PW="Aa1-$(openssl rand -hex 16)"
@@ -74,10 +74,10 @@ jobs:
             sleep 3
           done
           docker compose -f tools/servicebus/docker-compose.yml logs | tail -30; exit 1
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -93,7 +93,7 @@ jobs:
       - run: npm test -- --watch=false
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
@@ -104,7 +104,7 @@ jobs:
     # Paso 11: las tres imágenes construyen, el compose y el chart de Helm son válidos. No se sube nada.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the images / Construir las imágenes
         run: |
           docker build -f deploy/docker/Api.Dockerfile -t faro-api:ci .
@@ -139,7 +139,7 @@ jobs:
     # Infraestructura como código (paso 12, NFR-37): compila y pasa el linter, donde las reglas son errores. No crea nada en Azure ni necesita login.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: az bicep install
       - run: az bicep build --file deploy/bicep/main.bicep --stdout > /dev/null
       - run: az bicep build-params --file deploy/bicep/params/dev.bicepparam --stdout > /dev/null
@@ -149,7 +149,7 @@ jobs:
     # Paso 13: los pipelines se validan como código. Acá no se despliega nada; eso es cd.yml.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: GitHub Actions workflows lint / Lint de los workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color -shellcheck=
       - name: PowerShell scripts parse / Los scripts de PowerShell compilan
@@ -161,7 +161,7 @@ jobs:
             if ($e) { $e | ForEach-Object { "::error file=$($f.Name)::$($_.Message)" }; $bad++ }
           }
           if ($bad) { exit 1 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Azure Pipelines YAML matches its schema / El YAML de Azure Pipelines cumple su esquema
