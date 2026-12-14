@@ -17,7 +17,7 @@ jobs:
     # NuGet (direct and transitive) and npm, high or critical fail. / NuGet (directas y transitivas) y npm, alta o crítica fallan.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -50,7 +50,7 @@ jobs:
       matrix:
         language: [csharp, javascript-typescript]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
@@ -64,7 +64,7 @@ jobs:
     # Looks for keys, tokens and passwords in the whole history. No license needed: the open-source scanner runs from its image. / Busca claves, tokens y contraseñas en todo el historial. Sin licencia: el escáner open source corre desde su imagen.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --verbose --config /repo/.gitleaks.toml
