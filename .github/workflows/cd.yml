@@ -98,7 +98,7 @@ jobs:
           $env:GHCR_TOKEN | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
           tools/delivery/deploy.ps1 -Env prod -Version '${{ needs.build.outputs.version }}' -ImagePrefix '${{ needs.build.outputs.prefix }}' -AcceptEula
       - name: Tag the released commit / Etiquetar el commit publicado
-        shell: bash
+        shell: powershell
         run: |
-          git tag "v${{ needs.build.outputs.version }}"
-          git push origin "v${{ needs.build.outputs.version }}"
+          git tag "v${{ needs.build.outputs.version }}"; if ($LASTEXITCODE -ne 0) { exit 1 }
+          git push origin "v${{ needs.build.outputs.version }}"; if ($LASTEXITCODE -ne 0) { exit 1 }
