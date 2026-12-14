@@ -1,6 +1,6 @@
 name: CD
 
-# Step 13 (UC-101, UC-102): a green CI on main becomes one set of images, goes to dev on its own and to prod after a human approves the `prod` environment.
+# Step 13 (UC-101, UC-102): a green CI on main with a deployable change becomes one set of images, goes to dev on its own and to prod after a human approves the `prod` environment.
 # Paso 13: un CI verde en main se vuelve un conjunto de imágenes, va a dev solo y a prod después de que una persona aprueba el environment `prod`.
 # Deploy jobs run on the project owner's own runner (label faro-delivery) that hosts the local kind cluster; this workflow is NEVER triggered by pull requests.
 # Los jobs de despliegue corren en el runner propio del dueño (etiqueta faro-delivery) que aloja el clúster kind; este workflow NUNCA lo disparan pull requests.
@@ -19,9 +19,33 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    # Only after a green CI on main (or a manual run of main). / Solo tras un CI verde en main (o corrida manual de main).
+  changes:
+    # Docs, specs and workflows merged to main are synced with git but never deployed: only a change to what ships (code, images, chart, delivery scripts, version) or a manual run deploys. / La documentación se sincroniza con git pero no despliega: solo despliega un cambio de lo que se entrega o una corrida manual.
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      deploy: ${{ steps.d.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 2
+      - name: Does the commit change something deployable? / ¿El commit cambia algo desplegable?
+        id: d
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || git diff --name-only HEAD~1 HEAD | grep -qE '^(src|services|deploy|tools/delivery)/|^(VERSION|Directory\.Build\.props|Directory\.Packages\.props|global\.json|\.trivyignore|dotnet-tools\.json)$'; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "No deployable change: no deployment. / Sin cambio desplegable: no se despliega." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build:
+    needs: changes
+    # Only after a green CI on main with a deployable change (or a manual run of main). / Solo tras un CI verde en main con cambio desplegable (o corrida manual).
+    if: needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
