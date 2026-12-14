@@ -29,6 +29,10 @@ Status: current
 | TD-18 | 10 | Sin BFF con cookies; Entra ID por configuración sin probar | Ver ADR-011/013 | Decidir en paso de seguridad (21) | open |
 | TD-19 | 7 | Stryker: 153 mutantes sobrevivientes sin analizar | Ver `docs/testing-strategy.md` | Analizarlos (lo hace Patricio) y reforzar tests | open |
 | TD-20 | Todos | Videos y cobertura sin práctica listados en `private/GAPS.md` | No es deuda de código sino de aprendizaje | Seguir `private/GAPS.md` | open |
+| TD-21 | 15 | Sin reingesta automática al cambiar una política (solo indexa la primera vez por tenant) | Alcance del paso | Reingestar en un evento de dominio o al guardar políticas | open |
+| TD-22 | 15 | Proveedor Anthropic registrado pero sin llamada real; comparación de costo entre proveedores sin correr | DESCARTADO por Patricio (2026-12-14): no hay clave ni free tier (premisa 16); OpenAI tampoco | No se hace. Si algún día hay clave, probar con tope de gasto | discarded |
+| TD-23 | 15 | La evaluación con modelo real es opt-in, no corre en CI; tokens por consulta sin medir | Minutos y Ollama en el runner | Sumarla al CD si el runner tiene Ollama; leer `Usage` de OllamaSharp | open |
+| TD-24 | 15 | 2 e2e de booking-flow fallaban fuera de Compose: sin broker real la reserva no pasa a Confirmada. Verificado: fallan igual en main, no es del paso 15 | La suite completa necesita el stack de Compose (emulador de Service Bus) | Correr `FARO_E2E_CONTAINERS=1` contra Compose con `AI_PROVIDER=Fake`: 30 ok, 1 salteado (2026-12-14) | closed |
 
 ## Cerrados / Closed
 
