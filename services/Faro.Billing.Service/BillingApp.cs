@@ -2,6 +2,7 @@ using Faro.Azure;
 using Faro.Billing.Contracts;
 using Faro.Billing.Service.Data;
 using Faro.Messaging;
+using Faro.Observability;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -22,6 +23,7 @@ internal static class BillingApp
         builder.AddFaroAzure(); // Key Vault and App Configuration with the managed identity, only when configured (UC-91, UC-92) / solo si están configurados
         builder.Logging.ClearProviders();
         builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);
+        builder.AddFaroTelemetry("faro-billing"); // step 14 / paso 14
 
         // Read when a context is built, not now: the test framework adds its configuration after this method starts, and reading early gave every test host the same database.
         // Se lee al construir el contexto, no ahora: el framework de tests agrega su configuración después de que este método empieza, y leer antes daba a todos los hosts de test la misma base.

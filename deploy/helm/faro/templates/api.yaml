@@ -22,6 +22,9 @@ data:
   Host__ShutdownSeconds: {{ .Values.api.shutdownSeconds | quote }}
   Logging__LogLevel__Default: Information
   Logging__LogLevel__Microsoft: Warning
+  {{- with .Values.telemetry.otlpEndpoint }}
+  Telemetry__OtlpEndpoint: {{ . | quote }}
+  {{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment

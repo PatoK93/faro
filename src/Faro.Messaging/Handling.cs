@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics;
 using System.Text.Json;
 using Faro.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -66,6 +67,12 @@ internal sealed partial class MessageProcessor(IServiceScopeFactory scopes, Mess
             throw new PoisonMessageException($"Payload of {envelope.Type} is not readable: {ex.Message}", ex);
         }
 
+        ActivityContext.TryParse(envelope.TraceParent, null, out var parent);
+        using var activity = FaroTelemetry.Source.StartActivity("process " + envelope.Type, ActivityKind.Consumer, parent);
+        activity?.SetTag("messaging.message.type", envelope.Type);
+        activity?.SetTag("messaging.consumer", consumer);
+        activity?.SetTag("messaging.delivery_count", received.DeliveryCount);
+        activity?.SetTag("faro.tenant_id", envelope.TenantId);
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IMessagingDb>();
         if (db is ITenantScope tenantScope)
@@ -77,6 +84,7 @@ internal sealed partial class MessageProcessor(IServiceScopeFactory scopes, Mess
         if (await db.Inbox.AnyAsync(i => i.MessageId == envelope.MessageId && i.Consumer == consumer, cancellationToken).ConfigureAwait(false))
         {
             LogDuplicate(logger, envelope.MessageId, envelope.Type, consumer);
+            Count(consumer, "duplicate");
             return;
         }
 
@@ -88,6 +96,7 @@ internal sealed partial class MessageProcessor(IServiceScopeFactory scopes, Mess
             await ((Task)registration.HandlerType.GetMethod(nameof(IMessageHandler<object>.HandleAsync))!.Invoke(handler, [payload, context, cancellationToken])!).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            Count(consumer, "ok");
         }
         catch (DbUpdateException)
         {
@@ -99,8 +108,18 @@ internal sealed partial class MessageProcessor(IServiceScopeFactory scopes, Mess
             }
 
             LogDuplicate(logger, envelope.MessageId, envelope.Type, consumer);
+            Count(consumer, "duplicate");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+            Count(consumer, "failed");
+            throw;
         }
     }
+
+    private static void Count(string consumer, string outcome) =>
+        FaroTelemetry.MessagesProcessed.Add(1, new KeyValuePair<string, object?>("consumer", consumer), new KeyValuePair<string, object?>("outcome", outcome));
 
     private static async Task<bool> AlreadyCommittedAsync(IServiceScopeFactory scopes, string consumer, Guid messageId, CancellationToken ct)
     {

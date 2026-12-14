@@ -109,6 +109,7 @@ public sealed partial class CreateBookingHandler(IBookingsDb db, BookingSchedule
 
             var booking = scheduler.Create(tenant, member, new BookingRequest(spaceId, interval, request.Attendees, request.PromoCode), ofSpace, ofMember);
             db.Bookings.Add(booking);
+            FaroTelemetry.BookingsCreated.Add(1);
             if (request.IdempotencyKey is not null)
             {
                 db.IdempotencyRecords.Add(new IdempotencyRecord

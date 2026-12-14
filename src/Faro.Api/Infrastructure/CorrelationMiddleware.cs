@@ -18,8 +18,9 @@ internal sealed class CorrelationMiddleware(RequestDelegate next, ILogger<Correl
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var correlationId = Accept(context.Request.Headers[HeaderName].FirstOrDefault()) ?? Guid.NewGuid().ToString("N");
+        var correlationId = Accept(context.Request.Headers[HeaderName].FirstOrDefault()) ?? System.Diagnostics.Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
         context.Items[ItemKey] = correlationId;
+        System.Diagnostics.Activity.Current?.SetTag("faro.correlation_id", correlationId);
         // OnStarting, because the exception handler clears headers set earlier. / OnStarting, porque el manejador de excepciones borra las cabeceras puestas antes.
         context.Response.OnStarting(() =>
         {
@@ -31,6 +32,7 @@ internal sealed class CorrelationMiddleware(RequestDelegate next, ILogger<Correl
         if (context.GetRouteValue("tenantId") is string tenantId)
         {
             scope["TenantId"] = tenantId;
+            System.Diagnostics.Activity.Current?.SetTag("faro.tenant_id", tenantId);
         }
 
         using (logger.BeginScope(scope))

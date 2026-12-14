@@ -8,7 +8,7 @@ namespace Faro.Messaging;
 /// What travels on a queue. The payload is the JSON of one contract record; Type and Version say how to read it (message versioning).
 /// Lo que viaja por una cola. El payload es el JSON de un record de contrato; Type y Version dicen cómo leerlo (versionado de mensajes).
 /// </summary>
-public sealed record MessageEnvelope(Guid MessageId, string Type, int Version, Guid TenantId, string CorrelationId, string Payload, DateTimeOffset SentAt);
+public sealed record MessageEnvelope(Guid MessageId, string Type, int Version, Guid TenantId, string CorrelationId, string Payload, DateTimeOffset SentAt, string? TraceParent = null);
 
 /// <summary>A message handed to a consumer; DeliveryCount is 1 on the first try. / Un mensaje entregado a un consumidor; DeliveryCount es 1 en el primer intento.</summary>
 public sealed record ReceivedMessage(MessageEnvelope Envelope, int DeliveryCount);
@@ -50,6 +50,9 @@ public sealed class OutboxMessage
     public string CorrelationId { get; set; } = "";
 
     public string Payload { get; set; } = "";
+
+    /// <summary>W3C traceparent of the span that enqueued the message, so the trace continues across the outbox (UC-111). / traceparent W3C del span que encoló el mensaje, para que la traza siga a través del outbox.</summary>
+    public string? TraceParent { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -98,6 +101,7 @@ public static class MessagingModel
             e.Property(o => o.CorrelationId).HasMaxLength(100);
             e.Property(o => o.Payload).HasMaxLength(-1);
             e.Property(o => o.LastError).HasMaxLength(1000);
+            e.Property(o => o.TraceParent).HasMaxLength(100);
             e.HasIndex(o => new { o.PublishedAt, o.CreatedAt }).HasDatabaseName("IX_Outbox_Pending");
         });
         model.Entity<InboxMessage>(e =>
@@ -137,6 +141,7 @@ public static class Outbox
             TenantId = tenantId,
             CorrelationId = correlationId ?? System.Diagnostics.Activity.Current?.TraceId.ToString() ?? id.ToString("N"),
             Payload = JsonSerializer.Serialize(message, Json),
+            TraceParent = System.Diagnostics.Activity.Current?.Id,
             CreatedAt = clock.GetUtcNow(),
         });
         return id;

@@ -10,6 +10,7 @@ using Faro.Api.Services;
 using Faro.Azure;
 using Faro.Billing.Contracts;
 using Faro.Messaging;
+using Faro.Observability;
 using Faro.Notifications.Application;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +32,8 @@ builder.Services.AddFeatureManagement();
 // Logging estructurado: un objeto JSON por línea, listo para un recolector de logs (paso 14).
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);
+// OpenTelemetry (step 14): logs, metrics and traces by OTLP; off or silent when no collector is configured. / OpenTelemetry (paso 14): logs, métricas y trazas por OTLP; apagado o silencioso sin collector.
+builder.AddFaroTelemetry("faro-api");
 
 // Options pattern, validated at startup. / Patrón de opciones, validado al arrancar.
 builder.Services.AddOptions<RateLimitOptions>().BindConfiguration(RateLimitOptions.Section).ValidateDataAnnotations().ValidateOnStart();
@@ -80,7 +83,7 @@ var allowedOrigins = builder.Configuration.GetSection(CorsOptions.Section).Get<C
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins(allowedOrigins)
     .AllowAnyMethod()
-    .WithHeaders("Content-Type", "Idempotency-Key", "Authorization", "X-Correlation-Id")
+    .WithHeaders("Content-Type", "Idempotency-Key", "Authorization", "X-Correlation-Id", "traceparent", "tracestate")
     .WithExposedHeaders("Idempotency-Replayed", "Retry-After", "X-Correlation-Id", "Location")));
 
 // Identity (step 10): the API only validates tokens; the login lives in the identity provider (Keycloak locally).
@@ -153,7 +156,7 @@ builder.Services.AddHttpClient<BillingClient>((sp, http) =>
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
     {
-        c.ProblemDetails.Extensions["traceId"] = c.HttpContext.TraceIdentifier;
+        c.ProblemDetails.Extensions["traceId"] = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? c.HttpContext.TraceIdentifier; // the W3C trace id: paste it in Grafana/Tempo / el trace id W3C: pegarlo en Grafana/Tempo
         if (c.HttpContext.Items[CorrelationMiddleware.ItemKey] is string correlationId)
         {
             c.ProblemDetails.Extensions["correlationId"] = correlationId;

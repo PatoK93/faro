@@ -1,0 +1,35 @@
+// Generates the Faro dashboard as code (UC-113). Run from deploy/observability: node gen-dashboard.js. / Genera el tablero de Faro como código. Correr desde deploy/observability.
+const fs = require('fs');
+const P = { type: 'prometheus', uid: 'prometheus' };
+const BK = 'service_name="faro-api",http_route=~".*/bookings/?"';
+const BKPOST = BK + ',http_request_method="POST"';
+const ERR = (w) => `(sum(rate(http_server_request_duration_seconds_count{${BK},http_response_status_code=~"5.."}[${w}])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{${BK}}[${w}]))`;
+const AV = (w) => `1 - ${ERR(w)}`;
+const P95 = (w) => `histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{${BKPOST}}[${w}])))`;
+let id = 1;
+const panel = (type, title, x, y, w, h, targets, extra = {}) => ({ id: id++, type, title, datasource: P, gridPos: { x, y, w, h }, targets: targets.map((t, i) => ({ refId: String.fromCharCode(65 + i), datasource: P, ...t })), ...extra });
+const q = (expr, legendFormat) => ({ expr, legendFormat: legendFormat || '__auto' });
+const row = (title, y) => ({ id: id++, type: 'row', title, gridPos: { x: 0, y, w: 24, h: 1 }, collapsed: false, panels: [] });
+const panels = [
+  row('SLOs', 0),
+  panel('stat', 'SLO-1 availability (30m) · target 99.5%', 0, 1, 6, 5, [q(AV('30m'))], { fieldConfig: { defaults: { unit: 'percentunit', decimals: 3, thresholds: { mode: 'absolute', steps: [{ color: 'red', value: null }, { color: 'green', value: 0.995 }] } }, overrides: [] } }),
+  panel('stat', 'SLO-2 p95 create booking (5m) · target < 300 ms', 6, 1, 6, 5, [q(P95('5m'))], { fieldConfig: { defaults: { unit: 's', decimals: 3, thresholds: { mode: 'absolute', steps: [{ color: 'green', value: null }, { color: 'red', value: 0.3 }] } }, overrides: [] } }),
+  panel('timeseries', 'Error budget burn rate (1 = spending exactly the budget)', 12, 1, 12, 5, [q(`${ERR('5m')} / 0.005`, 'burn 5m'), q(`${ERR('1h')} / 0.005`, 'burn 1h')]),
+  row('RED · faro-api', 6),
+  panel('timeseries', 'Requests per second by route', 0, 7, 8, 8, [q('sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name="faro-api",http_route!~"/health.*"}[1m]))', '{{http_route}}')], { fieldConfig: { defaults: { unit: 'reqps' }, overrides: [] } }),
+  panel('timeseries', 'Errors (5xx) per second', 8, 7, 8, 8, [q('sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name="faro-api",http_response_status_code=~"5.."}[1m]))', '{{http_route}}')], { fieldConfig: { defaults: { unit: 'reqps' }, overrides: [] } }),
+  panel('timeseries', 'Duration p50 / p95 / p99', 16, 7, 8, 8, ['0.5', '0.95', '0.99'].map((p) => q(`histogram_quantile(${p}, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="faro-api",http_route!~"/health.*"}[1m])))`, 'p' + Number(p) * 100)), { fieldConfig: { defaults: { unit: 's' }, overrides: [] } }),
+  row('Saga · bookings, payments, messages', 15),
+  panel('timeseries', 'Bookings created / min', 0, 16, 6, 7, [q('sum(rate(faro_bookings_created_total[1m])) * 60')]),
+  panel('timeseries', 'Payment results / min', 6, 16, 6, 7, [q('sum by (result) (rate(faro_payments_results_total[1m])) * 60', '{{result}}')]),
+  panel('timeseries', 'Messages processed / min by consumer and outcome', 12, 16, 6, 7, [q('sum by (consumer, outcome) (rate(faro_messages_processed_total[1m])) * 60', '{{consumer}} {{outcome}}')]),
+  panel('timeseries', 'Dead-lettered / min · outbox latency p95 (s)', 18, 16, 6, 7, [q('sum by (queue) (rate(faro_messages_dead_lettered_total[5m])) * 60', 'dead-letter {{queue}}'), q('histogram_quantile(0.95, sum by (le) (rate(faro_outbox_latency_seconds_bucket[5m])))', 'outbox p95')]),
+  row('Runtime', 23),
+  panel('timeseries', 'Working set', 0, 24, 8, 6, [q('dotnet_process_memory_working_set_bytes{service_name=~"faro-.*"}', '{{service_name}}')], { fieldConfig: { defaults: { unit: 'bytes' }, overrides: [] } }),
+  panel('timeseries', 'Thread pool queue length', 8, 24, 8, 6, [q('dotnet_thread_pool_queue_length{service_name=~"faro-.*"}', '{{service_name}}')]),
+  panel('timeseries', 'GC pause (s/s)', 16, 24, 8, 6, [q('rate(dotnet_gc_pause_time_seconds_total{service_name=~"faro-.*"}[1m])', '{{service_name}}')]),
+  row('Traces and logs (click a trace_id to jump)', 30),
+  { id: id++, type: 'table', title: 'Slowest traces of faro-api (> 300 ms)', datasource: { type: 'tempo', uid: 'tempo' }, gridPos: { x: 0, y: 31, w: 12, h: 10 }, targets: [{ refId: 'A', datasource: { type: 'tempo', uid: 'tempo' }, queryType: 'traceql', query: '{ resource.service.name = "faro-api" && duration > 300ms }', limit: 20, tableType: 'traces' }] },
+  { id: id++, type: 'logs', title: 'Warnings and errors', datasource: { type: 'loki', uid: 'loki' }, gridPos: { x: 12, y: 31, w: 12, h: 10 }, options: { enableLogDetails: true, wrapLogMessage: true, sortOrder: 'Descending' }, targets: [{ refId: 'A', datasource: { type: 'loki', uid: 'loki' }, expr: '{service_name=~"faro-.*"} | severity_text =~ "Warning|Error|Critical"' }] },
+];
+fs.writeFileSync('grafana/dashboards/faro.json', JSON.stringify({ uid: 'faro-overview', title: 'Faro · overview and SLOs', tags: ['faro'], timezone: 'browser', schemaVersion: 39, version: 1, refresh: '10s', time: { from: 'now-30m', to: 'now' }, panels }, null, 2));

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
+using Faro.SharedKernel;
 
 namespace Faro.Messaging;
 
@@ -43,6 +44,7 @@ public sealed class ServiceBusTransport(ServiceBusClient client) : IMessageTrans
             catch (JsonException ex)
             {
                 await args.DeadLetterMessageAsync(args.Message, "Unreadable", ex.Message, args.CancellationToken).ConfigureAwait(false);
+                FaroTelemetry.DeadLettered.Add(1, new KeyValuePair<string, object?>("queue", queue));
                 return;
             }
 
@@ -54,6 +56,7 @@ public sealed class ServiceBusTransport(ServiceBusClient client) : IMessageTrans
             catch (PoisonMessageException ex)
             {
                 await args.DeadLetterMessageAsync(args.Message, "Poison", ex.Message, args.CancellationToken).ConfigureAwait(false);
+                FaroTelemetry.DeadLettered.Add(1, new KeyValuePair<string, object?>("queue", queue));
             }
             catch (OperationCanceledException) when (args.CancellationToken.IsCancellationRequested)
             {
@@ -68,6 +71,7 @@ public sealed class ServiceBusTransport(ServiceBusClient client) : IMessageTrans
                 if (args.Message.DeliveryCount >= options.MaxDeliveryCount)
                 {
                     await args.DeadLetterMessageAsync(args.Message, "MaxDeliveryCountExceeded", ex.Message, args.CancellationToken).ConfigureAwait(false);
+                    FaroTelemetry.DeadLettered.Add(1, new KeyValuePair<string, object?>("queue", queue));
                 }
                 else
                 {

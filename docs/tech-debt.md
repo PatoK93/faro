@@ -1,0 +1,41 @@
+# Faro: deuda técnica y puntos abiertos / Technical debt and open items
+
+Status: current
+
+**EN:** Single register of debt accumulated across steps. Add a row whenever a step leaves something unverified, deferred or decided "good enough"; the end-of-project sweep (and each step close, premise 8) walks this file. Do not duplicate ADR text: link it. Columns: ID, step, item, why it is debt, how to close it, status (`open` / `done <date>` / `dropped <reason>`).
+**ES:** Registro único de la deuda acumulada por paso. Agregar una fila cuando un paso deja algo sin verificar, diferido o resuelto "alcanza así"; el barrido final del proyecto (y cada cierre de paso, premisa 8) recorre este archivo. No copiar el texto de los ADR: enlazarlo.
+
+## Abiertos / Open
+
+| ID | Paso / Step | Ítem / Item | Por qué es deuda / Why | Cómo cerrarlo / How to close | Estado |
+|----|----|----|----|----|----|
+| TD-01 | 14 | Índice `(MemberId, Start)` en reservas | La postmortem muestra que sin los índices de miembro/reportes la consulta lee 5x más (87 mil lecturas lógicas); falta un índice que cubra el caso | Migración + test; repetir flujo completo (premisa 13). `docs/postmortems/2026-12-14-missing-member-index.md` | open |
+| TD-02 | 14 | Span de EF para el tiempo de lectura | El span de SQL termina en `ExecuteReader`; un scan leído después queda como hueco de ~75-90 ms sin span | Interceptor de comandos de EF que mida hasta el cierre del reader | open |
+| TD-03 | 14 | Alerta de lock-wait | La falla provocada fue lentitud por bloqueos (todos los pedidos del mismo miembro) y ninguna alerta los mira | Métrica de espera de locks + regla en `deploy/observability/gen-alerts.js` | open |
+| TD-04 | 14 | Verificar uso de índices antes de borrar uno | El borrado de índices "redundantes" causó la falla | Chequeo de uso (DMV) en revisión de migraciones | open |
+| TD-05 | 14 | Application Insights y KQL reales; muestreo por cola; exemplars | Solo documentado/apagado (premisa 17) | Con presupuesto: workspace, exportador de Azure Monitor, `docs/costs.md` primero; crear-probar-destruir | open |
+| TD-06 | 14 | Collector OTLP sin autenticación y navegador exportando directo | Solo aceptable en local | Pasar por el origen de la API o un gateway autenticado | open |
+| TD-07 | 14 | `BookingsCreated` cuenta antes del commit | Un rollback cuenta mal; sirve para tasa, no para contabilidad | Contar tras el commit (o evento del outbox) | open |
+| TD-08 | 14 | p95 interpolado (sin bucket de 300 ms) | El SLO-2 usa un valor interpolado | Vista con buckets explícitos en el histograma HTTP | open |
+| TD-09 | 14 | `overrides` de npm para `@opentelemetry/api` | Versiones del ecosistema desfasadas | Quitar el override cuando SDK e instrumentaciones converjan | open |
+| TD-10 | 14 | Formato CRLF/LF mezclado: `dotnet format --verify-no-changes` falla en todo el repo | Preexistente, no se aplica en CI | Normalizar con `.gitattributes`/`dotnet format` en un cambio aparte | open |
+| TD-11 | 13 | NFR-44: la spec dice "por versión, digests registrados" y el deploy promueve por etiqueta | Decisión de Patricio (ADR-014), el despliegue por digest no existe | Fijar el digest en el deploy o dejar la spec como está | open |
+| TD-12 | 13 | `.trivyignore` con excepciones que vencen el 2026-12-27 | Si vencen sin retirar, el escaneo falla o esconde CVEs | Retirarlas si hay imágenes base corregidas | open (vence 2026-12-27) |
+| TD-13 | 13 | Sin probar: falla forzada en prod, canary y blue-green reales, SonarCloud, Azure Pipelines (descartado) | Ver ADR-014 | Con enrutador de tráfico / presupuesto | open |
+| TD-14 | 12 | Bicep nunca desplegado; identidades administradas, Key Vault, App Configuration, KEDA, Azure SQL free y Static Web Apps sin probar | Premisa 17; compila pero un deploy real puede rechazar valores | `docs/costs.md` (presupuesto) y `deploy/bicep/README.md`; crear-probar-destruir | open |
+| TD-15 | 12 | Migraciones en producción: `MigrateOnStartup=false`, paso manual | No automatizado | Paso de despliegue con identidad con permisos de esquema | open |
+| TD-16 | 11 | Compose sin healthchecks en imágenes chiseled; `sa` solo local | Aceptado en local | Healthcheck por sidecar o probe externo si hace falta | open |
+| TD-17 | 10 | Crear tenants y administrar dead-letter exige TenantAdmin de cualquier tenant (BR-60) | Falta un rol de plataforma | Rol de plataforma o scope aparte | open |
+| TD-18 | 10 | Sin BFF con cookies; Entra ID por configuración sin probar | Ver ADR-011/013 | Decidir en paso de seguridad (21) | open |
+| TD-19 | 7 | Stryker: 153 mutantes sobrevivientes sin analizar | Ver `docs/testing-strategy.md` | Analizarlos (lo hace Patricio) y reforzar tests | open |
+| TD-20 | Todos | Videos y cobertura sin práctica listados en `private/GAPS.md` | No es deuda de código sino de aprendizaje | Seguir `private/GAPS.md` | open |
+
+## Cerrados / Closed
+
+(ninguno todavía / none yet)
+
+## Cómo se usa / How it is used
+
+1. Cierre de paso: agregar filas nuevas y revisar si el paso cerró alguna. / At step close: add new rows and check if the step closed any.
+2. Antes de empezar un paso, mirar las filas del mismo tema por si conviene resolverlas junto. / Before a step, scan rows on the same topic.
+3. Barrido final: recorrer todas las `open`, decidir con Patricio (hacer, descartar con motivo) y pasarlas a Cerrados. / Final sweep: walk every `open` row with Patricio.

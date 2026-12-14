@@ -5,6 +5,8 @@
 export const environment = {
   version: 'dev',
   apiBaseUrl: 'https://<api-fqdn>',
+  // Browser telemetry (step 14, FE-21): OTLP/HTTP endpoint of the collector; empty = off, nothing is sent. / Telemetría del navegador (paso 14, FE-21): endpoint OTLP/HTTP del collector; vacío = apagada, no se envía nada.
+  telemetry: { otlpEndpoint: '' },
   oidc: {
     issuer: 'https://login.microsoftonline.com/<tenant-id>/v2.0',
     clientId: '<spa-client-id>',
