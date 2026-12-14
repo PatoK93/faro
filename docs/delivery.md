@@ -9,6 +9,9 @@ Step / Paso: 13 (v0.13). Spec: UC-100 to UC-107, NFR-44 to NFR-50, FE-19, FE-20.
 **EN:** One pull request runs CI (`.github/workflows/ci.yml`: build, tests, 80% domain coverage, NuGet and image vulnerability gates, Bicep, workflow lint). A green CI on `main` triggers CD (`cd.yml`): build the three images **once**, scan them, publish to GHCR with the version `<VERSION>.<run number>` (`VERSION` holds major.minor), then deploy that same artifact to **dev** automatically and to **prod** after a human approves the `prod` environment. Nothing is rebuilt per environment.
 **ES:** Un pull request corre CI (build, pruebas, 80% de cobertura de dominio, gates de dependencias e imágenes, Bicep, lint de workflows). Un CI verde en `main` dispara CD: se construyen las tres imágenes **una vez**, se escanean, se publican en GHCR con la versión `<VERSION>.<número de run>` y esa misma versión va a **dev** sola y a **prod** tras la aprobación humana del environment `prod`. Nada se reconstruye por entorno.
 
+**EN:** Merges that only touch docs, specs, workflows or tests are synced with git but never deploy: `cd.yml` first checks whether the merged commit changes `src/`, `services/`, `deploy/`, `tools/delivery/`, `VERSION`, the package/SDK files or `.trivyignore`; if not, no image is built and nothing is deployed (premise 18). A manual run (`workflow_dispatch`) always deploys.
+**ES:** Los merges que solo tocan docs, specs, workflows o pruebas se sincronizan con git pero no despliegan: `cd.yml` revisa si el commit cambia `src/`, `services/`, `deploy/`, `tools/delivery/`, `VERSION`, los archivos de paquetes/SDK o `.trivyignore`; si no, no se construye ni se despliega nada (premisa 18). Una corrida manual (`workflow_dispatch`) siempre despliega.
+
 | Step / Paso | Script (`tools/delivery/`) | What it does / Qué hace |
 |---|---|---|
 | Build | `build-images.ps1` | Three images with one version (UC-101) / Tres imágenes con una versión |
