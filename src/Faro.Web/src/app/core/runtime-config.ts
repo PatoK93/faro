@@ -5,6 +5,7 @@ export interface RuntimeConfig {
   version?: string;
   apiBaseUrl?: string;
   oidc?: Partial<typeof environment.oidc>;
+  telemetry?: { otlpEndpoint?: string };
 }
 
 const keys = ['issuer', 'clientId', 'scope', 'requireHttps'] as const;
@@ -25,6 +26,7 @@ export async function loadRuntimeConfig(
     const cfg = (await res.json()) as RuntimeConfig;
     if (typeof cfg.version === 'string') target.version = cfg.version;
     if (typeof cfg.apiBaseUrl === 'string') target.apiBaseUrl = cfg.apiBaseUrl;
+    if (typeof cfg.telemetry?.otlpEndpoint === 'string') target.telemetry.otlpEndpoint = cfg.telemetry.otlpEndpoint;
     for (const k of keys) {
       const v = cfg.oidc?.[k];
       if (typeof v === typeof target.oidc[k]) (target.oidc as Record<string, unknown>)[k] = v;

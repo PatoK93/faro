@@ -96,7 +96,7 @@ Each release matches a step of the learning roadmap.
 | 11 | Containers and Kubernetes (delivered, v0.11; [ADR-012](docs/adr/ADR-012-containers-and-kubernetes.md), [runbook](docs/runbook.md)) |
 | 12 | Azure with Bicep, managed identities, Entra ID, feature flag; validated and run on emulators, not deployed (delivered, v0.12; [ADR-013](docs/adr/ADR-013-azure-iac.md), [costs](docs/costs.md)) |
 | 13 | CI/CD end to end on GitHub Actions: CI, CD to dev and prod with approval, local kind, Trivy gate, DORA (delivered, v0.13; [ADR-014](docs/adr/ADR-014-cicd.md), [delivery](docs/delivery.md)) |
-| 14 | Observability and SLOs |
+| 14 | Observability: OpenTelemetry logs, metrics and traces, local Grafana stack, SLOs with burn-rate alerts, k6, postmortem (delivered, v0.14; [ADR-015](docs/adr/ADR-015-observability.md), [observability](docs/observability.md)) |
 | 15, 15B, 15C | AI assistant with RAG, Python services, agent with human approval and evals |
 | 16 | One service on AWS with Terraform and Bedrock |
 

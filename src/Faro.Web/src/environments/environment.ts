@@ -6,6 +6,8 @@
 export const environment = {
   version: 'dev',
   apiBaseUrl: 'http://localhost:5080',
+  // Browser telemetry (step 14, FE-21): OTLP/HTTP endpoint of the collector; empty = off, nothing is sent. / Telemetría del navegador (paso 14, FE-21): endpoint OTLP/HTTP del collector; vacío = apagada, no se envía nada.
+  telemetry: { otlpEndpoint: '' },
   oidc: {
     issuer: 'http://localhost:8180/realms/faro',
     clientId: 'faro-web',

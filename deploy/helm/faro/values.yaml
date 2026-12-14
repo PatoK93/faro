@@ -31,6 +31,11 @@ public:
   issuer: http://localhost:8180/realms/faro
   apiOrigin: http://localhost:5080
 
+# OTLP collector for traces, metrics and logs (step 14, UC-113). Empty = telemetry is created but not exported. The stack itself runs only in Compose.
+# Collector OTLP para trazas, métricas y logs (paso 14, UC-113). Vacío = no se exporta. El stack corre solo en Compose.
+telemetry:
+  otlpEndpoint: ""
+
 api:
   nodePort: 0   # 0 = ClusterIP behind the Ingress / 0 = ClusterIP detrás del Ingress
   replicas: 2

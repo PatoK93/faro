@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Faro.SharedKernel\Faro.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\Faro.Messaging\Faro.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\Faro.Observability\Faro.Observability.csproj" />
     <ProjectReference Include="..\..\src\Faro.Azure\Faro.Azure.csproj" />
     <ProjectReference Include="..\..\src\Faro.Billing.Contracts\Faro.Billing.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Faro.Billing\Faro.Billing.csproj" />

@@ -22,6 +22,7 @@
     <ProjectReference Include="..\Faro.Bookings\Faro.Bookings.csproj" />
     <ProjectReference Include="..\Faro.Billing.Contracts\Faro.Billing.Contracts.csproj" />
     <ProjectReference Include="..\Faro.Messaging\Faro.Messaging.csproj" />
+    <ProjectReference Include="..\Faro.Observability\Faro.Observability.csproj" />
     <ProjectReference Include="..\Faro.Azure\Faro.Azure.csproj" />
     <ProjectReference Include="..\Faro.Notifications\Faro.Notifications.csproj" />
   </ItemGroup>

@@ -54,6 +54,11 @@ Status: current
 **EN:** Needs Docker. Keycloak: `KC_ADMIN_PASSWORD=<your-choice> docker compose -f tools/keycloak/docker-compose.yml up -d` (port 8180, realm `faro`, synthetic users). New packages come with `dotnet restore` and `npm install`. e2e starts Keycloak itself if it is not running. ZAP, Juice Shop and gitleaks are Docker images pulled on demand.
 **ES:** Necesita Docker. Keycloak: comando arriba (puerto 8180, realm `faro`, usuarios sintéticos). Los paquetes nuevos los traen `dotnet restore` y `npm install`. El e2e levanta Keycloak solo si no está. ZAP, Juice Shop y gitleaks son imágenes Docker que se bajan a pedido.
 
+## Observability (step 14) / Observabilidad (paso 14)
+
+**EN:** Needs Docker only. The `otel` service of `deploy/compose` pulls `grafana/otel-lgtm` (about 1 GB; 2 to 3 GB of memory while running); k6 runs as the `grafana/k6` container (nothing installed). npm needs the `@opentelemetry/*` packages already in `package.json` (`npm install` brings them). No Azure, no account, no key.
+**ES:** Solo necesita Docker. El servicio `otel` de `deploy/compose` baja `grafana/otel-lgtm` (~1 GB; 2 a 3 GB de memoria); k6 corre como contenedor `grafana/k6` (no se instala nada). Sin Azure, sin cuenta, sin claves.
+
 ## Containers and Kubernetes (step 11) / Contenedores y Kubernetes (paso 11)
 
 **EN:** Needs Docker. New tools: `kind` and `helm` (`winget install -e --id Kubernetes.kind --source winget`, `winget install -e --id Helm.Helm --source winget`; open a new shell so PATH updates); `kubectl` comes with Docker Desktop. The cluster, k6 (container `grafana/k6`), metrics-server and Traefik are pulled on demand and deleted with `deploy/kind/down.ps1`. Compose: `deploy/compose/.env` from `.env.example` (git-ignored; EULA already accepted by the owner on 2026-12-10). Everything in `docs/runbook.md`.

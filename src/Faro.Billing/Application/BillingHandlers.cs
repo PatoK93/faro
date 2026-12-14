@@ -1,5 +1,6 @@
 using Faro.Billing.Contracts;
 using Faro.Messaging;
+using Faro.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -89,12 +90,15 @@ public sealed class ChargeBookingHandler(IBillingDb db, IPaymentProvider provide
         switch (invoice.Status)
         {
             case InvoiceStatus.Paid:
+                FaroTelemetry.PaymentResults.Add(1, new KeyValuePair<string, object?>("result", "approved"));
                 Outbox.Enqueue(db, Queues.BookingReplies, new BookingPaymentApproved(message.TenantId, message.BookingId, invoice.Id, invoice.Number!), message.TenantId, clock);
                 break;
             case InvoiceStatus.Voided when invoice.VoidReason == "Provider timeout":
+                FaroTelemetry.PaymentResults.Add(1, new KeyValuePair<string, object?>("result", "timed_out"));
                 Outbox.Enqueue(db, Queues.BookingReplies, new BookingPaymentTimedOut(message.TenantId, message.BookingId), message.TenantId, clock);
                 break;
             default:
+                FaroTelemetry.PaymentResults.Add(1, new KeyValuePair<string, object?>("result", "rejected"));
                 Outbox.Enqueue(db, Queues.BookingReplies, new BookingPaymentRejected(message.TenantId, message.BookingId, invoice.VoidReason ?? "Rejected"), message.TenantId, clock);
                 break;
         }

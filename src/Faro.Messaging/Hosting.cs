@@ -1,4 +1,6 @@
 using System.Data;
+using System.Diagnostics;
+using Faro.SharedKernel;
 using Azure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -70,9 +72,18 @@ public sealed partial class OutboxPublisher(IServiceScopeFactory scopes, IMessag
         {
             try
             {
-                var envelope = new MessageEnvelope(message.Id, message.Type, message.Version, message.TenantId, message.CorrelationId, message.Payload, message.CreatedAt);
+                // The producer span continues the trace of the request that enqueued the message; its id travels in the envelope (UC-111).
+                // El span productor continúa la traza de la request que encoló el mensaje; su id viaja en el sobre (UC-111).
+                ActivityContext.TryParse(message.TraceParent, null, out var parent);
+                using var activity = FaroTelemetry.Source.StartActivity("outbox publish " + message.Queue, ActivityKind.Producer, parent);
+                activity?.SetTag("messaging.destination.name", message.Queue);
+                activity?.SetTag("messaging.message.type", message.Type);
+                activity?.SetTag("faro.tenant_id", message.TenantId);
+                var envelope = new MessageEnvelope(message.Id, message.Type, message.Version, message.TenantId, message.CorrelationId, message.Payload, message.CreatedAt, activity?.Id ?? message.TraceParent);
                 await transport.SendAsync(message.Queue, envelope, cancellationToken).ConfigureAwait(false);
                 message.PublishedAt = DateTimeOffset.UtcNow;
+                FaroTelemetry.MessagesSent.Add(1, new KeyValuePair<string, object?>("queue", message.Queue));
+                FaroTelemetry.OutboxLatency.Record((message.PublishedAt.Value - message.CreatedAt).TotalSeconds);
                 sent++;
             }
 #pragma warning disable CA1031 // One failing message must not block the ones behind it. / Un mensaje que falla no debe bloquear a los de atrás.
