@@ -3,6 +3,7 @@
 images:
   api: faro-api:dev
   billing: faro-billing:dev
+  ai: faro-ai:dev
   web: faro-web:dev
   pullPolicy: IfNotPresent
 
@@ -36,11 +37,18 @@ public:
 telemetry:
   otlpEndpoint: ""
 
-# Support assistant (step 15, UC-120). Off by default in the cluster; Fake needs no model. / Asistente de soporte (paso 15, UC-120). Apagado por defecto en el clúster; Fake no necesita modelo.
+# Support assistant (step 15, 15B; UC-120, UC-129, UC-130). Off by default in the cluster; Fake needs no model. The model and provider are faro-ai's settings: the API does not change.
+# Asistente de soporte. Apagado por defecto en el clúster; Fake no necesita modelo. El modelo y el proveedor son configuración de faro-ai: la API no cambia.
 ai:
   enabled: false
   provider: Fake        # Fake | Ollama | Anthropic
   ollamaUrl: http://host.docker.internal:11434
+  replicas: 1
+  shutdownSeconds: 25
+  # Measured with the Fake provider; a real model runs outside the pod (Ollama on the host). / Medido con el proveedor Fake; el modelo real corre fuera del pod.
+  resources:
+    requests: { cpu: 25m, memory: 96Mi }
+    limits: { memory: 256Mi }
 
 api:
   nodePort: 0   # 0 = ClusterIP behind the Ingress / 0 = ClusterIP detrás del Ingress

@@ -1,0 +1,29 @@
+{
+  "runtime": "Net100",
+  "documentGenerator": { "fromDocument": { "json": "../../services/ai/openapi.json" } },
+  "codeGenerators": {
+    "openApiToCSharpClient": {
+      "className": "FaroAiClient",
+      "namespace": "Faro.Ai.Client",
+      "generateClientInterfaces": true,
+      "generateClientClasses": true,
+      "clientBaseClass": null,
+      "useBaseUrl": false,
+      "generateBaseUrlProperty": false,
+      "exposeJsonSerializerSettings": false,
+      "generateExceptionClasses": true,
+      "exceptionClass": "FaroAiException",
+      "generateOptionalParameters": false,
+      "generateDtoTypes": true,
+      "operationGenerationMode": "SingleClientFromOperationId",
+      "jsonLibrary": "SystemTextJson",
+      "generateNullableReferenceTypes": true,
+      "generateOptionalPropertiesAsNullable": false,
+      "classStyle": "Record",
+      "generateDefaultValues": true,
+      "dateType": "System.DateTimeOffset",
+      "dateTimeType": "System.DateTimeOffset",
+      "output": "Generated/FaroAiClient.cs"
+    }
+  }
+}

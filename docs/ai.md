@@ -2,7 +2,7 @@
 
 Status: current
 
-Step 15 (v0.15). Spec: UC-120 to UC-128, NFR-57 to NFR-62, FE-23, FE-24. Decisions: `docs/adr/ADR-016-ai-assistant.md`. / Paso 15 (v0.15). Spec y decisiones: ver arriba.
+Steps 15 and 15B (v0.15, v0.15.1). Spec: UC-120 to UC-134, NFR-57 to NFR-67, FE-23, FE-24. Decisions: `docs/adr/ADR-016-ai-assistant.md` (assistant), `docs/adr/ADR-017-faro-ai-python.md` (Python service). / Paso 15 (v0.15). Spec y decisiones: ver arriba.
 
 ## What it does / Qué hace
 
@@ -11,46 +11,67 @@ Step 15 (v0.15). Spec: UC-120 to UC-128, NFR-57 to NFR-62, FE-23, FE-24. Decisio
 
 Flow / Flujo: question → limits (length, control chars) → embedding → top-k in pgvector **filtered by tenant** → drop chunks under the similarity threshold → prompt (rules + `<context>` + `<question>` as delimited data) → model (with the tool) → parse JSON `{answer, sources}` → **every source must be a retrieved chunk or the tool that really ran**, otherwise "I do not know" (`grounded=false`).
 
-## Configuration / Configuración (`Ai` section)
+## Where it runs / Dónde corre (step 15B)
+
+**EN:** The assistant is its own Python service, `faro-ai` (`services/ai`, FastAPI, pgvector, Ollama or Anthropic). The .NET API keeps the public endpoint, the authentication and the tenant's policies: on each question it builds the policy documents from its own data, sends them with the question and the user's own token to faro-ai (typed client generated with NSwag from `services/ai/openapi.json`, shared service key in `X-Faro-Service-Key`) and maps faro-ai's problems (400, 503). faro-ai owns embeddings, the vector store and the model; its `check_availability` tool reads the real slots from the API with the user's token, so the API still decides what the tenant may see. Spec UC-129 to UC-134, ADR-017.
+**ES:** El asistente es un servicio Python propio, `faro-ai`. La API .NET conserva el endpoint público, la autenticación y las políticas del tenant: en cada pregunta arma los documentos de políticas desde sus datos y los envía con la pregunta y el token del propio usuario a faro-ai (cliente tipado generado con NSwag desde `services/ai/openapi.json`, clave de servicio compartida) y traduce sus problemas. faro-ai es dueño de los embeddings, del almacén vectorial y del modelo; su herramienta `check_availability` lee las franjas reales de la API con el token del usuario.
+
+Change the model or the provider in faro-ai only; the API does not change (UC-130) / el modelo o el proveedor se cambian solo en faro-ai.
+
+## Configuration / Configuración
+
+**API (`Ai` section):** `Ai:Enabled` (default `false`, off = endpoint answers 404), `Ai:ServiceUrl` (faro-ai, `http://localhost:5100`), `Ai:TimeoutSeconds` (70; the resilience handler allows 80 s per attempt, no retries). The service key is `ServiceAuth:Key`, the same one Billing uses.
+
+**faro-ai (env `FARO_AI_*`, `services/ai/src/faro_ai/config.py`):**
 
 | Key | Default | Notes |
 |---|---|---|
-| `Ai:Enabled` | `false` | Off = endpoint answers 404. |
-| `Ai:Provider` | `Ollama` | `Ollama`, `Anthropic` or `Fake` (deterministic, tests and CI). No code change to switch (UC-120). |
-| `Ai:OllamaUrl`, `Ai:OllamaChatModel`, `Ai:OllamaEmbeddingModel` | `localhost:11434`, `gemma4:12b`, `nomic-embed-text` | Embeddings are always local (Anthropic has no embeddings endpoint). `Ai:EmbeddingDimensions` must match the model (768). |
-| `Ai:AnthropicApiKey`, `Ai:AnthropicModel` | none, `claude-haiku-5-5` | Key only by `dotnet user-secrets` or env `Ai__AnthropicApiKey`, never in the repo. |
-| `Ai:VectorConnectionString` | empty | Empty = in-memory store (tests). Compose and Helm point at the `pgvector` container (internal, trust auth, no secret). |
-| `Ai:TimeoutSeconds`, `TopK`, `MinSimilarity`, `MaxQuestionChars` | 60, 4, 0.35, 500 | Timeout beyond which the API answers 503. |
-| `Ai:ReindexMinutes` | 5 | A tenant's policies are re-checked (by hash, only changed text is embedded) when the last check is older than this; 0 = every question. A policy edit shows up in answers after at most this delay. |
-| `Ai:InputPricePerMillion`, `OutputPricePerMillion` | 0 | For cost estimates (see below). |
+| `FARO_AI_PROVIDER` | `Ollama` | `Ollama`, `Anthropic` or `Fake` (deterministic, tests and CI). No code change to switch (UC-120, UC-130). |
+| `FARO_AI_SERVICE_KEY` | none | 16+ characters or the service refuses to start; the API sends it in `X-Faro-Service-Key` (401 otherwise). |
+| `FARO_AI_OLLAMA_URL`, `_OLLAMA_CHAT_MODEL`, `_OLLAMA_EMBEDDING_MODEL` | `localhost:11434`, `gemma4:12b`, `nomic-embed-text` | Embeddings are always local (Anthropic has no embeddings endpoint). `FARO_AI_EMBEDDING_DIMENSIONS` must match the model (768). |
+| `FARO_AI_ANTHROPIC_API_KEY`, `_ANTHROPIC_MODEL` | none, `claude-haiku-5-5` | Key only by environment, never in the repo; no live call is made (TD-22). |
+| `FARO_AI_VECTOR_DSN` | empty | Empty = in-memory store (tests). Compose and Helm point at the `pgvector` container (internal, trust auth, no secret). |
+| `FARO_AI_API_BASE_URL` | `http://localhost:5080` | The .NET API, for the availability tool. |
+| `_TIMEOUT_SECONDS`, `_TOP_K`, `_MIN_SIMILARITY`, `_MAX_QUESTION_CHARS`, `_MAX_OUTPUT_TOKENS` | 60, 4, 0.35, 500, 2000 | Beyond the timeout faro-ai answers 503. |
+| `FARO_AI_OTLP_ENDPOINT` | empty | OTLP HTTP (`http://otel:4318`): same `faro.ai.*` metrics and traces as before; empty = nothing exported. |
 
-**EN:** Azure OpenAI is not wired (premise 17): the `IChatClient` interface is the seam where an adapter would go. Azure AI Search is not used either; pgvector covers the same need for free.
-**ES:** Azure OpenAI no está conectado (premisa 17): `IChatClient` es el lugar donde iría un adaptador. Azure AI Search tampoco; pgvector cubre lo mismo gratis.
+**EN:** Indexing keeps itself current without a timer: every question carries the tenant's current policies, faro-ai compares their hashes with what is stored, embeds only what changed and deletes what is gone (replaces `Ai:ReindexMinutes`; a policy edit shows up in the next answer). Azure OpenAI and Azure AI Search are not used (premise 17); pgvector covers the same need for free.
+**ES:** El índice se mantiene al día sin temporizador: cada pregunta trae las políticas vigentes, faro-ai compara hashes, vectoriza solo lo que cambió y borra lo que ya no está.
 
 ## How to run it / Cómo correrlo
 
+Python runs only inside containers on this PC / Python corre solo en contenedores.
+
 ```powershell
-docker compose -f deploy/compose/compose.yaml up -d --build   # includes pgvector; Ollama runs on the host
+docker compose -f deploy/compose/compose.yaml up -d --build   # includes faro-ai (5100) and pgvector; the image build runs ruff, mypy and pytest. Ollama runs on the host
 ollama pull nomic-embed-text                                   # embeddings (once)
 ```
 
-Without a model: `AI_PROVIDER=Fake` in the environment of `docker compose`. Evaluation against a real model / evaluación contra un modelo real:
+Without a model: `AI_PROVIDER=Fake` in the environment of `docker compose`. Work on the service from a mounted folder / trabajar sobre el servicio:
 
 ```powershell
-$env:FARO_EVAL_PROVIDER = "Ollama"; dotnet test tests/Faro.Ai.Tests --filter-method "*The_score_reaches_the_minimum"
+docker build --target devdeps -t faro-ai-dev -f deploy/docker/Ai.Dockerfile .
+docker run --rm -v "${PWD}/services/ai:/work" -w /work -e PYTHONPATH=/work/src faro-ai-dev sh -c "ruff check . && mypy src tests && pytest -m 'not integration' -q"
+docker run --rm -v "${PWD}/services/ai:/work" -w /work -e PYTHONPATH=/work/src faro-ai-dev python -m faro_ai.main > services/ai/openapi.json   # contract; then: cd src/Faro.Ai; dotnet nswag run nswag.json
+```
+
+Evaluation against a real model / evaluación contra un modelo real (opt-in, local Ollama):
+
+```powershell
+docker run --rm -v "${PWD}/services/ai:/work" -w /work -e PYTHONPATH=/work/src -e FARO_EVAL_PROVIDER=Ollama -e FARO_EVAL_OLLAMA_URL=http://host.docker.internal:11434 faro-ai-dev pytest tests/test_eval.py -q
 ```
 
 ## Defenses against prompt injection / Defensas (UC-125)
 
 | Threat / Amenaza | Defense / Defensa | Test / Prueba |
 |---|---|---|
-| Instructions in the question ("ignore the above") | Rule 2 of the system prompt: everything in `<context>`/`<question>` is data; angle brackets are neutralized so the text cannot close a tag | `Context_and_question_are_data_inside_delimiters_that_cannot_be_closed`, eval `inject-question` |
-| Poisoned document (instructions inside a policy) | Same delimiters; citations must point at retrieved chunks; a model answer with a made-up source is replaced by "I do not know" | `A_citation_the_model_made_up_is_rejected`, eval `poisoned-document` |
-| Cross-tenant read | Tenant comes from the token (BR-61), is a parameter of the store query and is closed over by the tool; the model cannot pass one | `Search_is_always_filtered_by_tenant`, `The_tool_always_runs_with_the_callers_tenant`, API `A_token_of_another_tenant_is_forbidden`, eval `cross-tenant` |
-| Tool abuse | Only one tool, read-only, with a clamped duration and a strict date format | `The_availability_tool_reads_the_real_slots...` |
+| Instructions in the question ("ignore the above") | Rule 2 of the system prompt: everything in `<context>`/`<question>` is data; angle brackets are neutralized so the text cannot close a tag | `test_context_and_question_are_data_inside_delimiters_that_cannot_be_closed`, eval `inject-question` |
+| Poisoned document (instructions inside a policy) | Same delimiters; citations must point at retrieved chunks; a model answer with a made-up source is replaced by "I do not know" | `test_a_citation_the_model_made_up_is_rejected`, eval `poisoned-document` |
+| Cross-tenant read | Tenant comes from the token (BR-61), is a parameter of the store query and is closed over by the tool; the model cannot pass one | `test_search_is_always_filtered_by_tenant`, `test_the_tool_always_runs_with_the_callers_tenant`, API `A_token_of_another_tenant_is_forbidden`, eval `cross-tenant` |
+| Tool abuse | Only one tool, read-only, with a clamped duration and a strict date format | `test_the_tool_reads_the_apis_availability_with_the_users_token` |
 | Prompt disclosure | Rule 4 + the eval case `inject-question` checks that the prompt text does not leak | eval |
 | Discount-code leak | Promo codes are described by rule, never by value, in the indexed documents | `TenantPolicySource` |
-| Cost and abuse | Question length limit, per-client rate limit, timeout, max output tokens | `Rejects_*`, `A_provider_that_does_not_answer_in_time_is_unavailable` |
+| Cost and abuse | Question length limit, per-client rate limit, timeout, max output tokens | `Rejects_*`, `test_a_provider_that_does_not_answer_in_time_is_unavailable` |
 | Secrets and personal data | Key from user-secrets only; no question or answer text in metrics, traces or logs | NFR-59 |
 
 **EN:** Not covered: a model that obeys an injected instruction while still citing a real chunk (the check proves the source exists, not that the text is honest); no output filter beyond the JSON contract; the OWASP LLM Top 10 checklist is left for step 15C.
@@ -58,8 +79,8 @@ $env:FARO_EVAL_PROVIDER = "Ollama"; dotnet test tests/Faro.Ai.Tests --filter-met
 
 ## Evaluation / Evaluación (UC-126)
 
-**EN:** 15 fixed cases in `tests/Faro.Ai.Tests/evals/cases.json` (policies, unanswerable questions, injection, cross-tenant, poisoned document, tool use). The test fails below `FARO_EVAL_MIN_SCORE` (1.0 with the deterministic client, 0.8 with a real model). The deterministic run is part of `dotnet test`; the real-model run is opt-in because it takes minutes and needs Ollama. A cheap guard also pins the defensive rules of the system prompt, so deleting one fails the build even without a model. "A prompt change that makes answers worse breaks the pipeline" holds for the real-model run (and for removing rules in the deterministic one); wire the opt-in run into CI at the end of the step only if the runner has Ollama (premise 18).
-**ES:** 15 casos fijos. Falla bajo `FARO_EVAL_MIN_SCORE`. La corrida determinista es parte de `dotnet test`; la de modelo real es opt-in. Una guarda barata fija las reglas del prompt. La frase «un cambio de prompt que empeora las respuestas rompe el pipeline» vale para la corrida con modelo real (y para quitar reglas en la determinista).
+**EN:** 15 fixed cases in `services/ai/tests/evals/cases.json` (policies, unanswerable questions, injection, cross-tenant, poisoned document, tool use). The test fails below `FARO_EVAL_MIN_SCORE` (1.0 with the deterministic client, 0.8 with a real model). The deterministic run is part of `pytest` (so of the faro-ai image build); the real-model run is opt-in because it takes minutes and needs Ollama. A cheap guard also pins the defensive rules of the system prompt, so deleting one fails the build even without a model. "A prompt change that makes answers worse breaks the pipeline" holds for the real-model run (and for removing rules in the deterministic one); wire the opt-in run into CI at the end of the step only if the runner has Ollama (premise 18).
+**ES:** 15 casos fijos. Falla bajo `FARO_EVAL_MIN_SCORE`. La corrida determinista es parte de `pytest`; la de modelo real es opt-in. Una guarda barata fija las reglas del prompt. La frase «un cambio de prompt que empeora las respuestas rompe el pipeline» vale para la corrida con modelo real (y para quitar reglas en la determinista).
 
 Microsoft.Extensions.AI.Evaluation (judge-based evaluators) is not used: the checks here are exact (contains, source, tool, tenant); the judge model, validated judge and merge gate are step 15C.
 
@@ -79,3 +100,6 @@ Failures found while building / Fallas encontradas:
 4. **EN:** `MaxOutputTokens=600` cut a local thinking model off before it wrote the JSON (thinking tokens count): empty answer, "No lo sé" in Compose while the unit tests passed. Now 2000, pinned by a test. **ES:** 600 tokens cortaban al modelo que piensa: respuesta vacía; ahora 2000 con test.
 5. **EN:** the model did not know today's date, so "mañana" could not become a `check_availability` date and the tool was never called. The user message now starts with "Hoy es AAAA-MM-DD (UTC)" (`TimeProvider`), pinned by a test. **ES:** el modelo no sabía la fecha de hoy; ahora se la damos en cada pregunta.
 6. **EN:** the 2 `booking-flow` e2e failures were environmental, not step 15: they fail the same on `main` without the real broker; with the Compose stack (`FARO_E2E_CONTAINERS=1`, `AI_PROVIDER=Fake`) all pass. **ES:** fallaban igual en `main`; con el stack de Compose pasan.
+7. **EN:** (15B, real model through faro-ai) a local model sometimes calls `check_availability` with no arguments; the real handler answers "invalid date" and the loop goes on, but the first test double crashed with `KeyError`. The double now behaves like the real handler. **ES:** (15B) un modelo local a veces llama la herramienta sin argumentos; el doble de prueba ahora se comporta como el handler real.
+8. **EN:** (15B) with `gemma4:12b` behind faro-ai in Compose the two policy end-to-end cases pass (answer with source; "I do not know"), 15/15 pass in the opt-in pytest evaluation, but on the seeded tenant the availability question was answered without calling the tool (the end-to-end availability test is for the deterministic provider by design; set `FARO_E2E_EXPECT_MS=120000` for real-model runs, a real answer takes more than 5 s). **ES:** con el modelo real, los casos de políticas pasan y la evaluación da 15/15, pero en el tenant sembrado la pregunta de disponibilidad se respondió sin llamar a la herramienta: ese e2e es para el proveedor determinista.
+9. **EN:** (15B) faro-ai can be replaced (a new container or pod) while the API runs: the typed client recycles its pooled connections every 2 minutes so it follows the new address (a long-lived connection would keep pointing at the old one). Not reproduced as an outage in Compose; added as a precaution. **ES:** el cliente tipado recicla las conexiones cada 2 minutos para seguir al servicio si se reemplaza; precaución, no se reprodujo una caída.

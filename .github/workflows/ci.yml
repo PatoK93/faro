@@ -110,16 +110,17 @@ jobs:
           docker build -f deploy/docker/Api.Dockerfile -t faro-api:ci .
           docker build -f deploy/docker/Billing.Dockerfile -t faro-billing:ci .
           docker build -f deploy/docker/Web.Dockerfile -t faro-web:ci .
+          docker build -f deploy/docker/Ai.Dockerfile -t faro-ai:ci .
       - name: Images run as non-root / Las imágenes corren sin root
         run: |
-          for i in faro-api faro-billing faro-web; do
+          for i in faro-api faro-billing faro-web faro-ai; do
             u=$(docker image inspect $i:ci --format '{{.Config.User}}')
             echo "$i user=$u"; test -n "$u" && test "$u" != "root" && test "$u" != "0"
           done
       - name: Image vulnerability gate / Gate de vulnerabilidades de las imágenes (step 13, UC-100, NFR-45)
         # High or critical with a known fix fails the build. Without a fix there is nothing to update: those are reported by the weekly Security workflow. / Alta o crítica con arreglo disponible falla.
         run: |
-          for i in faro-api faro-billing faro-web; do
+          for i in faro-api faro-billing faro-web faro-ai; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.69.3 image --ignorefile /.trivyignore --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $i:ci
           done
       - name: Compose file is valid / El compose es válido
@@ -133,6 +134,39 @@ jobs:
         run: |
           helm lint deploy/helm/faro --set secrets.sqlPassword=x --set secrets.serviceKey=y --set secrets.keycloakAdminPassword=z --set deps.acceptEula=Y
           helm template faro deploy/helm/faro --set secrets.sqlPassword=x --set secrets.serviceKey=y --set secrets.keycloakAdminPassword=z --set deps.acceptEula=Y > /dev/null
+
+  ai:
+    # Step 15B (UC-129, UC-130, NFR-63): faro-ai is Python and runs only in containers. The image build runs ruff, mypy and pytest; here the integration tests run against a real pgvector, and the contract
+    # (services/ai/openapi.json) and the .NET client generated from it must be up to date.
+    # Paso 15B: faro-ai es Python y corre solo en contenedores. El build de la imagen corre ruff, mypy y pytest; acá corren las pruebas de integración contra pgvector real y se exige que el contrato y el cliente .NET generado estén al día.
+    runs-on: ubuntu-latest
+    services:
+      pgvector:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: faro_ai
+          POSTGRES_USER: faro
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U faro -d faro_ai" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint, types and unit tests (image build) / Lint, tipos y pruebas unitarias (build de la imagen)
+        run: docker build --target test -f deploy/docker/Ai.Dockerfile -t faro-ai:test .
+      - name: Integration tests against a real pgvector / Pruebas de integración contra pgvector real
+        run: docker run --rm --network host -e FARO_AI_TEST_PG=postgresql://faro@localhost/faro_ai faro-ai:test pytest -m integration -q
+      - name: The contract is up to date / El contrato está al día
+        run: |
+          docker run --rm faro-ai:test python -m faro_ai.main > services/ai/openapi.json
+          git diff --exit-code -- services/ai/openapi.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: The generated .NET client is up to date / El cliente .NET generado está al día
+        run: |
+          dotnet tool restore
+          dotnet nswag run src/Faro.Ai/nswag.json
+          git diff --exit-code -- src/Faro.Ai/Generated
 
   bicep:
     # Infrastructure as code (step 12, NFR-37): compiles and passes the linter, where rules are errors (deploy/bicep/bicepconfig.json). Creates nothing in Azure, needs no login.

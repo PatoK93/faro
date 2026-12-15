@@ -110,10 +110,21 @@ builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(sp => new BookingScheduler(sp.GetRequiredService<TimeProvider>()));
 // Modular monolith (ADR-003): each module exposes a database port; the one FaroDbContext implements all of them, per request.
 // Monolito modular (ADR-003): cada módulo expone un puerto de base de datos; el único FaroDbContext los implementa, por request.
-// AI assistant (step 15): providers behind IChatClient, vector search, tenant data adapters. / Asistente de IA (paso 15): proveedores detrás de IChatClient, búsqueda vectorial, adaptadores de datos del tenant.
-builder.Services.AddFaroAi(builder.Configuration);
+// AI assistant (step 15B): the model, RAG and vector store live in faro-ai (Python, services/ai); the API builds the tenant policies and asks it through a typed client.
+// Asistente de IA (paso 15B): el modelo, el RAG y el almacén vectorial viven en faro-ai (Python); la API arma las políticas del tenant y le pregunta por un cliente tipado.
+// The attempt timeout is above faro-ai's own limit (60 s) and there are no retries: a question costs model time. / El timeout por intento supera el límite propio de faro-ai y no hay reintentos: una pregunta cuesta tiempo de modelo.
+builder.Services.AddFaroAi()
+    .AddStandardResilienceHandler(o =>
+    {
+        o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(80);
+        o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
+        o.Retry.MaxRetryAttempts = 1;
+        o.Retry.ShouldHandle = _ => ValueTask.FromResult(false); // never retried / nunca se reintenta
+        o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(180);
+        o.CircuitBreaker.MinimumThroughput = 4;
+        o.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(15);
+    });
 builder.Services.AddScoped<IPolicySource, TenantPolicySource>();
-builder.Services.AddScoped<IAvailabilityTool, AvailabilityTool>();
 builder.Services.AddScoped<ITenantsDb>(sp => sp.GetRequiredService<FaroDbContext>());
 builder.Services.AddScoped<IBookingsDb>(sp => sp.GetRequiredService<FaroDbContext>());
 builder.Services.AddScoped<IMessagingDb>(sp => sp.GetRequiredService<FaroDbContext>());

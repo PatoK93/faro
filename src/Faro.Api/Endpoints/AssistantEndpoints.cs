@@ -15,14 +15,14 @@ internal static class AssistantEndpoints
         var versions = app.NewApiVersionSet().HasApiVersion(new ApiVersion(1, 0)).ReportApiVersions().Build();
         var group = app.MapGroup("/api/v{version:apiVersion}/tenants/{tenantId:guid}/assistant").WithApiVersionSet(versions).RequireRateLimiting("per-client");
 
-        group.MapPost("/ask", async Task<Results<Ok<AssistantAnswerResponse>, NotFound>> (Guid tenantId, AskRequest r, AssistantService assistant, IOptions<AiOptions> options, CancellationToken ct) =>
+        group.MapPost("/ask", async Task<Results<Ok<AssistantAnswerResponse>, NotFound>> (Guid tenantId, AskRequest r, HttpContext http, AssistantService assistant, IOptions<AiOptions> options, CancellationToken ct) =>
         {
             if (!options.Value.Enabled)
             {
                 return TypedResults.NotFound();
             }
 
-            var a = await assistant.AskAsync(tenantId, r.Question, ct).ConfigureAwait(false);
+            var a = await assistant.AskAsync(tenantId, r.Question, http.Request.Headers.Authorization.ToString(), ct).ConfigureAwait(false);
             return TypedResults.Ok(new AssistantAnswerResponse(a.Answer, a.Citations.Select(c => new CitationResponse(c.Source, c.Snippet)).ToList(), a.Grounded));
         }).RequireAuthorization(FaroPolicies.Tenant).WithName("AskAssistant")
             .WithSummary("Ask the support assistant; answers cite their sources / Preguntar al asistente de soporte; las respuestas citan sus fuentes");

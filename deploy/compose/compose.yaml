@@ -3,7 +3,7 @@
 #
 # Up / Levantar:   cd deploy/compose; cp .env.example .env  (fill it)  ;  docker compose up -d --build
 # Down and delete data / Bajar y borrar datos:   docker compose down -v
-# Web http://localhost:4200  API http://localhost:5080  Billing http://localhost:5090  Keycloak http://localhost:8180
+# Web http://localhost:4200  API http://localhost:5080  Billing http://localhost:5090  faro-ai http://localhost:5100  Keycloak http://localhost:8180
 # Same ports as the development setup, so the Web image works unchanged. Dev mode only: no TLS, no hardening. / Mismos puertos que en desarrollo, así la imagen Web funciona igual. Solo desarrollo.
 name: faro
 services:
@@ -84,12 +84,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      pgvector:
+      ai:
         condition: service_healthy
       servicebus:
         condition: service_started
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "5080:5080"
     environment:
@@ -112,11 +110,35 @@ services:
       Logging__LogLevel__Default: Information
       Telemetry__OtlpEndpoint: http://otel:4317
       Logging__LogLevel__Microsoft: Warning
-      # Assistant (step 15): local Ollama on the host by default; AI_PROVIDER=Fake runs without a model (end-to-end tests). / Asistente (paso 15): Ollama local en el host por defecto; AI_PROVIDER=Fake corre sin modelo (pruebas de punta a punta).
+      # Assistant (step 15B): the API only asks faro-ai (below); the model, RAG and vectors are faro-ai's. The service key is the one Billing uses. / Asistente (paso 15B): la API solo le pregunta a faro-ai; el modelo, el RAG y los vectores son de faro-ai.
       Ai__Enabled: ${AI_ENABLED:-true}
-      Ai__Provider: ${AI_PROVIDER:-Ollama}
-      Ai__OllamaUrl: http://host.docker.internal:11434
-      Ai__VectorConnectionString: "Host=pgvector;Database=faro_ai;Username=faro"
+      Ai__ServiceUrl: http://ai:5100
+    restart: unless-stopped
+  # faro-ai (step 15B, Python/FastAPI): local Ollama on the host by default; AI_PROVIDER=Fake runs without a model (end-to-end tests); change the model or provider here, the API does not change.
+  # faro-ai (paso 15B, Python/FastAPI): Ollama local en el host por defecto; AI_PROVIDER=Fake corre sin modelo; el modelo o el proveedor se cambian acá, la API no cambia.
+  ai:
+    image: faro-ai:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Ai.Dockerfile
+    depends_on:
+      pgvector:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "5100:5100"
+    environment:
+      FARO_AI_PROVIDER: ${AI_PROVIDER:-Ollama}
+      FARO_AI_SERVICE_KEY: ${SERVICE_KEY:?set SERVICE_KEY}
+      FARO_AI_VECTOR_DSN: "postgresql://faro@pgvector/faro_ai"
+      FARO_AI_API_BASE_URL: http://api:5080
+      FARO_AI_OLLAMA_URL: http://host.docker.internal:11434
+      FARO_AI_OTLP_ENDPOINT: http://otel:4318
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5100/health/ready', timeout=3)"]
+      interval: 5s
+      retries: 20
     restart: unless-stopped
   billing:
     image: faro-billing:dev

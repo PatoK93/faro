@@ -32,7 +32,7 @@ Proyecto / Project: Faro, plataforma SaaS multi-tenant para coworking, .NET 10. 
 ## Fuentes de verdad / Sources of truth
 
 - Spec: `private/faro-spec.txt` (BR-xx, UC-xx, NFR-xx, OD-xx). Roadmap: `private/roadmap.txt`. No construir con conocimientos de pasos que Patricio no hizo. / Do not build with knowledge from steps Patricio has not done.
-- Paso actual / Current step: **15 cerrado el 2026-12-14** (v0.15: asistente de IA con RAG sobre políticas del tenant, pgvector, modelo detrás de `IChatClient` (Ollama por defecto, Anthropic registrado, Fake para CI), herramienta de disponibilidad de solo lectura, evaluación de 15 casos, pantalla `/asistente`; sin llamadas a proveedores pagos por decisión (premisa 16); ADR-016; rama `feature/step-15-ai`); el paso 15B empieza cuando Patricio lo ordene. Pasos 5B a 15 cerrados. Labs 1 a 4 en `dotnet-labs`. / **Step 15 closed 2026-12-14** (v0.15: AI assistant with RAG over tenant policies, pgvector, model behind `IChatClient` (Ollama default, Anthropic registered, Fake for CI), read-only availability tool, 15-case evaluation, `/asistente` screen; no calls to paid providers by decision (premise 16); ADR-016; branch `feature/step-15-ai`); step 15B starts when Patricio orders it. Steps 5B to 15 closed. Labs 1 to 4 in `dotnet-labs`.
+- Paso actual / Current step: **15B entregado el 2026-12-15, a la espera del cierre de Patricio** (v0.15.1: asistente extraído a `faro-ai` en `services/ai`, Python 3.15 y FastAPI, solo en contenedores; la API .NET lo consume con un cliente NSwag; Ollama por defecto, Anthropic registrado, Fake para CI; ADR-017; rama `feature/step-15b-faro-ai`); el paso 15C empieza cuando Patricio lo ordene. Pasos 5B a 15 cerrados. Labs 1 a 4 en `dotnet-labs`. / **Step 15B delivered 2026-12-15, awaiting Patricio's close** (v0.15.1: assistant extracted to `faro-ai` in `services/ai`, Python 3.15 and FastAPI, containers only; the .NET API consumes it through an NSwag client; Ollama default, Anthropic registered, Fake for CI; ADR-017; branch `feature/step-15b-faro-ai`); step 15C starts when Patricio orders it. Steps 5B to 15 closed. Labs 1 to 4 in `dotnet-labs`.
 
 ## Método / Method
 
@@ -54,6 +54,7 @@ dotnet build
 dotnet test
 pwsh tools/check-coverage.ps1   # NFR-03/NFR-20: 80% in the domain of all modules
 cd src/Faro.Web && npm test -- --watch=false && npm run e2e:node24   # front (Node 24 for Playwright, see ADR-001)
+docker build -t faro-ai:dev -f deploy/docker/Ai.Dockerfile .   # faro-ai (Python, containers only, step 15B): runs ruff, mypy and pytest, no image if they fail
 docker compose -f deploy/compose/compose.yaml up -d --build   # whole system in containers (step 11); kind + Helm: deploy/kind/up.ps1, see docs/runbook.md
 ```
 

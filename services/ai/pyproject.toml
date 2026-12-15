@@ -1,0 +1,55 @@
+[project]
+name = "faro-ai"
+version = "0.15.1"
+description = "Faro support assistant: RAG over tenant policies, pgvector, swappable model provider. / Asistente de soporte de Faro."
+requires-python = ">=3.15"
+dependencies = [
+    "fastapi==0.168.1",
+    "uvicorn==0.57.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "httpx==0.29.0",
+    "psycopg[binary,pool]==3.3.10",
+    "pgvector==0.5.1",
+    "anthropic==2.21.0",
+    "tzdata==2026.6",
+    "opentelemetry-sdk==1.46.1",
+    "opentelemetry-exporter-otlp-proto-http==1.46.1",
+    "opentelemetry-instrumentation-fastapi==0.67b1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.17.7",
+    "mypy==2.4.1",
+]
+
+# An application, not a library: no build step, uv only manages the environment. / Una aplicación, no una librería: uv solo maneja el entorno.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["integration: needs a real PostgreSQL with pgvector (FARO_AI_TEST_PG) / necesita PostgreSQL con pgvector real"]
+
+[tool.ruff]
+line-length = 160
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "SIM", "RUF", "C4", "PT", "T20"]
+ignore = ["E501"]  # bilingual comments and docstrings are long by design (premise 1) / los comentarios bilingües son largos a propósito
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+strict = true
+python_version = "3.15"
+mypy_path = "src:tests"
+plugins = ["pydantic.mypy"]

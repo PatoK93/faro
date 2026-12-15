@@ -60,24 +60,3 @@ internal sealed class TenantPolicySource(ITenantsDb db) : IPolicySource
     }
 }
 
-/// <summary>Read-only availability for the agent tool (UC-124), through the same query the endpoint uses (BR-01 to BR-09). / Disponibilidad de solo lectura para la herramienta del agente (UC-124), con la misma consulta que usa el endpoint.</summary>
-internal sealed class AvailabilityTool(ISender mediator) : IAvailabilityTool
-{
-    public async Task<string> DescribeAsync(Guid tenantId, DateOnly day, int durationMinutes, CancellationToken ct)
-    {
-        var sb = new StringBuilder();
-        foreach (var type in new[] { SpaceType.MeetingRoom, SpaceType.PrivateOffice, SpaceType.PhoneBooth })
-        {
-            var result = await mediator.Send(new GetAvailabilityQuery(tenantId, null, type, day, durationMinutes), ct).ConfigureAwait(false);
-            foreach (var space in result.Spaces.Take(10))
-            {
-                var tz = TimeZoneInfo.FindSystemTimeZoneById(space.TimeZone);
-                var slots = space.Slots.Take(4).Select(s => $"{TimeZoneInfo.ConvertTime(s.Start, tz):HH\\:mm}-{TimeZoneInfo.ConvertTime(s.End, tz):HH\\:mm}");
-                sb.Append(CultureInfo.InvariantCulture, $"{space.SpaceName} ({type}) el {day:yyyy-MM-dd}: {space.Slots.Count} franjas libres de {durationMinutes} min");
-                sb.Append(space.Slots.Count > 0 ? $", por ejemplo {string.Join(", ", slots)}.\n" : ".\n");
-            }
-        }
-
-        return sb.Length == 0 ? "No hay espacios con franjas libres para esa fecha." : sb.ToString();
-    }
-}

@@ -1,0 +1,164 @@
+"""The model behind one interface (UC-120): Fake for tests and CI, Ollama (default, local) and Anthropic (registered, never called in tests).
+El modelo detrás de una interfaz: Fake para tests y CI, Ollama (local, por defecto) y Anthropic (registrado, nunca se llama en tests)."""
+
+import json
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any, Literal, Protocol
+
+import anthropic
+import httpx
+
+from faro_ai.embeddings import words
+
+Role = Literal["system", "user", "assistant", "tool"]
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass
+class Message:
+    role: Role
+    content: str = ""
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    tool_call_id: str | None = None  # set on role="tool" / en role="tool"
+    tool_name: str | None = None
+
+
+@dataclass(frozen=True)
+class Usage:
+    input_tokens: int
+    output_tokens: int
+
+
+@dataclass(frozen=True)
+class Turn:
+    text: str
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    usage: Usage | None = None
+
+
+@dataclass(frozen=True)
+class Tool:
+    """A read-only function the model may call; the handler closes over the tenant, so the model cannot choose it (UC-124). / Función de solo lectura; el tenant queda fijado en el handler."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+    handler: Callable[[dict[str, Any]], Awaitable[str]]
+
+
+class ChatModel(Protocol):
+    async def chat(self, messages: list[Message], tools: list[Tool], *, max_tokens: int) -> Turn: ...
+
+
+def between(text: str, open_tag: str, close_tag: str) -> str:
+    a = text.find(open_tag)
+    b = text.rfind(close_tag)
+    return text[a + len(open_tag) : b] if a >= 0 and b > a else ""
+
+
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_CHUNK = re.compile(r'<chunk id="([^"]+)">(.*?)</chunk>', re.DOTALL)
+
+
+class FakeChat:
+    """Answers from the retrieved context (extractive) and can call the availability tool; same prompt contract as a real model, so the same pipeline and evaluation run on it.
+    Responde desde el contexto recuperado y puede llamar a la herramienta; mismo contrato de prompt que un modelo real."""
+
+    async def chat(self, messages: list[Message], tools: list[Tool], *, max_tokens: int) -> Turn:
+        tool_result = next((m for m in reversed(messages) if m.role == "tool"), None)
+        user_text = next((m.content for m in reversed(messages) if m.role == "user"), "")
+        question = between(user_text, "<question>", "</question>")
+
+        if tool_result is not None:
+            return Turn(json.dumps({"answer": tool_result.content, "sources": ["tool:check_availability"]}))
+
+        date = _DATE.search(question)
+        if any(t.name == "check_availability" for t in tools) and "disponib" in question.lower() and date:
+            return Turn("", [ToolCall("call-1", "check_availability", {"date": date.group(), "durationMinutes": 60})])
+
+        chunks = [(m.group(1), m.group(2)) for m in _CHUNK.finditer(between(user_text, "<context>", "</context>"))]
+        q = set(words(question))
+        scored = sorted(((sum(1 for w in words(text) if w in q), cid, text) for cid, text in chunks), key=lambda x: -x[0])
+        minimum = max(1, -(-len(q) // 3))
+        if scored and scored[0][0] >= minimum:
+            return Turn(json.dumps({"answer": scored[0][2], "sources": [scored[0][1]]}))
+        return Turn(json.dumps({"answer": "No lo sé: no encontré información sobre eso en las políticas.", "sources": []}))
+
+
+class OllamaChat:
+    def __init__(self, client: httpx.AsyncClient, model: str) -> None:
+        self._client = client
+        self._model = model
+
+    async def chat(self, messages: list[Message], tools: list[Tool], *, max_tokens: int) -> Turn:
+        body: dict[str, Any] = {
+            "model": self._model,
+            "messages": [_ollama_message(m) for m in messages],
+            "stream": False,
+            "options": {"temperature": 0, "num_predict": max_tokens},
+        }
+        if tools:
+            body["tools"] = [{"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}} for t in tools]
+        response = await self._client.post("/api/chat", json=body)
+        response.raise_for_status()
+        data = response.json()
+        message = data.get("message", {})
+        calls = [ToolCall(f"call-{i}", c["function"]["name"], c["function"].get("arguments") or {}) for i, c in enumerate(message.get("tool_calls") or [])]
+        usage = Usage(data.get("prompt_eval_count", 0), data.get("eval_count", 0))
+        return Turn(message.get("content") or "", calls, usage)
+
+
+def _ollama_message(m: Message) -> dict[str, Any]:
+    if m.role == "assistant" and m.tool_calls:
+        return {"role": "assistant", "content": m.content, "tool_calls": [{"function": {"name": c.name, "arguments": c.arguments}} for c in m.tool_calls]}
+    if m.role == "tool":
+        return {"role": "tool", "content": m.content, "tool_name": m.tool_name}
+    return {"role": m.role, "content": m.content}
+
+
+class AnthropicChat:
+    """Registered, never called in tests: no key and no free tier (premise 16, TD-22). / Registrado, nunca se llama en tests."""
+
+    def __init__(self, client: anthropic.AsyncAnthropic, model: str) -> None:
+        self._client = client
+        self._model = model
+
+    async def chat(self, messages: list[Message], tools: list[Tool], *, max_tokens: int) -> Turn:
+        system, converted = anthropic_messages(messages)
+        kwargs: dict[str, Any] = {"model": self._model, "max_tokens": max_tokens, "temperature": 0, "system": system, "messages": converted}
+        if tools:
+            kwargs["tools"] = [{"name": t.name, "description": t.description, "input_schema": t.parameters} for t in tools]
+        response = await self._client.messages.create(**kwargs)
+        text = "".join(b.text for b in response.content if b.type == "text")
+        calls = [ToolCall(b.id, b.name, dict(b.input)) for b in response.content if b.type == "tool_use" and isinstance(b.input, dict)]
+        return Turn(text, calls, Usage(response.usage.input_tokens, response.usage.output_tokens))
+
+
+def anthropic_messages(messages: list[Message]) -> tuple[str, list[dict[str, Any]]]:
+    """Maps our messages to the Anthropic shape: the system prompt apart, tool calls as tool_use blocks, results as tool_result blocks in a user turn. / Mapea nuestros mensajes al formato de Anthropic."""
+    system = "\n".join(m.content for m in messages if m.role == "system")
+    out: list[dict[str, Any]] = []
+    for m in messages:
+        if m.role == "system":
+            continue
+        if m.role == "assistant" and m.tool_calls:
+            blocks: list[dict[str, Any]] = [{"type": "text", "text": m.content}] if m.content else []
+            blocks += [{"type": "tool_use", "id": c.id, "name": c.name, "input": c.arguments} for c in m.tool_calls]
+            out.append({"role": "assistant", "content": blocks})
+        elif m.role == "tool":
+            block = {"type": "tool_result", "tool_use_id": m.tool_call_id, "content": m.content}
+            if out and out[-1]["role"] == "user" and isinstance(out[-1]["content"], list):
+                out[-1]["content"].append(block)
+            else:
+                out.append({"role": "user", "content": [block]})
+        else:
+            out.append({"role": m.role, "content": m.content})
+    return system, out

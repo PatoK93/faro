@@ -12,6 +12,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
+  // A real local model needs far more than 5 s per answer: FARO_E2E_EXPECT_MS raises the assertion wait for that opt-in run (step 15B). / Un modelo local real necesita mucho más de 5 s: FARO_E2E_EXPECT_MS sube la espera de las aserciones en esa corrida opt-in.
+  expect: { timeout: Number(process.env.FARO_E2E_EXPECT_MS ?? 5000) },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:4200',
@@ -60,15 +62,25 @@ export default defineConfig({
         ...(process.env.FARO_E2E_SERVICEBUS
           ? { Messaging__ServiceBusConnectionString: process.env.FARO_E2E_SERVICEBUS }
           : {}),
-        // Assistant (step 15): deterministic provider and in-memory vectors, no model needed. / Asistente (paso 15): proveedor determinista y vectores en memoria, sin modelo.
+        // Assistant (step 15B): the API asks faro-ai (below), which runs the deterministic provider with in-memory vectors: no model needed. The service key is the Development one both share.
+        // Asistente (paso 15B): la API le pregunta a faro-ai (abajo), que corre el proveedor determinista con vectores en memoria: sin modelo. La clave de servicio es la de Development que comparten.
         Ai__Enabled: 'true',
-        Ai__Provider: 'Fake',
+        Ai__ServiceUrl: 'http://localhost:5100',
         Redis__Enabled: 'true',
         Redis__ConnectionString:
           process.env.FARO_E2E_REDIS ?? '127.0.0.1:6379,abortConnect=false,connectTimeout=3000',
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+    },
+    {
+      // faro-ai (step 15B) runs ONLY in a container: the image build runs its ruff, mypy and pytest first. It reads the availability from the API on the host.
+      // faro-ai corre SOLO en un contenedor: el build de la imagen corre antes ruff, mypy y pytest. Lee la disponibilidad de la API en el host.
+      command:
+        'docker build -q -f ../../deploy/docker/Ai.Dockerfile -t faro-ai:e2e ../.. && docker run --rm --name faro-ai-e2e -p 5100:5100 --add-host host.docker.internal:host-gateway -e FARO_AI_PROVIDER=Fake -e FARO_AI_SERVICE_KEY=dev-only-key-not-a-secret-0001 -e FARO_AI_API_BASE_URL=http://host.docker.internal:5080 faro-ai:e2e',
+      url: 'http://localhost:5100/health/live',
+      reuseExistingServer: !process.env.CI,
+      timeout: 300_000,
     },
     {
       command: 'npx ng serve --port 4200',

@@ -23,7 +23,7 @@ $ns = Get-Namespace $Env
 $chart = Join-Path $Root 'deploy/helm/faro'
 $ctx = "kind-$ClusterName"
 if (-not $ViaDocker) { Invoke-Native kubectl @('config', 'use-context', $ctx) }
-$images = @{ api = "${ImagePrefix}faro-api:$Version"; billing = "${ImagePrefix}faro-billing:$Version"; web = "${ImagePrefix}faro-web:$Version" }
+$images = @{ api = "${ImagePrefix}faro-api:$Version"; billing = "${ImagePrefix}faro-billing:$Version"; web = "${ImagePrefix}faro-web:$Version"; ai = "${ImagePrefix}faro-ai:$Version" }
 
 # 1. Images: the SAME artifact for dev and prod, loaded into the node (kind cannot see the host's store). / La MISMA imagen para dev y prod.
 if (-not $SkipImageLoad) {
@@ -62,7 +62,7 @@ $previous = $null
 if (Test-Native helm @('status', 'faro', '-n', $ns)) { $previous = helm history faro -n $ns -o json | ConvertFrom-Json | Where-Object { $_.status -eq 'deployed' } | Select-Object -Last 1 }
 Invoke-Native helm @('upgrade', '--install', 'faro', $chart, '-n', $ns, '-f', "$chart/env/$Env.yaml",
     '--set', 'deps.enabled=false', '--set', "version=$Version",
-    '--set', "images.api=$($images.api)", '--set', "images.billing=$($images.billing)", '--set', "images.web=$($images.web)",
+    '--set', "images.api=$($images.api)", '--set', "images.billing=$($images.billing)", '--set', "images.web=$($images.web)", '--set', "images.ai=$($images.ai)",
     '--atomic', '--wait', '--timeout', '6m')
 
 # 6. Smoke; on failure, back to the previous revision. / Prueba de humo; si falla, vuelve.
