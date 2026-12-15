@@ -70,6 +70,25 @@ public sealed class AssistantTests
     }
 
     [Fact]
+    public async Task A_changed_policy_is_reindexed_after_the_interval_and_not_before()
+    {
+        var rig = new Rig();
+        var clock = new FixedTime(new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.Zero));
+        var assistant = rig.Assistant(null, clock);
+        var first = await assistant.AskAsync(Tenants.Nido, "¿Cuánto se reembolsa si cancelo con más de 24 horas?", Ct);
+        first.Answer.ShouldContain("100%");
+
+        rig.Source.Docs[Tenants.Nido][0] = new PolicyDocument("politica-cancelacion", "Cancelación de reservas en Nido Cowork: se reembolsa el 80% si se cancela con más de 24 horas de anticipación.");
+        clock.Now = clock.Now.AddMinutes(rig.Options.ReindexMinutes - 1);
+        (await assistant.AskAsync(Tenants.Nido, "¿Cuánto se reembolsa si cancelo con más de 24 horas?", Ct)).Answer.ShouldContain("100%");
+
+        clock.Now = clock.Now.AddMinutes(2);
+        var later = await assistant.AskAsync(Tenants.Nido, "¿Cuánto se reembolsa si cancelo con más de 24 horas?", Ct);
+        later.Answer.ShouldContain("80%");
+        later.Answer.ShouldNotContain("100%");
+    }
+
+    [Fact]
     public async Task Leaves_room_for_a_thinking_model_to_finish_its_answer()
     {
         // 600 tokens cut a local thinking model off mid-thought and returned an empty answer (found in Compose, step 15). / 600 tokens cortaban a un modelo local que piensa y devolvía vacío (hallado en Compose, paso 15).

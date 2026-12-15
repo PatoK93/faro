@@ -98,14 +98,18 @@ internal sealed class Rig
         Embeddings = new OllamaSharp.OllamaApiClient(Options.OllamaUrl, Options.OllamaEmbeddingModel);
     }
 
-    public PolicyIngestor Ingestor => new(Source, Store, Embeddings);
+    public PolicyIngestor Ingestor => Ingest(null);
+
+    private PolicyIngestor Ingest(TimeProvider? time) => new(Source, Store, Embeddings, new IndexFreshness(), Microsoft.Extensions.Options.Options.Create(Options), time);
 
     /// <summary>The same function-invocation wrapper the API uses. / El mismo wrapper de invocación de funciones que usa la API.</summary>
     public AssistantService Assistant(IChatClient? inner = null, TimeProvider? time = null) =>
-        new(new ChatClientBuilder(inner ?? new FakeChatClient()).UseFunctionInvocation().Build(), Embeddings, Store, Ingestor, Availability, Microsoft.Extensions.Options.Options.Create(Options), time);
+        new(new ChatClientBuilder(inner ?? new FakeChatClient()).UseFunctionInvocation().Build(), Embeddings, Store, Ingest(time), Availability, Microsoft.Extensions.Options.Options.Create(Options), time);
 }
 
 internal sealed class FixedTime(DateTimeOffset now) : TimeProvider
 {
-    public override DateTimeOffset GetUtcNow() => now;
+    public DateTimeOffset Now { get; set; } = now;
+
+    public override DateTimeOffset GetUtcNow() => Now;
 }

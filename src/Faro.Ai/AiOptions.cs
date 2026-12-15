@@ -50,6 +50,10 @@ public sealed class AiOptions
     [Range(1, 20)]
     public int TopK { get; set; } = 4;
 
+    /// <summary>A tenant's policies are checked again (hash by hash, only changed text is embedded) when the last check is older than this; 0 = on every question. / Las políticas de un tenant se revisan de nuevo (por hash, solo se vectoriza lo que cambió) si la última revisión es más vieja; 0 = en cada pregunta.</summary>
+    [Range(0, 1440)]
+    public int ReindexMinutes { get; set; } = 5;
+
     /// <summary>Below this cosine similarity the assistant says it does not know (UC-123). / Bajo esta similitud coseno el asistente dice que no sabe (UC-123).</summary>
     [Range(0, 1)]
     public double MinSimilarity { get; set; } = 0.35;

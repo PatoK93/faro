@@ -20,7 +20,7 @@ Date / Fecha: 2026-12-14. Step / Paso: 15 (v0.15). Spec: UC-120 to UC-128, NFR-5
 7. **EN:** One read-only tool, `check_availability`, over the existing `GetAvailabilityQuery`; the tenant is closed over from the token.
 8. **EN:** The tenant is in the route (`/tenants/{tenantId}/assistant/ask`, policy `tenant`, BR-61) like every other endpoint, not only in the token as the first spec text said; the spec was adjusted.
 9. **EN:** The evaluation is plain xUnit with exact checks; `Microsoft.Extensions.AI.Evaluation` and judge models go to step 15C.
-10. **EN:** Lazy indexing: the first question of a tenant ingests its policies; there is no automatic re-ingestion when a policy changes (TD-21), only `PolicyIngestor.IngestAsync`, which is idempotent by hash.
+10. **EN:** Indexing keeps itself current: a tenant's policies are checked on its first question and again when the last check is older than `Ai:ReindexMinutes` (5 by default, 0 = every question). The check is idempotent by hash: unchanged text costs no embedding, changed text replaces the old fragments, removed policies disappear (closes TD-21). A time-based check was chosen over a domain event because the policies are read from the tenant configuration, which has no change event yet; the cost is a delay of at most `ReindexMinutes`. **ES:** el índice se mantiene al día solo: se revisa en la primera pregunta del tenant y de nuevo si la última revisión supera `Ai:ReindexMinutes` (5; 0 = en cada pregunta), por hash. Se eligió revisar por tiempo y no por evento porque la configuración del tenant no emite eventos de cambio; el costo es una demora de hasta `ReindexMinutes`.
 
 ## Not applied or not verified / No aplicado o no verificado
 
