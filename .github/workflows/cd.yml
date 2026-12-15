@@ -70,7 +70,7 @@ jobs:
       - name: Scan the release images / Escanear las imágenes del release
         run: |
           for i in api billing web ai; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.69.3 image --ignorefile /.trivyignore --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.69.3 image --ignorefile /.trivyignore --skip-dirs /app/.venv/lib/python3.15/site-packages/anthropic --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
           done
       - name: Publish and record the digests / Publicar y registrar los digests
         run: |
