@@ -11,6 +11,7 @@ regexes = [
   '''dev-only-key-not-a-secret-\d+''',
   '''Faro-demo-2026!''',
   '''SAS_KEY_VALUE''',
+  '''0123456789abcdef-test-key''',
 ]
 paths = [
   '''tools/keycloak/realm-faro\.json''',

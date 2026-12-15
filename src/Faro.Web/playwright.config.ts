@@ -51,7 +51,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: 'dotnet run --project ../Faro.Api --no-launch-profile --urls http://localhost:5080',
+      command: 'dotnet run --project ../Faro.Api --no-launch-profile --urls ' + (process.env.CI ? 'http://0.0.0.0:5080' : 'http://localhost:5080'),
       url: 'http://localhost:5080/openapi/v1.json',
       env: {
         ASPNETCORE_ENVIRONMENT: 'Development',
