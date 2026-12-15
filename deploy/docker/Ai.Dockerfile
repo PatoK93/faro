@@ -38,6 +38,9 @@ FROM check AS test
 CMD ["pytest", "-q"]
 
 FROM python:3.15.3-slim-trixie AS runtime
+# pip is not needed to run the service and vendors an old setuptools that Trivy flags (CVE-2025-47273): remove it from the runtime image.
+# pip no hace falta para correr el servicio y trae un setuptools viejo que Trivy marca (CVE-2025-47273): se saca de la imagen final.
+RUN rm -rf /usr/local/lib/python3.15/site-packages/pip* /usr/local/lib/python3.15/ensurepip /usr/local/bin/pip*
 WORKDIR /app
 COPY --from=deps /app/.venv ./.venv
 COPY services/ai/src ./src
