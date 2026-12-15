@@ -1,0 +1,42 @@
+"""Settings from the environment (prefix FARO_AI_). Secrets never live in the repo. / Configuración desde el entorno (prefijo FARO_AI_). Los secretos nunca van en el repo."""
+
+from enum import StrEnum
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Provider(StrEnum):
+    """Which model backs the assistant; change it by configuration, no code change (UC-120, UC-130). / Qué modelo respalda al asistente; se cambia por configuración."""
+
+    FAKE = "Fake"  # deterministic, no model: tests and CI / determinista, sin modelo
+    OLLAMA = "Ollama"  # local, free (default) / local, gratis (por defecto)
+    ANTHROPIC = "Anthropic"  # pay per use; never called in tests (TD-22) / pago por uso; nunca se llama en tests
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="FARO_AI_", extra="ignore")
+
+    provider: Provider = Provider.OLLAMA
+    # Key the .NET API sends in X-Faro-Service-Key; 16+ characters. / Clave que la API .NET manda en X-Faro-Service-Key.
+    service_key: SecretStr = SecretStr("")
+    # PostgreSQL + pgvector DSN; empty = in-memory store (tests). / DSN de PostgreSQL + pgvector; vacío = almacén en memoria.
+    vector_dsn: str = ""
+    # The .NET API, for the availability tool (called with the user's own token). / La API .NET, para la herramienta de disponibilidad.
+    api_base_url: str = "http://localhost:5080"
+
+    ollama_url: str = "http://localhost:11434"
+    ollama_chat_model: str = "gemma4:12b"
+    ollama_embedding_model: str = "nomic-embed-text"
+    embedding_dimensions: int = Field(768, ge=8, le=4096)
+    anthropic_api_key: SecretStr = SecretStr("")
+    anthropic_model: str = "claude-haiku-5-5"
+
+    timeout_seconds: float = Field(60, gt=0, le=300)
+    top_k: int = Field(4, ge=1, le=20)
+    min_similarity: float = Field(0.35, ge=0, le=1)
+    max_question_chars: int = Field(500, ge=10, le=4000)
+    max_output_tokens: int = Field(2000, ge=100)  # 600 cut a thinking model off (step 15) / 600 cortaban a un modelo que piensa
+    max_tool_rounds: int = Field(3, ge=1, le=6)
+
+    otlp_endpoint: str = ""  # empty = telemetry is created but not exported / vacío = no se exporta

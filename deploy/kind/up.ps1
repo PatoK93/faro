@@ -19,7 +19,7 @@ $kc = if ($env:KC_ADMIN_PASSWORD) { $env:KC_ADMIN_PASSWORD } else { New-Secret }
 
 kind create cluster --config "$PSScriptRoot/kind-config.yaml"
 # Load local images into the node (kind cannot see the host's image store). Third-party ones are pulled by the node if this fails. / Cargar las imágenes locales al nodo.
-foreach ($i in 'faro-api:dev', 'faro-billing:dev', 'faro-web:dev') { kind load docker-image $i --name faro }
+foreach ($i in 'faro-api:dev', 'faro-billing:dev', 'faro-web:dev', 'faro-ai:dev') { kind load docker-image $i --name faro }
 
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
 # kind's kubelet has a self-signed certificate: metrics-server must accept it (local only). / El kubelet de kind tiene certificado autofirmado.

@@ -1,0 +1,65 @@
+{{- if and .Values.apps.enabled .Values.ai.enabled }}
+# faro-ai (step 15B): the support assistant as its own Python service. Only the API calls it, with the shared service key. / faro-ai (paso 15B): el asistente de soporte como servicio Python propio. Solo lo llama la API, con la clave de servicio compartida.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-config
+  labels: {{- include "faro.labels" . | nindent 4 }}
+data:
+  FARO_AI_PROVIDER: {{ .Values.ai.provider | quote }}
+  FARO_AI_OLLAMA_URL: {{ .Values.ai.ollamaUrl | quote }}
+  FARO_AI_VECTOR_DSN: "postgresql://faro@pgvector/faro_ai"
+  FARO_AI_API_BASE_URL: "http://api:5080"
+  {{- with .Values.telemetry.otlpEndpoint }}
+  FARO_AI_OTLP_ENDPOINT: {{ . | quote }}
+  {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.ai.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: ai }
+  template:
+    metadata:
+      labels: { app: ai }
+      annotations:
+        checksum/config: {{ list .Values.ai .Values.telemetry | toYaml | sha256sum }}
+    spec:
+      terminationGracePeriodSeconds: 40
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 64198, runAsGroup: 64198, fsGroup: 64198 }
+      containers:
+        - name: ai
+          image: {{ .Values.images.ai }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports: [{ name: http, containerPort: 5100 }]
+          envFrom: [{ configMapRef: { name: ai-config } }]
+          env:
+            - name: FARO_AI_SERVICE_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "faro.secretName" . }}, key: SERVICE_KEY } }
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 3, failureThreshold: 40 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, failureThreshold: 2 }
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+          resources: {{- toYaml .Values.ai.resources | nindent 12 }}
+          {{- include "faro.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  selector: { app: ai }
+  ports: [{ name: http, port: 5100, targetPort: http }]
+{{- end }}

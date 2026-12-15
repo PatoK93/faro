@@ -1,6 +1,6 @@
 # ADR-016: Support assistant with RAG, pgvector and IChatClient / Asistente de soporte con RAG, pgvector e IChatClient
 
-Status: current
+Status: current (decisions 2 to 7 and 10 moved to `services/ai` by ADR-017; behavior unchanged) / (las decisiones 2 a 7 y 10 pasaron a `services/ai` por el ADR-017)
 
 Date / Fecha: 2026-12-14. Step / Paso: 15 (v0.15). Spec: UC-120 to UC-128, NFR-57 to NFR-62, FE-23, FE-24. How to use it: `docs/ai.md`.
 

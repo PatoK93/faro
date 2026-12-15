@@ -139,6 +139,14 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         }
     }
 
+    /// <summary>Stands in for faro-ai (Python) on the typed client; without it the call fails like a service that is down. / Reemplaza a faro-ai en el cliente tipado; sin él la llamada falla como un servicio caído.</summary>
+    public Func<HttpMessageHandler>? AiHandler { get; set; }
+
+    private sealed class DownHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => throw new HttpRequestException("faro-ai is down");
+    }
+
     public ApiFactory With(string key, string value)
     {
         _settings[key] = value;
@@ -196,6 +204,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
             s.RemoveAll<IMessageTransport>();
             s.AddSingleton<IMessageTransport>(Broker);
             s.AddHttpClient<BillingClient>().ConfigurePrimaryHttpMessageHandler(() => BillingHandler?.Invoke() ?? Billing.Server.CreateHandler());
+            s.AddHttpClient<Faro.Ai.Client.IFaroAiClient, Faro.Ai.Client.FaroAiClient>().ConfigurePrimaryHttpMessageHandler(() => AiHandler?.Invoke() ?? new DownHandler());
             s.RemoveAll<TimeProvider>();
             s.AddSingleton<TimeProvider>(Clock);
             if (Cache is not null)

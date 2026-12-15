@@ -9,7 +9,6 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
@@ -17,8 +16,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Faro.Ai\Faro.Ai.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Include="evals\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
