@@ -30,7 +30,8 @@ Check "api version = $ExpectedVersion" { try { (Invoke-RestMethod "$api/version"
 Check 'api protected endpoint answers 401 without a token' { (Get-Status "$api/api/v1/tenants/00000000-0000-0000-0000-000000000000/spaces") -eq 401 }
 Check 'billing ready replicas' { $r = kubectl -n $ns get deploy billing -o jsonpath='{.status.readyReplicas}/{.spec.replicas}'; $a, $b = $r -split '/'; ($a -ne '') -and ($a -eq $b) }
 # faro-ai exists only where ai.enabled (step 15B). / faro-ai existe solo donde ai.enabled (paso 15B).
-if (kubectl -n $ns get deploy ai -o name 2>$null) { Check 'ai ready replicas' { $r = kubectl -n $ns get deploy ai -o jsonpath='{.status.readyReplicas}/{.spec.replicas}'; $a, $b = $r -split '/'; ($a -ne '') -and ($a -eq $b) } }
+# Listing (not `get deploy ai`) so a missing deployment is not a NotFound error. / Se lista (no `get deploy ai`) para que su ausencia no sea un error NotFound.
+if (@(kubectl -n $ns get deploy -o name) -contains 'deployment.apps/ai') { Check 'ai ready replicas' { $r = kubectl -n $ns get deploy ai -o jsonpath='{.status.readyReplicas}/{.spec.replicas}'; $a, $b = $r -split '/'; ($a -ne '') -and ($a -eq $b) } }
 Check 'web serves the site' { (Get-Status "$web/") -eq 200 }
 Check "web config version = $ExpectedVersion" { try { (Invoke-RestMethod "$web/config.json" -TimeoutSec 10).version -eq $ExpectedVersion } catch { $false } }
 
