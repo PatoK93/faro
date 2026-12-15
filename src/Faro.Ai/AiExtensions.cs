@@ -49,6 +49,7 @@ public static class AiExtensions
             return new PgVectorPolicyStore(builder.Build(), o);
         });
 
+        services.AddSingleton<IndexFreshness>();
         services.AddScoped<PolicyIngestor>();
         services.AddScoped<AssistantService>();
         return services;

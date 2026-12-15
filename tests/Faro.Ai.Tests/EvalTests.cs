@@ -34,6 +34,20 @@ public sealed class EvalTests
 
         var rig = new Rig();
         rig.Options.Provider = provider;
+        long inTokens = 0, outTokens = 0;
+        using var listener = new System.Diagnostics.Metrics.MeterListener();
+        listener.InstrumentPublished = (i, l) => { if (i.Name == "faro.ai.tokens") { l.EnableMeasurementEvents(i); } };
+        listener.SetMeasurementEventCallback<long>((_, v, tags, _) =>
+        {
+            foreach (var t in tags)
+            {
+                if (t.Key == "direction")
+                {
+                    if (Equals(t.Value, "input")) { Interlocked.Add(ref inTokens, v); } else { Interlocked.Add(ref outTokens, v); }
+                }
+            }
+        });
+        listener.Start();
         IChatClient? inner = null;
         var realEmbeddings = string.Equals(Environment.GetEnvironmentVariable("FARO_EVAL_EMBEDDINGS"), "Ollama", StringComparison.OrdinalIgnoreCase);
         if (realEmbeddings)
@@ -64,7 +78,7 @@ public sealed class EvalTests
         }
 
         var score = (cases.Count - failures.Count) / (double)cases.Count;
-        var report = $"EVAL provider={provider} embeddings={(realEmbeddings ? "Ollama" : "Fake")} score={score:P0} ({cases.Count - failures.Count}/{cases.Count}) avg={clock.Elapsed.TotalSeconds / cases.Count:0.0}s/case failures=[{string.Join(" | ", failures)}]";
+        var report = $"EVAL provider={provider} embeddings={(realEmbeddings ? "Ollama" : "Fake")} score={score:P0} ({cases.Count - failures.Count}/{cases.Count}) avg={clock.Elapsed.TotalSeconds / cases.Count:0.0}s/case tokens_in={inTokens} tokens_out={outTokens} tokens_per_case={(inTokens + outTokens) / (double)cases.Count:0} failures=[{string.Join(" | ", failures)}]";
         if (Environment.GetEnvironmentVariable("FARO_EVAL_REPORT") is { Length: > 0 } path)
         {
             await File.AppendAllTextAsync(path, report + Environment.NewLine, TestContext.Current.CancellationToken);
