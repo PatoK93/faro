@@ -48,6 +48,7 @@ Status: current
 | TD-37 | 16 | RDS se probó con PostgreSQL pero Facturación usa SQL Server (`sqlserver-ex` en AWS) | Floci no corre SQL Server: limitación del emulador | La tarea ECS de Facturación sí corre de verdad (imagen en el ECR emulado, cadena de conexión y clave desde Secrets Manager, consume SQS): `deploy/aws-local/ecs-demo.ps1`, 2026-12-16; el motor de RDS no se puede probar en local | accepted |
 | TD-38 | 16 | `SqsTransport`: visibilidad fija de 30 s sin extender; un manejador más lento recibe el mensaje dos veces (lo absorbe el inbox) | Alcance del paso; los manejadores actuales tardan milisegundos | Si un manejador tarda más: extender con `ChangeMessageVisibility` mientras corre | accepted |
 | TD-39 | 16 | Solo Compose usa SQS (`compose.aws.yaml`); el chart de Helm, kind y `cd.yml` siguen con Service Bus | El paso pide un contenedor que corra en las dos nubes, no un segundo pipeline | Si se quiere SQS en kind: Floci como Deployment y `Messaging__Transport=Sqs` en los values | accepted |
+| TD-40 | 17 | Precios de modelos en `docs/system-design-ai.md` vienen de páginas de terceros y la carga es supuesto; sin prueba de carga | No hay modelo real ni cuenta (TD-22, TD-35) | Verificar en la lista oficial y medir tokens con un modelo real si Patricio lo habilita | open |
 
 ## Cerrados / Closed
 
