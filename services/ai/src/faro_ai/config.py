@@ -12,6 +12,7 @@ class Provider(StrEnum):
     FAKE = "Fake"  # deterministic, no model: tests and CI / determinista, sin modelo
     OLLAMA = "Ollama"  # local, free (default) / local, gratis (por defecto)
     ANTHROPIC = "Anthropic"  # pay per use; never called in tests (TD-22) / pago por uso; nunca se llama en tests
+    BEDROCK = "Bedrock"  # Amazon Bedrock, pay per token, IAM instead of an API key; never called in tests (TD-35) / Amazon Bedrock, pago por token, IAM en lugar de clave; nunca se llama en tests
 
 
 class Settings(BaseSettings):
@@ -31,6 +32,11 @@ class Settings(BaseSettings):
     embedding_dimensions: int = Field(768, ge=8, le=4096)
     anthropic_api_key: SecretStr = SecretStr("")
     anthropic_model: str = "claude-haiku-5-5"
+
+    # Amazon Bedrock (step 16): credentials come from the AWS chain (task role, profile, environment), never from settings. Check the model id and region in the Bedrock console before using it for real. / Credenciales de la cadena de AWS, nunca de la configuración.
+    bedrock_region: str = "us-east-1"
+    bedrock_model_id: str = "amazon.nova-micro-v1:0"
+    bedrock_endpoint_url: str = ""  # empty = real AWS; Floci or a test double otherwise / vacío = AWS real
 
     timeout_seconds: float = Field(60, gt=0, le=300)
     top_k: int = Field(4, ge=1, le=20)

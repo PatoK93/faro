@@ -128,3 +128,8 @@ sequenceDiagram
 
 **EN:** If the consumer dies after the provider charged and before the invoice is saved, the message returns to the queue, the same payment key goes to the provider and the same charge comes back: one charge (UC-63). A late approval for a booking that can no longer be confirmed sends `VoidInvoiceRequested` (compensation).
 **ES:** Si el consumidor muere después de que el proveedor cobró y antes de guardar la factura, el mensaje vuelve a la cola, la misma clave de pago llega al proveedor y vuelve el mismo cobro: un solo cobro (UC-63). Una aprobación tardía para una reserva que ya no se puede confirmar envía `VoidInvoiceRequested` (compensación).
+
+## 6. Messaging transports / Transportes de mensajería (step 16, ADR-019)
+
+**EN:** `IMessageTransport` has three implementations chosen by `Messaging:Transport`: Azure Service Bus (default; emulator in Compose, kind and CI), Amazon SQS (`Sqs`; Floci in `compose.aws.yaml`, real AWS never used) and in-memory (tests). Outbox, inbox, the payment saga and every handler are the same for all three; only the guarantees at the edge differ in mechanism (lock vs visibility timeout, sub-queue vs second `-dlq` queue). See `docs/azure-vs-aws.md`.
+**ES:** `IMessageTransport` tiene tres implementaciones elegidas por `Messaging:Transport`: Service Bus (por defecto), SQS (`Sqs`, Floci en `compose.aws.yaml`) y en memoria. Outbox, inbox, la saga y los manejadores son los mismos; solo cambia el mecanismo en el borde.

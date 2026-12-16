@@ -8,14 +8,12 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-import anthropic
-import httpx
 import psycopg
 from langgraph.types import Command
 
 from faro_ai import telemetry
 from faro_ai.agent import AgentDeps, build_graph
-from faro_ai.chat import ChatModel
+from faro_ai.chat import MODEL_ERRORS, ChatModel
 from faro_ai.config import Settings
 from faro_ai.gateway import BookingGateway
 from faro_ai.models import AgentBooking, AgentProposal, AgentResponse, NotFoundError, UnavailableError
@@ -76,7 +74,7 @@ class AgentService:
             except TimeoutError as e:
                 outcome = "unavailable"
                 raise UnavailableError("The agent did not finish in time. / El agente no terminó a tiempo.") from e
-            except (httpx.HTTPError, OSError, psycopg.Error, anthropic.APIError) as e:
+            except (*MODEL_ERRORS, psycopg.Error) as e:
                 outcome = "unavailable"
                 raise UnavailableError("The model provider failed. / El proveedor del modelo falló.") from e
             finally:

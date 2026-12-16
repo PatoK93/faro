@@ -36,3 +36,8 @@ A test of one hour with everything running costs a few cents (the daily registry
 ## Budget first / Presupuesto primero
 
 There is no spending limit on this subscription. Before the first deploy create a Cost Management budget with an alert at USD 5 (the alert warns, it does not stop spending), and read the cost every week while anything exists.
+
+## AWS (step 16): nothing was spent / no se gastó nada
+
+**EN:** Everything ran on Floci (free, local); no AWS account exists (TD-35), so there is **no AWS estimate with prices here on purpose**: the figures would be guesses and the Free Tier terms change often. What would cost money on a real account, in order of how fast it drains a credit: a NAT Gateway (billed per hour and per GB: the design has none), RDS (per instance hour while it exists), Fargate tasks (per vCPU and GB hour), Bedrock (per token), CloudWatch log ingestion, SQS (per request, with a monthly free quota). The create-test-destroy rule (premise 16) applies: `terraform destroy` right after, a budget with an alert before creating anything, and check the current Free Tier page.
+**ES:** Todo corrió en Floci; no hay cuenta, así que acá no hay estimación con precios a propósito. Qué cobraría en una cuenta real: NAT Gateway, RDS, Fargate, Bedrock, logs de CloudWatch y SQS por pedido. Presupuesto con alerta antes de crear nada y `terraform destroy` al terminar.

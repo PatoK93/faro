@@ -130,6 +130,13 @@ jobs:
           SQL_PASSWORD: placeholder-not-a-secret
           KC_ADMIN_PASSWORD: placeholder-not-a-secret
           SERVICE_KEY: placeholder-not-a-secret
+      - name: Compose with SQS is valid / El compose con SQS es válido
+        run: docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.aws.yaml config -q
+        env:
+          ACCEPT_EULA: Y
+          SQL_PASSWORD: placeholder-not-a-secret
+          KC_ADMIN_PASSWORD: placeholder-not-a-secret
+          SERVICE_KEY: placeholder-not-a-secret
       - name: Helm chart lints and renders / El chart lintea y renderiza
         run: |
           helm lint deploy/helm/faro --set secrets.sqlPassword=x --set secrets.serviceKey=y --set secrets.keycloakAdminPassword=z --set deps.acceptEula=Y
@@ -177,6 +184,21 @@ jobs:
       - run: az bicep install
       - run: az bicep build --file deploy/bicep/main.bicep --stdout > /dev/null
       - run: az bicep build-params --file deploy/bicep/params/dev.bicepparam --stdout > /dev/null
+
+  terraform:
+    # Infrastructure as code for AWS (step 16, NFR-77): format, validate and misconfiguration scan. Nothing is applied here and no AWS account is used (TD-35); the local run against Floci is in docs/runbook.md.
+    # Infraestructura como código para AWS (paso 16): formato, validación y escaneo de malas configuraciones. Acá no se aplica nada ni se usa cuenta de AWS.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Format and validate / Formato y validación
+        run: |
+          tf() { docker run --rm -v "$PWD/deploy/terraform:/infra" -w /infra hashicorp/terraform:1.17.3 "$@"; }
+          tf fmt -recursive -check
+          tf init -backend=false -input=false
+          tf validate
+      - name: Misconfiguration gate / Gate de malas configuraciones
+        run: docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.69.3 config --severity HIGH,CRITICAL --exit-code 1 /repo/deploy/terraform
 
   delivery:
     # Step 13 (UC-100, UC-106, NFR-48): the pipelines themselves are checked as code. Nothing is deployed here; deploying is cd.yml.

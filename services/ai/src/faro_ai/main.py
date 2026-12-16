@@ -22,7 +22,7 @@ from psycopg_pool import AsyncConnectionPool
 from faro_ai import __version__, telemetry
 from faro_ai.agent_service import AgentService
 from faro_ai.assistant import Assistant
-from faro_ai.chat import AnthropicChat, ChatModel, FakeChat, FallbackChat, OllamaChat
+from faro_ai.chat import AnthropicChat, BedrockChat, ChatModel, FakeChat, FallbackChat, OllamaChat, make_bedrock_client
 from faro_ai.config import Provider, Settings
 from faro_ai.embeddings import Embedder, FakeEmbedder, OllamaEmbedder
 from faro_ai.gateway import McpGateway
@@ -68,6 +68,8 @@ async def build_services(s: Settings) -> tuple[Services, list[Any]]:
             return FakeChat()
         if provider == Provider.OLLAMA:
             return OllamaChat(ollama, s.ollama_chat_model)
+        if provider == Provider.BEDROCK:
+            return BedrockChat(make_bedrock_client(s.bedrock_region, s.bedrock_endpoint_url, s.timeout_seconds), s.bedrock_model_id)
         key = s.anthropic_api_key.get_secret_value()
         if not key:
             raise RuntimeError("Set FARO_AI_ANTHROPIC_API_KEY. / Configurá FARO_AI_ANTHROPIC_API_KEY.")
