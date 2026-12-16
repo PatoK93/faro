@@ -17,4 +17,5 @@ Avoid copying credentials into files or prompts. In order of preference:
 
 - Los secretos reales no van al repo, al chat ni a commits (secret scanning y push protection están activos). / Real secrets never go to the repo, chat or commits (secret scanning and push protection are on).
 - Si se pega un secreto real, rotarlo. / If a real secret is pasted, rotate it.
+- AWS (paso 16): por ahora no se usa cuenta (TD-35); el emulador local no pide credenciales reales. Si hay cuenta: `aws sso login`, nunca claves de acceso largas en archivos. / AWS (step 16): no account is used (TD-35); with one, `aws sso login`, never long-lived access keys in files.
 - Plantilla: `docs/access.template.md`.

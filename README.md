@@ -98,7 +98,7 @@ Each release matches a step of the learning roadmap.
 | 13 | CI/CD end to end on GitHub Actions: CI, CD to dev and prod with approval, local kind, Trivy gate, DORA (delivered, v0.13; [ADR-014](docs/adr/ADR-014-cicd.md), [delivery](docs/delivery.md)) |
 | 14 | Observability: OpenTelemetry logs, metrics and traces, local Grafana stack, SLOs with burn-rate alerts, k6, postmortem (delivered, v0.14; [ADR-015](docs/adr/ADR-015-observability.md), [observability](docs/observability.md)) |
 | 15, 15B, 15C | AI assistant with RAG, Python service (`faro-ai`), booking agent with human approval (LangGraph), MCP server in the API, evals that stop the merge, model traces (v0.15.2) |
-| 16 | One service on AWS with Terraform and Bedrock |
+| 16 | AWS as a second cloud, run locally on Floci: SQS transport (Service Bus becomes SQS by configuration), Terraform (queues, IAM, network without NAT, RDS, ECS Fargate), Amazon Bedrock provider in `faro-ai`, Azure/AWS equivalence table (v0.16) |
 
 
 ## Repository layout

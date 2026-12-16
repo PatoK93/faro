@@ -41,6 +41,8 @@ Stryker is **manual, not a PR gate** (slow: ~500 mutants). Run it when a domain 
 
 See the entry for 2026-12-09 at the end of this file. / Ver al final.
 
+**EN (step 16):** `SqsBrokerTests` repeats the Service Bus guarantees against Amazon SQS emulated by Floci (redelivery, dead-letter after the maximum, poison message, replay, and the payment saga that survives killing Billing after the charge). Opt-in like the Service Bus ones: `FARO_TEST_REAL_BROKER=1` starts its own Floci container, `FARO_TEST_SQS=<url>` uses a running one; each run creates queues with its own prefix. The Bedrock provider is tested with a stub client in `services/ai/tests/test_providers.py`; Terraform is checked by `fmt`, `validate` and a Trivy gate in CI and applied on Floci by hand (runbook section 8). **ES:** `SqsBrokerTests` repite las garantías de Service Bus contra SQS emulado por Floci; Bedrock con cliente falso; Terraform con `fmt`, `validate` y Trivy en CI.
+
 ## Not tested on purpose / Qué no se prueba
 
 - Records and DTOs with no logic, EF migrations' generated code, `Program.cs` wiring beyond what integration tests exercise. / Records sin lógica, código generado de migraciones.
