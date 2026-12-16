@@ -16,10 +16,18 @@ public sealed class MessagingOptions
 {
     public const string Section = "Messaging";
 
-    /// <summary>"ServiceBus" (emulator or cloud) or "InMemory" (tests and single-process runs). / "ServiceBus" (emulador o nube) o "InMemory" (tests y corridas en un solo proceso).</summary>
+    /// <summary>"ServiceBus" (emulator or cloud), "Sqs" (Amazon SQS: Floci locally or AWS, step 16) or "InMemory" (tests and single-process runs). / "ServiceBus" (emulador o nube), "Sqs" (Amazon SQS: Floci en local o AWS, paso 16) o "InMemory" (tests y corridas en un solo proceso).</summary>
     public string Transport { get; set; } = "ServiceBus";
 
     public string? ServiceBusConnectionString { get; set; }
+
+    /// <summary>Endpoint of an SQS emulator (e.g. http://floci:4566); empty = real AWS. Credentials come from the standard AWS chain (environment, profile, task role): none live in configuration. / Endpoint de un emulador de SQS; vacío = AWS real. Las credenciales salen de la cadena estándar de AWS: ninguna vive en la configuración.</summary>
+    public Uri? SqsServiceUrl { get; set; }
+
+    public string SqsRegion { get; set; } = "us-east-1";
+
+    /// <summary>Prepended to queue names ("faro-" gives faro-billing-commands); must match the infrastructure code. / Se antepone al nombre de las colas; debe coincidir con el código de infraestructura.</summary>
+    public string SqsQueuePrefix { get; set; } = "faro-";
 
     /// <summary>Fully qualified namespace (e.g. sb-faro-dev.servicebus.windows.net). When set, the client signs in with DefaultAzureCredential (managed identity) and no connection string exists (UC-91). / Espacio de nombres completo. Si está, el cliente ingresa con DefaultAzureCredential (identidad administrada) y no existe connection string (UC-91).</summary>
     public string? ServiceBusNamespace { get; set; }
@@ -169,6 +177,21 @@ public static class MessagingServiceCollectionExtensions
             if (string.Equals(o.Transport, "InMemory", StringComparison.OrdinalIgnoreCase))
             {
                 return new InMemoryTransport();
+            }
+
+            if (string.Equals(o.Transport, "Sqs", StringComparison.OrdinalIgnoreCase))
+            {
+                var config = new Amazon.SQS.AmazonSQSConfig { AuthenticationRegion = o.SqsRegion };
+                if (o.SqsServiceUrl is null)
+                {
+                    config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(o.SqsRegion);
+                }
+                else
+                {
+                    config.ServiceURL = o.SqsServiceUrl.ToString();
+                }
+
+                return new SqsTransport(new Amazon.SQS.AmazonSQSClient(config), o.SqsQueuePrefix);
             }
 
             // Managed identity (UC-91): no connection string exists when the namespace name is set. / Identidad administrada (UC-91): sin connection string cuando se da el espacio de nombres.
