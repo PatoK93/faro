@@ -8,12 +8,10 @@ import re
 import time
 from datetime import date
 
-import anthropic
-import httpx
 import psycopg
 
 from faro_ai import chunker, telemetry
-from faro_ai.chat import ChatModel, Message, Tool
+from faro_ai.chat import MODEL_ERRORS, ChatModel, Message, Tool
 from faro_ai.config import Settings
 from faro_ai.embeddings import Embedder
 from faro_ai.models import AskResponse, Citation, InvalidQuestionError, PolicyDocument, Retrieved, UnavailableError
@@ -108,7 +106,7 @@ class Assistant:
             except TimeoutError as e:
                 outcome = "unavailable"
                 raise UnavailableError("The model did not answer in time. / El modelo no respondió a tiempo.") from e
-            except (httpx.HTTPError, OSError, psycopg.Error, anthropic.APIError) as e:
+            except (*MODEL_ERRORS, psycopg.Error) as e:
                 outcome = "unavailable"
                 raise UnavailableError("The model provider failed. / El proveedor del modelo falló.") from e
             finally:

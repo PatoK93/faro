@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from faro_ai.chat import FakeChat, Message, OllamaChat, Tool, ToolCall, anthropic_messages
+from faro_ai.chat import BedrockChat, FakeChat, Message, OllamaChat, Tool, ToolCall, Usage, anthropic_messages, bedrock_messages
 from faro_ai.config import Provider, Settings
 from faro_ai.embeddings import FakeEmbedder, OllamaEmbedder
 from faro_ai.main import build_services
@@ -71,3 +71,70 @@ async def test_the_fake_provider_needs_no_model_and_changes_nothing_else() -> No
 async def test_anthropic_without_a_key_refuses_to_start() -> None:
     with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
         await build_services(Settings(provider=Provider.ANTHROPIC))
+
+
+class _FakeBedrock:
+    """Stands in for the boto3 client: records the Converse request and answers with a canned response. No AWS call, no cost. / Reemplaza al cliente de boto3: no hay llamada a AWS ni costo."""
+
+    def __init__(self, response: dict[str, object]) -> None:
+        self.response = response
+        self.requests: list[dict[str, object]] = []
+
+    def converse(self, **kwargs: object) -> dict[str, object]:
+        self.requests.append(kwargs)
+        return self.response
+
+
+async def test_bedrock_chat_sends_converse_with_tools_and_reads_calls_and_usage() -> None:
+    client = _FakeBedrock(
+        {
+            "output": {
+                "message": {
+                    "role": "assistant",
+                    "content": [{"text": "ok"}, {"toolUse": {"toolUseId": "t1", "name": "check_availability", "input": {"date": "2026-12-08"}}}],
+                }
+            },
+            "usage": {"inputTokens": 11, "outputTokens": 7},
+        }
+    )
+
+    async def noop(_: dict[str, object]) -> str:
+        return ""
+
+    tool = Tool("check_availability", "Free slots", {"type": "object", "properties": {}}, noop)
+    turn = await BedrockChat(client, "amazon.nova-micro-v1:0").chat([Message("system", "be brief"), Message("user", "hola")], [tool], max_tokens=300)
+
+    request = client.requests[0]
+    assert request["modelId"] == "amazon.nova-micro-v1:0"
+    assert request["system"] == [{"text": "be brief"}]
+    assert request["inferenceConfig"] == {"maxTokens": 300, "temperature": 0}
+    assert request["toolConfig"] == {
+        "tools": [{"toolSpec": {"name": "check_availability", "description": "Free slots", "inputSchema": {"json": {"type": "object", "properties": {}}}}}]
+    }
+    assert turn.text == "ok"
+    assert turn.tool_calls == [ToolCall("t1", "check_availability", {"date": "2026-12-08"})]
+    assert turn.usage == Usage(11, 7)
+
+
+def test_bedrock_messages_split_the_system_prompt_and_pair_tool_results() -> None:
+    system, converted = bedrock_messages(
+        [
+            Message("system", "rules"),
+            Message("user", "free room?"),
+            Message("assistant", "", [ToolCall("t1", "check_availability", {"d": 1}), ToolCall("t2", "check_availability", {"d": 2})]),
+            Message("tool", "a", tool_call_id="t1", tool_name="check_availability"),
+            Message("tool", "", tool_call_id="t2", tool_name="check_availability"),
+        ]
+    )
+    assert system == "rules"
+    assert [m["role"] for m in converted] == ["user", "assistant", "user"]
+    assert converted[1]["content"][0]["toolUse"]["toolUseId"] == "t1"
+    assert len(converted[2]["content"]) == 2  # both results in one user turn / ambos resultados en un turno de usuario
+    assert converted[2]["content"][1]["toolResult"]["content"] == [{"text": "(empty)"}]  # Bedrock refuses empty text / Bedrock rechaza texto vacío
+
+
+async def test_bedrock_is_chosen_by_configuration_and_needs_no_key() -> None:
+    services, closers = await build_services(Settings(provider=Provider.BEDROCK, bedrock_endpoint_url="http://localhost:4566", embedding_dimensions=64))
+    for c in closers:
+        await c.aclose()
+    assert services.assistant is not None

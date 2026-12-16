@@ -1,6 +1,7 @@
-"""The model behind one interface (UC-120): Fake for tests and CI, Ollama (default, local) and Anthropic (registered, never called in tests).
-El modelo detrás de una interfaz: Fake para tests y CI, Ollama (local, por defecto) y Anthropic (registrado, nunca se llama en tests)."""
+"""The model behind one interface (UC-120): Fake for tests and CI, Ollama (default, local), Anthropic and Amazon Bedrock (registered, never called in tests).
+El modelo detrás de una interfaz: Fake para tests y CI, Ollama (local, por defecto), Anthropic y Amazon Bedrock (registrados, nunca se llaman en tests)."""
 
+import asyncio
 import json
 import re
 from collections.abc import Awaitable, Callable
@@ -9,9 +10,15 @@ from datetime import date, timedelta
 from typing import Any, Literal, Protocol
 
 import anthropic
+import boto3
 import httpx
+from botocore.config import Config as BotoConfig
+from botocore.exceptions import BotoCoreError, ClientError
 
 from faro_ai.embeddings import words
+
+# Everything that means "the model provider failed": callers turn it into one clean error (UC-141). / Todo lo que significa «falló el proveedor del modelo».
+MODEL_ERRORS = (httpx.HTTPError, OSError, anthropic.APIError, BotoCoreError, ClientError)
 
 Role = Literal["system", "user", "assistant", "tool"]
 
@@ -203,6 +210,61 @@ def anthropic_messages(messages: list[Message]) -> tuple[str, list[dict[str, Any
     return system, out
 
 
+class BedrockChat:
+    """Amazon Bedrock through the Converse API: one request shape for every model, tools included (UC-143). IAM signs the call, so no API key exists anywhere. Registered, never called in tests: Bedrock bills per token (TD-35).
+    Amazon Bedrock por la API Converse: una forma de pedido para todos los modelos, con herramientas. IAM firma la llamada: no hay clave de API. Registrado, nunca se llama en tests."""
+
+    def __init__(self, client: Any, model_id: str) -> None:
+        self._client = client
+        self._model = model_id
+
+    async def chat(self, messages: list[Message], tools: list[Tool], *, max_tokens: int) -> Turn:
+        system, converted = bedrock_messages(messages)
+        kwargs: dict[str, Any] = {"modelId": self._model, "messages": converted, "inferenceConfig": {"maxTokens": max_tokens, "temperature": 0}}
+        if system:
+            kwargs["system"] = [{"text": system}]
+        if tools:
+            kwargs["toolConfig"] = {
+                "tools": [{"toolSpec": {"name": t.name, "description": t.description, "inputSchema": {"json": t.parameters}}} for t in tools]
+            }
+        response = await asyncio.to_thread(
+            lambda: self._client.converse(**kwargs)
+        )  # boto3 is blocking: keep the event loop free / boto3 bloquea: no frenar el bucle de eventos
+        blocks = response["output"]["message"]["content"]
+        text = "".join(b["text"] for b in blocks if "text" in b)
+        calls = [ToolCall(b["toolUse"]["toolUseId"], b["toolUse"]["name"], dict(b["toolUse"]["input"])) for b in blocks if "toolUse" in b]
+        usage = response.get("usage", {})
+        return Turn(text, calls, Usage(usage.get("inputTokens", 0), usage.get("outputTokens", 0)))
+
+
+def bedrock_messages(messages: list[Message]) -> tuple[str, list[dict[str, Any]]]:
+    """Maps our messages to Converse: the system prompt apart, tool calls as toolUse blocks, results as toolResult blocks in a user turn (empty text blocks are refused by Bedrock, so they are left out). / Mapea nuestros mensajes a Converse."""
+    system = "\n".join(m.content for m in messages if m.role == "system")
+    out: list[dict[str, Any]] = []
+    for m in messages:
+        if m.role == "system":
+            continue
+        if m.role == "assistant" and m.tool_calls:
+            blocks: list[dict[str, Any]] = [{"text": m.content}] if m.content else []
+            blocks += [{"toolUse": {"toolUseId": c.id, "name": c.name, "input": c.arguments}} for c in m.tool_calls]
+            out.append({"role": "assistant", "content": blocks})
+        elif m.role == "tool":
+            block = {"toolResult": {"toolUseId": m.tool_call_id, "content": [{"text": m.content or "(empty)"}]}}
+            if out and out[-1]["role"] == "user" and any("toolResult" in b for b in out[-1]["content"]):
+                out[-1]["content"].append(block)
+            else:
+                out.append({"role": "user", "content": [block]})
+        else:
+            out.append({"role": m.role, "content": [{"text": m.content or "(empty)"}]})
+    return system, out
+
+
+def make_bedrock_client(region: str, endpoint_url: str, timeout_seconds: float) -> Any:
+    """The Bedrock runtime client with the default AWS credential chain (task role in ECS, profile or environment locally). / Cliente de Bedrock con la cadena de credenciales de AWS."""
+    config = BotoConfig(read_timeout=timeout_seconds, connect_timeout=5, retries={"max_attempts": 2, "mode": "standard"})
+    return boto3.client("bedrock-runtime", region_name=region, endpoint_url=endpoint_url or None, config=config)
+
+
 class FallbackChat:
     """Uses the main model and, if it fails, a second one (UC-141). Budget and validation errors are not model failures and pass through. / Usa el modelo principal y, si falla, un segundo."""
 
@@ -213,5 +275,5 @@ class FallbackChat:
     async def chat(self, messages: list[Message], tools: list[Tool], *, max_tokens: int) -> Turn:
         try:
             return await self._primary.chat(messages, tools, max_tokens=max_tokens)
-        except httpx.HTTPError, OSError, anthropic.APIError:
+        except MODEL_ERRORS:
             return await self._secondary.chat(messages, tools, max_tokens=max_tokens)

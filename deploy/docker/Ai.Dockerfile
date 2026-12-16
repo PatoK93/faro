@@ -40,6 +40,8 @@ CMD ["pytest", "-q"]
 FROM python:3.15.3-slim-trixie AS runtime
 # Links the new ghcr package to this repository so the CD workflow token may create and push it (first push of faro-ai). / Vincula el paquete nuevo de ghcr con este repositorio para que el token del CD pueda crearlo y publicarlo.
 LABEL org.opencontainers.image.source="https://github.com/PatoK93/faro"
+# Debian security fixes published after the base image was built (the Trivy gate fails on a fixed HIGH: shadow-utils CVE-2026-150246, step 16). / Arreglos de seguridad de Debian publicados después de armar la imagen base.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # pip is not needed to run the service and vendors an old setuptools that Trivy flags (CVE-2025-47273): remove it from the runtime image.
 # pip no hace falta para correr el servicio y trae un setuptools viejo que Trivy marca (CVE-2025-47273): se saca de la imagen final.
 RUN rm -rf /usr/local/lib/python3.15/site-packages/pip* /usr/local/lib/python3.15/ensurepip /usr/local/bin/pip*
