@@ -1,6 +1,6 @@
 [project]
 name = "faro-ai"
-version = "0.15.1"
+version = "0.15.2"
 description = "Faro support assistant: RAG over tenant policies, pgvector, swappable model provider. / Asistente de soporte de Faro."
 requires-python = ">=3.15"
 dependencies = [
@@ -12,6 +12,9 @@ dependencies = [
     "psycopg[binary,pool]==3.3.10",
     "pgvector==0.5.1",
     "anthropic==2.21.0",
+    "langgraph==1.3.3",
+    "langgraph-checkpoint-postgres==3.3.0",
+    "mcp==2.3.0",
     "tzdata==2026.6",
     "opentelemetry-sdk==1.46.1",
     "opentelemetry-exporter-otlp-proto-http==1.46.1",

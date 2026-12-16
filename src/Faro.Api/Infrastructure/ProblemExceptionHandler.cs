@@ -30,6 +30,7 @@ internal sealed partial class ProblemExceptionHandler(IProblemDetailsService pro
             IdempotencyKeyReuseException i => new ProblemDetails { Status = StatusCodes.Status422UnprocessableEntity, Title = "Idempotency key reused", Detail = i.Message, Type = "urn:faro:problem:idempotency-key-reuse" },
             BillingUnavailableException b => Unavailable(b),
             InvalidQuestionException q => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "Bad request", Detail = q.Message, Type = "urn:faro:problem:bad-request" },
+            AiBudgetExceededException b => new ProblemDetails { Status = StatusCodes.Status429TooManyRequests, Title = "Assistant budget exceeded", Detail = b.Message, Type = "urn:faro:problem:assistant-budget-exceeded" },
             AiUnavailableException a => new ProblemDetails { Status = StatusCodes.Status503ServiceUnavailable, Title = "Assistant unavailable", Detail = a.Message, Type = "urn:faro:problem:assistant-unavailable" },
             _ => null,
         };

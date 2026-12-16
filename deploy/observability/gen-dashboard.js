@@ -31,5 +31,11 @@ const panels = [
   row('Traces and logs (click a trace_id to jump)', 30),
   { id: id++, type: 'table', title: 'Slowest traces of faro-api (> 300 ms)', datasource: { type: 'tempo', uid: 'tempo' }, gridPos: { x: 0, y: 31, w: 12, h: 10 }, targets: [{ refId: 'A', datasource: { type: 'tempo', uid: 'tempo' }, queryType: 'traceql', query: '{ resource.service.name = "faro-api" && duration > 300ms }', limit: 20, tableType: 'traces' }] },
   { id: id++, type: 'logs', title: 'Warnings and errors', datasource: { type: 'loki', uid: 'loki' }, gridPos: { x: 12, y: 31, w: 12, h: 10 }, options: { enableLogDetails: true, wrapLogMessage: true, sortOrder: 'Descending' }, targets: [{ refId: 'A', datasource: { type: 'loki', uid: 'loki' }, expr: '{service_name=~"faro-.*"} | severity_text =~ "Warning|Error|Critical"' }] },
+  // AI (step 15C, UC-140): faro-ai exports these by OTLP; no tenant, user or text is ever a label. / IA (paso 15C): faro-ai los exporta por OTLP; ningún tenant, usuario ni texto es etiqueta.
+  row('AI · assistant and booking agent (faro-ai)', 41),
+  panel('timeseries', 'Agent runs / min by outcome', 0, 42, 6, 7, [q('sum by (outcome) (rate(faro_ai_agent_runs_total[5m])) * 60', '{{outcome}}')]),
+  panel('timeseries', 'Model tokens / min by direction', 6, 42, 6, 7, [q('sum by (direction) (rate(gen_ai_client_token_usage_total[5m])) * 60', '{{direction}}')]),
+  panel('timeseries', 'Model call latency p95 by step', 12, 42, 6, 7, [q('histogram_quantile(0.95, sum by (le, node) (rate(gen_ai_client_operation_duration_seconds_bucket[5m])))', '{{node}}')], { fieldConfig: { defaults: { unit: 's' }, overrides: [] } }),
+  panel('stat', 'Estimated cost per agent run (USD, 1h)', 18, 42, 6, 7, [q('sum(increase(faro_ai_agent_cost_USD_sum[1h])) / clamp_min(sum(increase(faro_ai_agent_cost_USD_count[1h])), 1)')], { fieldConfig: { defaults: { unit: 'currencyUSD', decimals: 6 }, overrides: [] } }),
 ];
 fs.writeFileSync('grafana/dashboards/faro.json', JSON.stringify({ uid: 'faro-overview', title: 'Faro · overview and SLOs', tags: ['faro'], timezone: 'browser', schemaVersion: 39, version: 1, refresh: '10s', time: { from: 'now-30m', to: 'now' }, panels }, null, 2));

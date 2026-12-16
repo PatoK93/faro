@@ -28,6 +28,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Fuentes opcionales de Azure (UC-91, UC-92): Key Vault y App Configuration con la identidad administrada, solo si sus direcciones están configuradas; si no, nada cambia.
 builder.AddFaroAzure();
 builder.Services.AddFeatureManagement();
+// MCP server over HTTP, stateless (every call carries its own token) (UC-136). / Servidor MCP por HTTP, sin estado (cada llamada trae su token).
+builder.Services.AddMcpServer().WithHttpTransport(o => o.Stateless = true).WithTools<Faro.Api.Mcp.FaroMcpTools>();
 
 // Structured logging: one JSON object per line, ready for a log collector (step 14).
 // Logging estructurado: un objeto JSON por línea, listo para un recolector de logs (paso 14).
@@ -269,6 +271,7 @@ using (var startup = app.Services.CreateScope())
 
 app.MapFaro();
 app.MapAssistant();
+app.MapMcp("/mcp").RequireAuthorization(p => p.RequireAuthenticatedUser()).RequireRateLimiting("per-client"); // MCP server (UC-136): tenant and member come from the token / servidor MCP: tenant y miembro salen del token
 app.MapDeadLetterAdmin(g => g.RequireAuthorization(FaroPolicies.Platform), Queues.BookingReplies);
 
 await app.RunAsync().ConfigureAwait(false);

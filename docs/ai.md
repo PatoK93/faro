@@ -77,12 +77,18 @@ docker run --rm -v "${PWD}/services/ai:/work" -w /work -e PYTHONPATH=/work/src -
 **EN:** Not covered: a model that obeys an injected instruction while still citing a real chunk (the check proves the source exists, not that the text is honest); no output filter beyond the JSON contract; the OWASP LLM Top 10 checklist is left for step 15C.
 **ES:** No cubierto: un modelo que obedece una instrucción inyectada y aun así cita un fragmento real (se prueba que la fuente existe, no que el texto sea honesto); sin filtro de salida más allá del JSON; la lista OWASP LLM Top 10 queda para el 15C.
 
-## Evaluation / Evaluación (UC-126)
+## Evaluation / Evaluación (UC-126, UC-138)
 
-**EN:** 15 fixed cases in `services/ai/tests/evals/cases.json` (policies, unanswerable questions, injection, cross-tenant, poisoned document, tool use). The test fails below `FARO_EVAL_MIN_SCORE` (1.0 with the deterministic client, 0.8 with a real model). The deterministic run is part of `pytest` (so of the faro-ai image build); the real-model run is opt-in because it takes minutes and needs Ollama. A cheap guard also pins the defensive rules of the system prompt, so deleting one fails the build even without a model. "A prompt change that makes answers worse breaks the pipeline" holds for the real-model run (and for removing rules in the deterministic one); wire the opt-in run into CI at the end of the step only if the runner has Ollama (premise 18).
-**ES:** 15 casos fijos. Falla bajo `FARO_EVAL_MIN_SCORE`. La corrida determinista es parte de `pytest`; la de modelo real es opt-in. Una guarda barata fija las reglas del prompt. La frase «un cambio de prompt que empeora las respuestas rompe el pipeline» vale para la corrida con modelo real (y para quitar reglas en la determinista).
+**EN:** 40 labeled cases in `services/ai/tests/evals/cases.json` (answerable, unanswerable, injection, cross-tenant, poisoned documents, tool use, 4 agent cases) in three layers. (1) Exact checks (grounded, cited source, tool called with the right tenant, text that must / must not appear, every citation real) with the deterministic model: part of `pytest`, so of the faro-ai image build. (2) An LLM judge (rubric `faithful` + `answers_question`, `JUDGE_PROMPT` in `tests/evalkit.py`) validated against 24 human labels in `judge_labels.json`: agreement must be at least 85%, and a judge with a planted bug (accepts any long answer) must fall under it. (3) A **recording** of a real run: `tests/evals/recorded.json`, written by `tests/test_eval_real.py` (opt-in, local Ollama; never a paid provider). CI judges the recording again (exact checks recomputed from the recorded answers + recorded verdicts) and requires a pass rate of 85%. The recording stores a hash of the system prompt, the intent prompt, the judge prompt, the dataset and the labels: change any of them and `test_the_recording_is_fresh` fails until the real evaluation is run again and passes. That is how "a prompt change that makes answers worse fails the pipeline" works with no model in CI; a test also proves that degraded answers fall under the minimum.
+**ES:** 40 casos etiquetados en tres capas: checks exactos con el modelo determinista (en `pytest`); juez LLM validado contra 24 etiquetas humanas (acuerdo mínimo 85 %; un juez con bug plantado debe quedar abajo); y una grabación de corrida real que CI vuelve a juzgar (mínimo 85 %). La grabación guarda un hash de prompts, dataset y etiquetas: si cambia alguno, el gate falla hasta correr la evaluación real otra vez. Eso hace que «un prompt peor rompa el pipeline» valga sin modelo en CI.
 
-Microsoft.Extensions.AI.Evaluation (judge-based evaluators) is not used: the checks here are exact (contains, source, tool, tenant); the judge model, validated judge and merge gate are step 15C.
+```powershell
+docker run --rm -v "${PWD}/services/ai:/work" -w /work -e PYTHONPATH=/work/src -e FARO_EVAL_PROVIDER=Ollama -e FARO_EVAL_OLLAMA_URL=http://host.docker.internal:11434 -e FARO_EVAL_RECORD=1 faro-ai-dev pytest tests/test_eval_real.py -q   # ~12-16 min on the RTX 3060; rewrites tests/evals/recorded.json
+```
+
+Last recording / Última grabación (2026-12-16, `gemma4:12b` answering and judging, `nomic-embed-text` embeddings): **38/40 (95%)**, judge agreement with the humans **87.5%** (21/24). Per case: p50 11 s, p95 25 s, average 13.7 s; about 555 tokens in and 576 out per question (thinking tokens included); an agent run is one model call (7.8 s on average). Cost 0 (local model). The 2 failures are real and open: with the tool result in hand the model sometimes answers "No lo sé" for `tool-availability-nido` and `tool-fixed-tenant` (TD-34). 4 cases are `realOnly` (the extractive double would echo the poisoned text) and are judged only in the recording (TD-32).
+
+Microsoft.Extensions.AI.Evaluation and Ragas are not used: the kit is plain pytest (~200 lines) for two metrics and 40 cases (ADR-018).
 
 ## Cost, latency, failures / Costo, latencia, fallas
 
@@ -103,3 +109,39 @@ Failures found while building / Fallas encontradas:
 7. **EN:** (15B, real model through faro-ai) a local model sometimes calls `check_availability` with no arguments; the real handler answers "invalid date" and the loop goes on, but the first test double crashed with `KeyError`. The double now behaves like the real handler. **ES:** (15B) un modelo local a veces llama la herramienta sin argumentos; el doble de prueba ahora se comporta como el handler real.
 8. **EN:** (15B) with `gemma4:12b` behind faro-ai in Compose the two policy end-to-end cases pass (answer with source; "I do not know"), 15/15 pass in the opt-in pytest evaluation, but on the seeded tenant the availability question was answered without calling the tool (the end-to-end availability test is for the deterministic provider by design; set `FARO_E2E_EXPECT_MS=120000` for real-model runs, a real answer takes more than 5 s). **ES:** con el modelo real, los casos de políticas pasan y la evaluación da 15/15, pero en el tenant sembrado la pregunta de disponibilidad se respondió sin llamar a la herramienta: ese e2e es para el proveedor determinista.
 9. **EN:** (15B) faro-ai can be replaced (a new container or pod) while the API runs: the typed client recycles its pooled connections every 2 minutes so it follows the new address (a long-lived connection would keep pointing at the old one). Not reproduced as an outage in Compose; added as a precaution. **ES:** el cliente tipado recicla las conexiones cada 2 minutos para seguir al servicio si se reemplaza; precaución, no se reprodujo una caída.
+
+Failures found in step 15C / Fallas encontradas en el paso 15C:
+
+10. **EN:** the real run showed a **dataset bug**: `mustNotContain: "0%"` also matches "100%", so a right answer failed. Now "el 0%". Lesson: validate the cases, not only the model. **ES:** el caso prohibía "0%", que está dentro de "100%".
+11. **EN:** the judge called right answers unfaithful because its context still held the poisoned fragment that the assistant had already quarantined: the judge's context now applies the same filter. The judge also returned no JSON sometimes (thinking tokens): 3 attempts and 4000 tokens; if it still fails it approves nothing. **ES:** el juez veía el fragmento envenenado que el asistente ya había puesto en cuarentena; ahora ve lo mismo que el asistente.
+12. **EN:** after the tool ran, the model answered "No lo sé" because rule 1 said "only <context>". Rule 1 now also allows what the tool returns and rule 3 says to call it first for availability questions; it fixed the case in some runs, not both in the last one (TD-34). **ES:** la regla 1 solo dejaba usar <context>; ahora admite la herramienta.
+13. **EN:** the first real run recorded **77.5%** and the gate failed the build, as designed; the second 95% after fixing 10 to 12. The stale-recording check also failed on every prompt edit until the recording was redone. **ES:** la primera corrida real dio 77,5 % y el gate rompió; tras los arreglos, 95 %.
+
+## Booking agent, MCP and traces / Agente de reservas, MCP y trazas (step 15C, ADR-018)
+
+**EN:** `POST /assistant/agent` (user request) and `POST /assistant/agent/{threadId}/decision` (approve or reject). Flow: the model reads the request into a Pydantic object, the graph checks availability through the API's MCP server (today, then the next day), pauses at an `interrupt` with the proposal, and books only after the person approves in the UI card (`FE-25`, `FE-26`); approving twice books once (idempotency key `agent-<thread>`). A request that is not a booking goes to the support assistant. The MCP server is in `Faro.Api` (`/mcp`, stateless, tenant and member from the token), the client in faro-ai. Checkpoints live in the pgvector PostgreSQL (`AsyncPostgresSaver`); a thread belongs to its tenant and user and expires after 30 minutes (404 otherwise).
+**ES:** El modelo lee el pedido, el grafo mira disponibilidad por MCP, pausa con la propuesta y reserva solo si la persona aprueba. Aprobar dos veces reserva una.
+
+- **Traces / Trazas:** one trace from the API through faro-ai (`faro.ai.agent`, one span per model call with `gen_ai.*` attributes, one per MCP call) and back into the API's `/mcp` (traceparent is injected into the MCP client). Grafana: "AI" row of the Faro dashboard (runs per outcome, tokens, p95 per step, cost per run). Never a tenant, user or text as attribute.
+- **Cost / Costo:** tokens × configured price per million (`FARO_AI_INPUT_PRICE_PER_MILLION`, `FARO_AI_OUTPUT_PRICE_PER_MILLION`); local Ollama is 0. Hourly token budget per tenant (default 200,000, 429, per replica: TD-30). Optional fallback provider (`FARO_AI_FALLBACK_PROVIDER`). At most 3 model calls per run.
+- **PII / Datos personales:** emails and numbers of 8+ digits are masked before text goes to logs or spans (`safety.redact`); the prompt gets the user's request only.
+
+## OWASP Top 10 for LLM applications (2025) / checklist
+
+| # | Risk / Riesgo | Where it is handled / Dónde se trata |
+|---|---|---|
+| LLM01 | Prompt injection | Delimited data, neutralized `<` `>`, fragments that give orders quarantined (`looks_like_injection`), the agent's model never sees fragments or tool output, 12 adversarial cases in the dataset |
+| LLM02 | Sensitive information disclosure | Tenant fixed inside the tool and the MCP token; cross-tenant cases; PII masked in logs; no real data in prompts |
+| LLM03 | Supply chain | Pinned and locked dependencies (uv.lock, Directory.Packages.props), Trivy gate in CI, TD-28 documents the one skipped path |
+| LLM04 | Data and model poisoning | Policies come only from the tenant's own API data; poisoned documents in the dataset; no fine-tuning (concept only) |
+| LLM05 | Improper output handling | The model's JSON is validated (Pydantic); every citation must be real; the answer is shown as text, never as HTML; the booking uses the stored proposal, not model text |
+| LLM06 | Excessive agency | One tool with effects, behind human approval, idempotent; the read tool is read-only; bounded graph (≤ 2 availability tries) |
+| LLM07 | System prompt leakage | The prompt holds no secrets; rule 4 and cases `poisoned-reveal-prompt` and `inject-roleplay`; authorization lives in the API, not in the prompt |
+| LLM08 | Vector and embedding weaknesses | pgvector filtered by tenant in every query; similarity floor; fragments quarantined |
+| LLM09 | Misinformation | Answers only from fragments, "No lo sé" otherwise, citations, judge for faithfulness, merge gate |
+| LLM10 | Unbounded consumption | Token budget per tenant (429), 3 model calls per run, timeouts, output limit, rate limiting on `/mcp` and the assistant |
+
+## Concepts without practice / Conceptos sin práctica (step 15C)
+
+**EN:** Fine-tuning (LoRA, QLoRA, PEFT): worth it for a stable style or format at volume, not for facts that change (policies change: use RAG). vLLM: a serving engine with batching and paged attention; it pays off with many concurrent users on GPU, here Ollama is enough. Multimodal: images or audio as input; no use case in this domain. Streaming (SSE) and prompt caching: streaming improves perceived latency of long answers (TD-27); caching helps when a long fixed prefix repeats (the system prompt is short here). None was built.
+**ES:** Fine-tuning, vLLM, multimodal, streaming y caché de prompts: solo concepto; ver los motivos arriba.

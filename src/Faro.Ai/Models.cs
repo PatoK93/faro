@@ -50,3 +50,30 @@ public interface IPolicySource
 {
     Task<IReadOnlyList<PolicyDocument>> GetDocumentsAsync(Guid tenantId, CancellationToken ct);
 }
+
+/// <summary>The tenant used its hourly token budget (UC-141). / El tenant agotó su tope de tokens por hora (UC-141).</summary>
+public sealed class AiBudgetExceededException : Exception
+{
+    public AiBudgetExceededException()
+    {
+    }
+
+    public AiBudgetExceededException(string message)
+        : base(message)
+    {
+    }
+
+    public AiBudgetExceededException(string message, Exception? innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>What the person is asked to approve (UC-135). / Lo que la persona debe aprobar.</summary>
+public sealed record AgentProposal(Guid SpaceId, string SpaceName, DateTimeOffset Start, DateTimeOffset End, string TimeZone, int Attendees, bool Adjusted);
+
+/// <summary>The booking the agent created after the approval. / La reserva que creó el agente tras la aprobación.</summary>
+public sealed record AgentBooking(Guid BookingId, string Status, DateTimeOffset Start, DateTimeOffset End);
+
+/// <summary>One step of the agent: finished, or paused until a person decides. A request that is not a booking is answered by the support assistant (Citations). / Un paso del agente.</summary>
+public sealed record AgentRun(string ThreadId, bool AwaitingApproval, string Answer, AgentProposal? Proposal, AgentBooking? Booking, IReadOnlyList<Citation> Citations);

@@ -5,6 +5,7 @@ import json
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from typing import Any, Literal, Protocol
 
 import anthropic
@@ -68,11 +69,49 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _CHUNK = re.compile(r'<chunk id="([^"]+)">(.*?)</chunk>', re.DOTALL)
 
 
+_TIME = re.compile(r"(?:a las )?\b(\d{1,2}):(\d{2})\b")
+_TIME_HOUR = re.compile(r"\ba las (\d{1,2})\b")
+_DURATION = re.compile(r"(\d+)\s*(min|hora)")
+_ATTENDEES = re.compile(r"(\d+)\s*(?:personas|asistentes|invitados)")
+_TODAY = re.compile(r"Hoy es (\d{4}-\d{2}-\d{2})")
+
+
+def fake_intent(prompt: str) -> str:
+    """The deterministic stand-in for the intent reader: regular expressions over the request, same JSON contract as a real model. / Reemplazo determinista del lector de pedidos."""
+    request = between(prompt, "<request>", "</request>").lower()
+    if "reserv" not in request:
+        return json.dumps({"is_booking": False})
+    today = date.fromisoformat(_TODAY.search(prompt).group(1)) if _TODAY.search(prompt) else None  # type: ignore[union-attr]
+    found = _DATE.search(request)
+    day = found.group() if found else None
+    if day is None and today is not None:
+        day = (today + timedelta(days=1)).isoformat() if "mañana" in request else (today.isoformat() if "hoy" in request else None)
+    clock = _TIME.search(request)
+    hour = _TIME_HOUR.search(request)
+    start = f"{int(clock.group(1)):02d}:{clock.group(2)}" if clock else (f"{int(hour.group(1)):02d}:00" if hour else None)
+    duration = _DURATION.search(request)
+    minutes = int(duration.group(1)) * (60 if duration.group(2) == "hora" else 1) if duration else 60
+    attendees = _ATTENDEES.search(request)
+    space = "PhoneBooth" if "cabina" in request else ("PrivateOffice" if "oficina" in request else "MeetingRoom")
+    return json.dumps(
+        {
+            "is_booking": True,
+            "date": day,
+            "start_time": start,
+            "duration_minutes": minutes,
+            "space_type": space,
+            "attendees": int(attendees.group(1)) if attendees else 1,
+        }
+    )
+
+
 class FakeChat:
     """Answers from the retrieved context (extractive) and can call the availability tool; same prompt contract as a real model, so the same pipeline and evaluation run on it.
     Responde desde el contexto recuperado y puede llamar a la herramienta; mismo contrato de prompt que un modelo real."""
 
     async def chat(self, messages: list[Message], tools: list[Tool], *, max_tokens: int) -> Turn:
+        if messages and messages[0].role == "system" and messages[0].content.startswith("Eres el lector de pedidos de reserva"):
+            return Turn(fake_intent(next((m.content for m in messages if m.role == "user"), "")), usage=Usage(len(messages[-1].content) // 4 + 40, 40))
         tool_result = next((m for m in reversed(messages) if m.role == "tool"), None)
         user_text = next((m.content for m in reversed(messages) if m.role == "user"), "")
         question = between(user_text, "<question>", "</question>")
@@ -162,3 +201,17 @@ def anthropic_messages(messages: list[Message]) -> tuple[str, list[dict[str, Any
         else:
             out.append({"role": m.role, "content": m.content})
     return system, out
+
+
+class FallbackChat:
+    """Uses the main model and, if it fails, a second one (UC-141). Budget and validation errors are not model failures and pass through. / Usa el modelo principal y, si falla, un segundo."""
+
+    def __init__(self, primary: ChatModel, secondary: ChatModel) -> None:
+        self._primary = primary
+        self._secondary = secondary
+
+    async def chat(self, messages: list[Message], tools: list[Tool], *, max_tokens: int) -> Turn:
+        try:
+            return await self._primary.chat(messages, tools, max_tokens=max_tokens)
+        except httpx.HTTPError, OSError, anthropic.APIError:
+            return await self._secondary.chat(messages, tools, max_tokens=max_tokens)

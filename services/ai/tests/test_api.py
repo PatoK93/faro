@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 import pytest
 
-from conftest import BRUJULA, DOCS, NIDO, TODAY, Rig
+from conftest import BRUJULA, DOCS, NIDO, TODAY, FakeGateway, Rig, make_agent
 from faro_ai.config import Provider, Settings
 from faro_ai.main import SERVICE_KEY_HEADER, Services, create_app, openapi_json
 
@@ -41,7 +41,7 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
     rig = Rig()
     settings = Settings(provider=Provider.FAKE, service_key=KEY, embedding_dimensions=256, min_similarity=0.2)
     api = httpx.AsyncClient(base_url="http://api", transport=httpx.MockTransport(api_handler))
-    app = create_app(settings, Services(rig.assistant(), rig.store, api))
+    app = create_app(settings, Services(rig.assistant(), rig.store, api, make_agent(FakeGateway())))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://faro-ai") as c:
         yield c
     await api.aclose()
@@ -118,3 +118,43 @@ def test_the_openapi_document_is_deterministic_and_names_the_operation() -> None
     first = openapi_json()
     assert first == openapi_json()
     assert '"operationId": "askAssistant"' in first
+
+
+# --- Agent contract (UC-137) / Contrato del agente ---
+AGENT_ASK = "Reservá una sala para 4 personas el 2026-12-08 a las 09:00 por una hora"
+
+
+def start_body(user: str = "user-1", request: str = AGENT_ASK) -> dict[str, Any]:
+    return {"request": request, "today": TODAY.isoformat(), "userId": user}
+
+
+async def test_the_agent_pauses_and_resumes_over_http(client: httpx.AsyncClient) -> None:
+    first = await client.post(f"/v1/tenants/{NIDO}/agent/runs", json=start_body(), headers=headers(Authorization="Bearer user-token"))
+    assert first.status_code == 200
+    data = first.json()
+    assert data["status"] == "awaitingApproval"
+    assert data["proposal"]["spaceName"] == "Sala Aurora"
+    assert data["booking"] is None
+
+    done = await client.post(
+        f"/v1/tenants/{NIDO}/agent/runs/{data['threadId']}/decision",
+        json={"approve": True, "userId": "user-1"},
+        headers=headers(Authorization="Bearer user-token"),
+    )
+    assert done.status_code == 200
+    assert done.json()["status"] == "completed"
+    assert done.json()["booking"]["status"] == "Pending"
+
+
+async def test_the_agent_answers_404_429_and_401_as_problem_details(client: httpx.AsyncClient) -> None:
+    unknown = await client.post(f"/v1/tenants/{NIDO}/agent/runs/nope/decision", json={"approve": True, "userId": "u"}, headers=headers())
+    assert unknown.status_code == 404
+    assert unknown.headers["content-type"].startswith("application/problem+json")
+    assert (await client.post(f"/v1/tenants/{NIDO}/agent/runs", json=start_body())).status_code == 401
+    assert (await client.post(f"/v1/tenants/{NIDO}/agent/runs", json=start_body(request=" "), headers=headers())).status_code == 400
+
+
+async def test_the_agent_is_in_the_contract() -> None:
+    doc = openapi_json()
+    assert '"operationId": "startAgent"' in doc
+    assert '"operationId": "decideAgent"' in doc
