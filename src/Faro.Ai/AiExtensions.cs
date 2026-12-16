@@ -13,6 +13,7 @@ public static class AiExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.AddOptions<AiOptions>().BindConfiguration(AiOptions.Section).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<AssistantService>();
+        services.AddScoped<AgentRunService>();
         return services.AddHttpClient<Wire.IFaroAiClient, Wire.FaroAiClient>((sp, http) =>
             {
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value;

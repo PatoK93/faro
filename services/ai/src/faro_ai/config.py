@@ -40,3 +40,14 @@ class Settings(BaseSettings):
     max_tool_rounds: int = Field(3, ge=1, le=6)
 
     otlp_endpoint: str = ""  # empty = telemetry is created but not exported / vacío = no se exporta
+
+    # Agent (step 15C) / Agente (paso 15C)
+    mcp_url: str = ""  # empty = {api_base_url}/mcp / vacío = {api_base_url}/mcp
+    agent_max_attempts: int = Field(2, ge=1, le=3)  # days tried to find a free slot / días probados para hallar un horario libre
+    agent_thread_ttl_minutes: int = Field(30, ge=1)  # a proposal not decided in this time expires / una propuesta sin decidir vence
+    agent_max_model_calls: int = Field(3, ge=1, le=6)  # per run, counting retries / por corrida, con reintentos
+    token_budget_per_hour: int = Field(200_000, ge=0)  # per tenant; 0 = no limit (UC-141) / por tenant; 0 = sin tope
+    # Estimated price in USD per million tokens, for the cost metric; 0 = local model, no cost. Read the provider's current list before setting it. / Precio estimado en USD por millón de tokens; 0 = modelo local.
+    input_price_per_million: float = Field(0, ge=0)
+    output_price_per_million: float = Field(0, ge=0)
+    fallback_provider: Provider | None = None  # used when the main model fails (UC-141) / se usa si falla el modelo principal

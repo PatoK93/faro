@@ -30,6 +30,40 @@ namespace Faro.Ai.Client
     public partial interface IFaroAiClient
     {
         /// <summary>
+        /// Start a booking run: it ends or pauses until a person approves / Empezar una corrida de reserva: termina o espera la aprobación
+        /// </summary>
+        /// <param name="authorization">The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado</param>
+        /// <returns>Successful Response</returns>
+        /// <exception cref="FaroAiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<AgentResponse> StartAgentAsync(System.Guid tenant_id, string? authorization, AgentStartRequest body);
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Start a booking run: it ends or pauses until a person approves / Empezar una corrida de reserva: termina o espera la aprobación
+        /// </summary>
+        /// <param name="authorization">The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado</param>
+        /// <returns>Successful Response</returns>
+        /// <exception cref="FaroAiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<AgentResponse> StartAgentAsync(System.Guid tenant_id, string? authorization, AgentStartRequest body, System.Threading.CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Approve or reject the proposal of a paused run / Aprobar o rechazar la propuesta de una corrida en pausa
+        /// </summary>
+        /// <param name="authorization">The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado</param>
+        /// <returns>Successful Response</returns>
+        /// <exception cref="FaroAiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<AgentResponse> DecideAgentAsync(System.Guid tenant_id, string thread_id, string? authorization, AgentDecisionRequest body);
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Approve or reject the proposal of a paused run / Aprobar o rechazar la propuesta de una corrida en pausa
+        /// </summary>
+        /// <param name="authorization">The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado</param>
+        /// <returns>Successful Response</returns>
+        /// <exception cref="FaroAiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<AgentResponse> DecideAgentAsync(System.Guid tenant_id, string thread_id, string? authorization, AgentDecisionRequest body, System.Threading.CancellationToken cancellationToken);
+
+        /// <summary>
         /// Ask the support assistant; answers cite their sources / Preguntar al asistente; las respuestas citan sus fuentes
         /// </summary>
         /// <param name="authorization">The user's own bearer token, used only by the availability tool / El token del usuario, usado solo por la herramienta de disponibilidad</param>
@@ -79,6 +113,333 @@ namespace Faro.Ai.Client
         partial void PrepareRequest(System.Net.Http.HttpClient client, System.Net.Http.HttpRequestMessage request, string url);
         partial void PrepareRequest(System.Net.Http.HttpClient client, System.Net.Http.HttpRequestMessage request, System.Text.StringBuilder urlBuilder);
         partial void ProcessResponse(System.Net.Http.HttpClient client, System.Net.Http.HttpResponseMessage response);
+
+        /// <summary>
+        /// Start a booking run: it ends or pauses until a person approves / Empezar una corrida de reserva: termina o espera la aprobación
+        /// </summary>
+        /// <param name="authorization">The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado</param>
+        /// <returns>Successful Response</returns>
+        /// <exception cref="FaroAiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<AgentResponse> StartAgentAsync(System.Guid tenant_id, string? authorization, AgentStartRequest body)
+        {
+            return StartAgentAsync(tenant_id, authorization, body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Start a booking run: it ends or pauses until a person approves / Empezar una corrida de reserva: termina o espera la aprobación
+        /// </summary>
+        /// <param name="authorization">The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado</param>
+        /// <returns>Successful Response</returns>
+        /// <exception cref="FaroAiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<AgentResponse> StartAgentAsync(System.Guid tenant_id, string? authorization, AgentStartRequest body, System.Threading.CancellationToken cancellationToken)
+        {
+            if (tenant_id == null)
+                throw new System.ArgumentNullException("tenant_id");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+
+                    if (authorization != null)
+                        request_.Headers.TryAddWithoutValidation("authorization", ConvertToString(authorization, System.Globalization.CultureInfo.InvariantCulture));
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/tenants/{tenant_id}/agent/runs"
+                    urlBuilder_.Append("v1/tenants/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(tenant_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/agent/runs");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<AgentResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Bad Request", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<HTTPValidationError>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<HTTPValidationError>("Validation Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 429)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Too Many Requests", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 503)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Service Unavailable", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new FaroAiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Approve or reject the proposal of a paused run / Aprobar o rechazar la propuesta de una corrida en pausa
+        /// </summary>
+        /// <param name="authorization">The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado</param>
+        /// <returns>Successful Response</returns>
+        /// <exception cref="FaroAiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<AgentResponse> DecideAgentAsync(System.Guid tenant_id, string thread_id, string? authorization, AgentDecisionRequest body)
+        {
+            return DecideAgentAsync(tenant_id, thread_id, authorization, body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Approve or reject the proposal of a paused run / Aprobar o rechazar la propuesta de una corrida en pausa
+        /// </summary>
+        /// <param name="authorization">The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado</param>
+        /// <returns>Successful Response</returns>
+        /// <exception cref="FaroAiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<AgentResponse> DecideAgentAsync(System.Guid tenant_id, string thread_id, string? authorization, AgentDecisionRequest body, System.Threading.CancellationToken cancellationToken)
+        {
+            if (tenant_id == null)
+                throw new System.ArgumentNullException("tenant_id");
+
+            if (thread_id == null)
+                throw new System.ArgumentNullException("thread_id");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+
+                    if (authorization != null)
+                        request_.Headers.TryAddWithoutValidation("authorization", ConvertToString(authorization, System.Globalization.CultureInfo.InvariantCulture));
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "v1/tenants/{tenant_id}/agent/runs/{thread_id}/decision"
+                    urlBuilder_.Append("v1/tenants/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(tenant_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/agent/runs/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(thread_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/decision");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<AgentResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Bad Request", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Unauthorized", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Not Found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 422)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<HTTPValidationError>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<HTTPValidationError>("Validation Error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 429)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Too Many Requests", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 503)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Problem>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FaroAiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new FaroAiException<Problem>("Service Unavailable", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new FaroAiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
 
         /// <summary>
         /// Ask the support assistant; answers cite their sources / Preguntar al asistente; las respuestas citan sus fuentes
@@ -350,6 +711,222 @@ namespace Faro.Ai.Client
         }
     }
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class AgentBooking
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public AgentBooking(System.Guid @bookingId, System.DateTimeOffset @end, System.DateTimeOffset @start, string @status)
+        {
+            this.BookingId = @bookingId;
+            this.End = @end;
+            this.Start = @start;
+            this.Status = @status;
+        }
+
+        [System.Text.Json.Serialization.JsonPropertyName("bookingId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.Guid BookingId { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("end")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset End { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("start")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset Start { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Status { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class AgentDecisionRequest
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public AgentDecisionRequest(bool @approve, string @userId)
+        {
+            this.Approve = @approve;
+            this.UserId = @userId;
+        }
+
+        [System.Text.Json.Serialization.JsonPropertyName("approve")]
+        public bool Approve { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("userId")]
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(200, MinimumLength = 1)]
+        public string UserId { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    /// <summary>
+    /// What the human is asked to approve: exactly this is what gets booked. / Lo que la persona aprueba: se reserva exactamente esto.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class AgentProposal
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public AgentProposal(bool @adjusted, int @attendees, System.DateTimeOffset @end, System.Guid @spaceId, string @spaceName, System.DateTimeOffset @start, string @timeZone)
+        {
+            this.Adjusted = @adjusted;
+            this.Attendees = @attendees;
+            this.End = @end;
+            this.SpaceId = @spaceId;
+            this.SpaceName = @spaceName;
+            this.Start = @start;
+            this.TimeZone = @timeZone;
+        }
+
+        /// <summary>
+        /// True when the asked time was not free and the nearest free one is proposed / true si el horario pedido no estaba libre
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("adjusted")]
+        public bool Adjusted { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("attendees")]
+        public int Attendees { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("end")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset End { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("spaceId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.Guid SpaceId { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("spaceName")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string SpaceName { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("start")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset Start { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("timeZone")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string TimeZone { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    /// <summary>
+    /// completed: done (or nothing to do); awaitingApproval: paused until decision. handoff: not a booking request, ask the support assistant. / completed o awaitingApproval; handoff: no es una reserva.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class AgentResponse
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public AgentResponse(string @answer, AgentBooking? @booking, bool @handoff, AgentProposal? @proposal, AgentResponseStatus @status, string @threadId)
+        {
+            this.Answer = @answer;
+            this.Booking = @booking;
+            this.Handoff = @handoff;
+            this.Proposal = @proposal;
+            this.Status = @status;
+            this.ThreadId = @threadId;
+        }
+
+        [System.Text.Json.Serialization.JsonPropertyName("answer")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Answer { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("booking")]
+        public AgentBooking? Booking { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("handoff")]
+        public bool Handoff { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("proposal")]
+        public AgentProposal? Proposal { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<AgentResponseStatus>))]
+        public AgentResponseStatus Status { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("threadId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string ThreadId { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    /// <summary>
+    /// A booking request in natural language; the API sends the signed-in user's id, so the thread belongs to that user only. / Un pedido de reserva en lenguaje natural; el hilo es solo de ese usuario.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class AgentStartRequest
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public AgentStartRequest(string @request, System.DateTimeOffset @today, string @userId)
+        {
+            this.Request = @request;
+            this.Today = @today;
+            this.UserId = @userId;
+        }
+
+        [System.Text.Json.Serialization.JsonPropertyName("request")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.ComponentModel.DataAnnotations.StringLength(4000)]
+        public string Request { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("today")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTimeOffset Today { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("userId")]
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(200, MinimumLength = 1)]
+        public string UserId { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
     /// <summary>
     /// The question, today's date (UTC) and the tenant's current policies; the API builds them from its own data. / La pregunta, la fecha de hoy y las políticas vigentes del tenant.
     /// </summary>
@@ -591,6 +1168,18 @@ namespace Faro.Ai.Client
             get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
             set { _additionalProperties = value; }
         }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum AgentResponseStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"completed")]
+        Completed = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"awaitingApproval")]
+        AwaitingApproval = 1,
 
     }
 

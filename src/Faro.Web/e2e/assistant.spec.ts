@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { test } from './auth';
 
@@ -44,5 +45,47 @@ test.describe('Assistant', () => {
       () => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }),
     );
     expect(stored).not.toContain('una pregunta privada');
+  });
+
+  // Step 15C (FE-25, FE-26): the agent proposes a booking through MCP and nothing exists until the person approves. Crosses browser, API, faro-ai (LangGraph), the API's /mcp and the database.
+  // Paso 15C: el agente propone una reserva por MCP y no existe nada hasta que la persona aprueba.
+  const weekday = (): string => {
+    const d = new Date(Date.now() + 3 * 86_400_000);
+    while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  };
+
+  async function requestBooking(page: import('@playwright/test').Page): Promise<void> {
+    await page.goto('/asistente');
+    await page.getByLabel('Reservar un espacio (con tu aprobación)').check();
+    await page
+      .getByLabel('Tu pedido de reserva')
+      .fill(`Reservá una sala para 2 personas el ${weekday()} a las 11:00 por una hora`);
+    await page.getByRole('button', { name: 'Pedir reserva' }).click();
+    await expect(page.getByTestId('proposal')).toBeVisible();
+  }
+
+  test('books only after the person approves', async ({ page }) => {
+    await requestBooking(page);
+    await expect(page.getByTestId('proposal-space')).not.toBeEmpty();
+    await page.getByRole('button', { name: 'Aprobar' }).click();
+    await expect(page.getByTestId('answer').first()).toContainText('Reserva creada');
+    await expect(page.getByTestId('proposal')).toHaveCount(0);
+    await expect(page.getByTestId('answer').first()).toBeFocused();
+  });
+
+  test('rejecting creates nothing', async ({ page }) => {
+    await requestBooking(page);
+    await page.getByRole('button', { name: 'Rechazar' }).click();
+    await expect(page.getByTestId('answer').first()).toContainText('no se creó ninguna reserva');
+  });
+
+  test('the proposal card has no accessibility violations', async ({ page }) => {
+    await requestBooking(page);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+    await page.getByRole('button', { name: 'Rechazar' }).click(); // leaves nothing pending / no deja nada pendiente
   });
 });

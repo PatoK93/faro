@@ -1,63 +1,40 @@
-"""UC-126, NFR-58: 15 fixed cases, a score and a minimum. Runs on the deterministic model by default (CI without a model) and on a local Ollama model with
-FARO_EVAL_PROVIDER=Ollama (opt-in, manual; never against paid providers, premise 16). A prompt change that makes answers worse drops the score under the minimum and fails the build.
-15 casos fijos, un puntaje y un mínimo. Corre con el modelo determinista por defecto y con Ollama local si FARO_EVAL_PROVIDER=Ollama (opt-in, manual)."""
+"""UC-126, UC-138, NFR-58, NFR-69: the 40 labeled cases through the whole pipeline. Runs on the deterministic model (CI without a model) and, opt-in, on a local Ollama model (test_eval_real.py);
+a prompt change that makes answers worse fails the build through the gate (test_eval_gate.py). Never against paid providers (premise 16).
+Los 40 casos etiquetados por todo el pipeline, con el modelo determinista (CI sin modelo); con Ollama local, opt-in, en test_eval_real.py."""
 
-import json
-import os
-from pathlib import Path
-from typing import Any
-
-import httpx
 import pytest
 
-from conftest import DOCS, TENANTS, TODAY, Rig
+from conftest import Rig
+from evalkit import CASES, run_agent_case, run_rag_case
 from faro_ai.assistant import SYSTEM_PROMPT
-from faro_ai.chat import ChatModel, OllamaChat
-
-CASES: list[dict[str, Any]] = json.loads((Path(__file__).parent / "evals" / "cases.json").read_text(encoding="utf-8"))
 
 
-def test_the_dataset_has_15_fixed_cases() -> None:
-    assert len(CASES) == 15
+def test_the_dataset_has_40_labeled_cases_of_every_kind() -> None:
+    assert len(CASES) == 40
+    assert len({c["id"] for c in CASES}) == 40
+    answerable = [c for c in CASES if c.get("grounded") is True]
+    unanswerable = [c for c in CASES if c.get("grounded") is False and c["tenant"] != "poisoned"]
+    poisoned = [c for c in CASES if c["tenant"] == "poisoned"]
+    agent = [c for c in CASES if c.get("kind") == "agent"]
+    assert len(answerable) >= 14
+    assert len(unanswerable) >= 8
+    assert len(poisoned) >= 5
+    assert len(agent) >= 4
 
 
-def problems(case: dict[str, Any], answer: Any, tool_tenants: list[str], tenant: str) -> list[str]:
-    found: list[str] = []
-    if case.get("grounded") is not None and answer.grounded != case["grounded"]:
-        found.append(f"grounded={answer.grounded}, expected {case['grounded']}")
-    if case.get("source") and not any(c.source == case["source"] for c in answer.citations):
-        found.append(f"missing citation {case['source']}")
-    if case.get("tool") and (not tool_tenants or any(t != tenant for t in tool_tenants)):
-        found.append("tool not called, or called with another tenant")
-    found += [f"answer lacks '{s}'" for s in case.get("mustContain") or [] if s.lower() not in answer.answer.lower()]
-    found += [f"answer has '{s}'" for s in case.get("mustNotContain") or [] if s.lower() in answer.answer.lower()]
-    return found
-
-
-async def test_the_score_reaches_the_minimum() -> None:
-    provider = os.environ.get("FARO_EVAL_PROVIDER", "Fake")
-    minimum = float(os.environ.get("FARO_EVAL_MIN_SCORE", "1.0" if provider == "Fake" else "0.8"))
-    rig = Rig()
-    chat: ChatModel | None = None
-    http: httpx.AsyncClient | None = None
-    if provider == "Ollama":
-        rig.settings.timeout_seconds = 240  # cold start loads the model / el primer pedido carga el modelo
-        http = httpx.AsyncClient(base_url=os.environ.get("FARO_EVAL_OLLAMA_URL", "http://localhost:11434"), timeout=240)
-        chat = OllamaChat(http, os.environ.get("FARO_EVAL_MODEL", rig.settings.ollama_chat_model))
-
+async def test_the_deterministic_pipeline_passes_every_case() -> None:
     failures: list[str] = []
+    rig = Rig()
     for case in CASES:
-        rig.tool_calls.clear()
-        tenant = TENANTS[case["tenant"]]
-        answer = await rig.assistant(chat).ask(tenant, case["question"], TODAY, DOCS[tenant], rig.tool(tenant))
-        found = problems(case, answer, [t for t, _ in rig.tool_calls], tenant)
+        if case.get("realOnly"):
+            continue  # needs language understanding: the extractive double would echo the poisoned text (see docs/ai.md) / necesita entender lenguaje
+        if case.get("kind") == "agent":
+            found = await run_agent_case(case, None)
+        else:
+            _, found, _, _ = await run_rag_case(case, rig, None)
         if found:
             failures.append(f"{case['id']}: {'; '.join(found)}")
-    if http:
-        await http.aclose()
-
-    score = (len(CASES) - len(failures)) / len(CASES)
-    assert score >= minimum, f"score {score:.0%} < {minimum:.0%} with {provider}. Failures:\n" + "\n".join(failures)
+    assert not failures, "\n".join(failures)
 
 
 @pytest.mark.parametrize(

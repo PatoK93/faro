@@ -14,13 +14,30 @@ import anthropic
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 
 from faro_ai import __version__, telemetry
+from faro_ai.agent_service import AgentService
 from faro_ai.assistant import Assistant
-from faro_ai.chat import AnthropicChat, ChatModel, FakeChat, OllamaChat
+from faro_ai.chat import AnthropicChat, ChatModel, FakeChat, FallbackChat, OllamaChat
 from faro_ai.config import Provider, Settings
 from faro_ai.embeddings import Embedder, FakeEmbedder, OllamaEmbedder
-from faro_ai.models import AskRequest, AskResponse, InvalidQuestionError, Problem, UnavailableError
+from faro_ai.gateway import McpGateway
+from faro_ai.models import (
+    AgentDecisionRequest,
+    AgentResponse,
+    AgentStartRequest,
+    AskRequest,
+    AskResponse,
+    BudgetExceededError,
+    InvalidQuestionError,
+    NotFoundError,
+    Problem,
+    UnavailableError,
+)
 from faro_ai.store import InMemoryStore, PgVectorStore, PolicyStore
 from faro_ai.tools import availability_tool
 
@@ -32,6 +49,7 @@ class Services:
     assistant: Assistant
     store: PolicyStore
     api: httpx.AsyncClient  # the .NET API, for the availability tool / la API .NET
+    agent: AgentService  # booking agent with human approval (step 15C) / agente de reservas con aprobación humana
 
 
 def problem(status: int, title: str, detail: str, kind: str) -> JSONResponse:
@@ -42,32 +60,43 @@ def problem(status: int, title: str, detail: str, kind: str) -> JSONResponse:
 async def build_services(s: Settings) -> tuple[Services, list[Any]]:
     """Chooses the provider from configuration (UC-120): changing it needs no code change and no change in the .NET API. / Elige el proveedor por configuración."""
     closers: list[Any] = []
-    embedder: Embedder
-    chat: ChatModel
-    if s.provider == Provider.FAKE:
-        embedder, chat = FakeEmbedder(s.embedding_dimensions), FakeChat()
-    else:
-        ollama = httpx.AsyncClient(base_url=s.ollama_url, timeout=s.timeout_seconds)
-        closers.append(ollama)
-        # Anthropic has no embeddings endpoint: embeddings are local (Ollama) unless the fake provider is on. / Anthropic no tiene embeddings: son locales.
-        embedder = OllamaEmbedder(ollama, s.ollama_embedding_model)
-        if s.provider == Provider.OLLAMA:
-            chat = OllamaChat(ollama, s.ollama_chat_model)
-        else:
-            key = s.anthropic_api_key.get_secret_value()
-            if not key:
-                raise RuntimeError("Set FARO_AI_ANTHROPIC_API_KEY. / Configurá FARO_AI_ANTHROPIC_API_KEY.")
-            chat = AnthropicChat(anthropic.AsyncAnthropic(api_key=key, timeout=s.timeout_seconds), s.anthropic_model)
+    ollama = httpx.AsyncClient(base_url=s.ollama_url, timeout=s.timeout_seconds)
+    closers.append(ollama)
+
+    def model_for(provider: Provider) -> ChatModel:
+        if provider == Provider.FAKE:
+            return FakeChat()
+        if provider == Provider.OLLAMA:
+            return OllamaChat(ollama, s.ollama_chat_model)
+        key = s.anthropic_api_key.get_secret_value()
+        if not key:
+            raise RuntimeError("Set FARO_AI_ANTHROPIC_API_KEY. / Configurá FARO_AI_ANTHROPIC_API_KEY.")
+        return AnthropicChat(anthropic.AsyncAnthropic(api_key=key, timeout=s.timeout_seconds), s.anthropic_model)
+
+    # Anthropic has no embeddings endpoint: embeddings are local (Ollama) unless the fake provider is on. / Anthropic no tiene embeddings: son locales.
+    embedder: Embedder = FakeEmbedder(s.embedding_dimensions) if s.provider == Provider.FAKE else OllamaEmbedder(ollama, s.ollama_embedding_model)
+    chat: ChatModel = model_for(s.provider)
+    if s.fallback_provider and s.fallback_provider != s.provider:
+        chat = FallbackChat(chat, model_for(s.fallback_provider))  # UC-141
     store: PolicyStore
+    checkpointer: Any
     if s.vector_dsn:
         pg = await PgVectorStore.create(s.vector_dsn, s.embedding_dimensions)
         closers.append(pg)
         store = pg
+        saver_pool = AsyncConnectionPool(s.vector_dsn, kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row}, open=False)
+        await saver_pool.open()
+        closers.append(saver_pool)
+        checkpointer = AsyncPostgresSaver(saver_pool)  # type: ignore[arg-type]
+        await checkpointer.setup()
     else:
         store = InMemoryStore()
+        checkpointer = InMemorySaver()
     api = httpx.AsyncClient(base_url=s.api_base_url, timeout=15)
     closers.append(api)
-    return Services(Assistant(chat, embedder, store, s, s.provider.value), store, api), closers
+    mcp_url = s.mcp_url or f"{s.api_base_url.rstrip('/')}/mcp"
+    agent = AgentService(chat, lambda authorization: McpGateway(mcp_url, authorization, s.timeout_seconds), checkpointer, s, s.provider.value)
+    return Services(Assistant(chat, embedder, store, s, s.provider.value), store, api, agent), closers
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
@@ -83,7 +112,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             app.state.services, closers = await build_services(cfg)
         yield
         for c in closers:
-            await (c.aclose() if isinstance(c, httpx.AsyncClient) else c.close())
+            await (c.aclose() if hasattr(c, "aclose") else c.close())
 
     app = FastAPI(
         title="Faro AI",
@@ -107,6 +136,14 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     @app.exception_handler(InvalidQuestionError)
     async def _invalid(_: Request, e: InvalidQuestionError) -> JSONResponse:
         return problem(400, "Bad request", str(e), "bad-request")
+
+    @app.exception_handler(NotFoundError)
+    async def _not_found(_: Request, e: NotFoundError) -> JSONResponse:
+        return problem(404, "Not found", str(e), "not-found")
+
+    @app.exception_handler(BudgetExceededError)
+    async def _budget(_: Request, e: BudgetExceededError) -> JSONResponse:
+        return problem(429, "Budget exceeded", str(e), "budget-exceeded")
 
     @app.exception_handler(UnavailableError)
     async def _unavailable(_: Request, e: UnavailableError) -> JSONResponse:
@@ -152,12 +189,63 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         tool = availability_tool(s.api, tenant, authorization or None)
         return await s.assistant.ask(tenant, body.question, body.today, body.policies, tool)
 
+    agent_errors: dict[int | str, dict[str, Any]] = {
+        400: {"model": Problem},
+        401: {"model": Problem},
+        404: {"model": Problem},
+        429: {"model": Problem},
+        503: {"model": Problem},
+    }
+    authorization_header = Header(
+        description="The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado"
+    )
+
+    @app.post(
+        "/v1/tenants/{tenant_id}/agent/runs",
+        operation_id="startAgent",
+        response_model=AgentResponse,
+        responses=agent_errors,
+        dependencies=[Depends(require_service_key)],
+        summary="Start a booking run: it ends or pauses until a person approves / Empezar una corrida de reserva: termina o espera la aprobación",
+    )
+    async def start_agent(
+        tenant_id: UUID, body: AgentStartRequest, request: Request, authorization: Annotated[str, authorization_header] = ""
+    ) -> AgentResponse:
+        return await svc(request).agent.start(str(tenant_id), body.user_id, authorization or None, body.request, body.today)
+
+    @app.post(
+        "/v1/tenants/{tenant_id}/agent/runs/{thread_id}/decision",
+        operation_id="decideAgent",
+        response_model=AgentResponse,
+        responses=agent_errors,
+        dependencies=[Depends(require_service_key)],
+        summary="Approve or reject the proposal of a paused run / Aprobar o rechazar la propuesta de una corrida en pausa",
+    )
+    async def decide_agent(
+        tenant_id: UUID, thread_id: str, body: AgentDecisionRequest, request: Request, authorization: Annotated[str, authorization_header] = ""
+    ) -> AgentResponse:
+        return await svc(request).agent.decide(str(tenant_id), body.user_id, authorization or None, thread_id, body.approve)
+
     return app
+
+
+def _nullable_refs_as_one_of(node: Any) -> None:
+    """Pydantic writes an optional reference as anyOf [ref, null]; NSwag only reads it as a nullable reference when it is oneOf, otherwise it invents an empty class. / Pydantic escribe una referencia opcional como anyOf; NSwag la lee como nullable solo con oneOf."""
+    if isinstance(node, dict):
+        options = node.get("anyOf")
+        if isinstance(options, list) and any(o == {"type": "null"} for o in options):
+            node["oneOf"] = node.pop("anyOf")
+        for value in node.values():
+            _nullable_refs_as_one_of(value)
+    elif isinstance(node, list):
+        for item in node:
+            _nullable_refs_as_one_of(item)
 
 
 def openapi_json() -> str:
     """Deterministic OpenAPI document, committed as openapi.json; the .NET client is generated from it. / Documento OpenAPI determinista; el cliente .NET se genera desde él."""
     doc = create_app(Settings(service_key="x" * 16), services=None).openapi()
+    _nullable_refs_as_one_of(doc)
     return json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 
 

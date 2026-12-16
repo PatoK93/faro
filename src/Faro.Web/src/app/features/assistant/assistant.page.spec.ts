@@ -90,4 +90,105 @@ describe('AssistantPage (FE-23, FE-24)', () => {
     const all = JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage });
     expect(all).not.toContain('una pregunta privada');
   });
+
+  describe('booking mode (FE-25, FE-26)', () => {
+    const proposal = {
+      threadId: 't1',
+      status: 'awaitingApproval',
+      answer: 'Te propongo Sala Aurora. ¿Aprobás la reserva?',
+      proposal: {
+        spaceId: 's1',
+        spaceName: 'Sala Aurora',
+        start: '2026-12-08T12:00:00+00:00',
+        end: '2026-12-08T13:00:00+00:00',
+        timeZone: 'America/Argentina/Buenos_Aires',
+        attendees: 4,
+        adjusted: true,
+      },
+      citations: [],
+    };
+
+    async function askAgent(
+      fixture: ReturnType<typeof TestBed.createComponent<AssistantPage>>,
+      reply: unknown,
+    ): Promise<HTMLElement> {
+      const el = fixture.nativeElement as HTMLElement;
+      el.querySelector<HTMLInputElement>('input[value=agent]')!.click();
+      fixture.detectChanges();
+      const box = el.querySelector<HTMLTextAreaElement>('textarea')!;
+      box.value = 'Reservá una sala para 4 mañana a las 9';
+      box.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+      await settle(fixture, ctrl, { 'POST /assistant/agent$': reply });
+      return el;
+    }
+
+    function click(el: HTMLElement, label: string): void {
+      [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!.click();
+    }
+
+    it('shows the proposal and books nothing until the person approves', async () => {
+      const fixture = TestBed.createComponent(AssistantPage);
+      fixture.detectChanges();
+      const el = await askAgent(fixture, proposal);
+      expect(el.querySelector('[data-testid=proposal-space]')!.textContent).toContain(
+        'Sala Aurora',
+      );
+      expect(el.querySelector('[data-testid=proposal-when]')!.textContent).toContain('09:00');
+      expect(el.querySelector('[data-testid=proposal-adjusted]')).not.toBeNull();
+      ctrl.expectNone((r) => r.urlWithParams.includes('/decision'));
+    });
+
+    it('approving sends the decision, shows the result and moves the focus to it', async () => {
+      const fixture = TestBed.createComponent(AssistantPage);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      const el = await askAgent(fixture, proposal);
+      click(el, 'Aprobar');
+      await settle(fixture, ctrl, {
+        'POST /decision': {
+          threadId: 't1',
+          status: 'completed',
+          answer: 'Reserva creada en Sala Aurora.',
+          booking: { bookingId: 'b1', status: 'Pending', start: 'x', end: 'y' },
+          citations: [],
+        },
+      });
+      await tick();
+      expect(el.querySelector('[data-testid=proposal]')).toBeNull();
+      expect(el.querySelector('[data-testid=answer]')!.textContent).toContain('Reserva creada');
+      expect(document.activeElement).toBe(el.querySelector('[data-testid=answer]'));
+      fixture.nativeElement.remove();
+    });
+
+    it('rejecting says nothing was created', async () => {
+      const fixture = TestBed.createComponent(AssistantPage);
+      fixture.detectChanges();
+      const el = await askAgent(fixture, proposal);
+      click(el, 'Rechazar');
+      await settle(fixture, ctrl, {
+        'POST /decision': {
+          threadId: 't1',
+          status: 'completed',
+          answer: 'Listo: no se creó ninguna reserva.',
+          citations: [],
+        },
+      });
+      expect(el.querySelector('[data-testid=answer]')!.textContent).toContain('no se creó');
+      expect(el.querySelector('[data-testid=proposal]')).toBeNull();
+    });
+
+    it('explains an expired proposal in plain language', async () => {
+      const fixture = TestBed.createComponent(AssistantPage);
+      fixture.detectChanges();
+      const el = await askAgent(fixture, proposal);
+      click(el, 'Aprobar');
+      await settle(fixture, ctrl, {
+        'POST /decision': { status: 404, body: { title: 'Not found', status: 404 } },
+      });
+      expect(el.querySelector('[data-testid=assistant-error]')!.textContent).toContain('venció');
+      expect(el.querySelector('[data-testid=proposal]')).toBeNull();
+    });
+  });
 });

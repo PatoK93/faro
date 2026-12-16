@@ -31,3 +31,17 @@ def setup(app: FastAPI, otlp_endpoint: str, version: str) -> None:
     provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=f"{otlp_endpoint}/v1/traces")))
     trace.set_tracer_provider(provider)
     FastAPIInstrumentor.instrument_app(app, excluded_urls="health/.*")
+
+
+# --- Agent and model calls (step 15C, UC-140): names follow the OpenTelemetry GenAI conventions; never tenant, user or text. / Llamadas al modelo y agente.
+model_calls = _meter.create_counter("gen_ai.client.operations", unit="{call}", description="Model calls by node and outcome")
+model_tokens = _meter.create_counter("gen_ai.client.token.usage", unit="{token}", description="Model tokens by direction")
+model_cost = _meter.create_counter("faro.ai.cost", unit="USD", description="Estimated model cost (0 for local models)")
+model_latency = _meter.create_histogram("gen_ai.client.operation.duration", unit="s", description="Seconds per model call")
+agent_runs = _meter.create_counter("faro.ai.agent.runs", unit="{run}", description="Agent runs by outcome")
+agent_cost = _meter.create_histogram("faro.ai.agent.cost", unit="USD", description="Estimated cost per agent run")
+
+
+def estimate_cost(input_tokens: int, output_tokens: int, input_price: float, output_price: float) -> float:
+    """cost = input * price_in / 1e6 + output * price_out / 1e6 (UC-141). / costo por consulta."""
+    return input_tokens * input_price / 1e6 + output_tokens * output_price / 1e6

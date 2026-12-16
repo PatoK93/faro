@@ -1,6 +1,186 @@
 {
   "components": {
     "schemas": {
+      "AgentBooking": {
+        "properties": {
+          "bookingId": {
+            "format": "uuid",
+            "title": "Bookingid",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookingId",
+          "status",
+          "start",
+          "end"
+        ],
+        "title": "AgentBooking",
+        "type": "object"
+      },
+      "AgentDecisionRequest": {
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "userId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Userid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approve",
+          "userId"
+        ],
+        "title": "AgentDecisionRequest",
+        "type": "object"
+      },
+      "AgentProposal": {
+        "description": "What the human is asked to approve: exactly this is what gets booked. / Lo que la persona aprueba: se reserva exactamente esto.",
+        "properties": {
+          "adjusted": {
+            "description": "True when the asked time was not free and the nearest free one is proposed / true si el horario pedido no estaba libre",
+            "title": "Adjusted",
+            "type": "boolean"
+          },
+          "attendees": {
+            "title": "Attendees",
+            "type": "integer"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "spaceId": {
+            "format": "uuid",
+            "title": "Spaceid",
+            "type": "string"
+          },
+          "spaceName": {
+            "title": "Spacename",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "timeZone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "spaceName",
+          "start",
+          "end",
+          "timeZone",
+          "attendees",
+          "adjusted"
+        ],
+        "title": "AgentProposal",
+        "type": "object"
+      },
+      "AgentResponse": {
+        "description": "completed: done (or nothing to do); awaitingApproval: paused until decision. handoff: not a booking request, ask the support assistant. / completed o awaitingApproval; handoff: no es una reserva.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "booking": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentBooking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "handoff": {
+            "default": false,
+            "title": "Handoff",
+            "type": "boolean"
+          },
+          "proposal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "awaitingApproval"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "threadId": {
+            "title": "Threadid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId",
+          "status",
+          "answer"
+        ],
+        "title": "AgentResponse",
+        "type": "object"
+      },
+      "AgentStartRequest": {
+        "description": "A booking request in natural language; the API sends the signed-in user's id, so the thread belongs to that user only. / Un pedido de reserva en lenguaje natural; el hilo es solo de ese usuario.",
+        "properties": {
+          "request": {
+            "maxLength": 4000,
+            "title": "Request",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Userid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "today",
+          "userId"
+        ],
+        "title": "AgentStartRequest",
+        "type": "object"
+      },
       "AskRequest": {
         "description": "The question, today's date (UTC) and the tenant's current policies; the API builds them from its own data. / La pregunta, la fecha de hoy y las políticas vigentes del tenant.",
         "properties": {
@@ -186,10 +366,243 @@
   "info": {
     "summary": "Support assistant: RAG over tenant policies with citations. / Asistente de soporte: RAG sobre políticas del tenant con citas.",
     "title": "Faro AI",
-    "version": "0.15.1"
+    "version": "0.15.2"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/tenants/{tenant_id}/agent/runs": {
+      "post": {
+        "operationId": "startAgent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Start a booking run: it ends or pauses until a person approves / Empezar una corrida de reserva: termina o espera la aprobación"
+      }
+    },
+    "/v1/tenants/{tenant_id}/agent/runs/{thread_id}/decision": {
+      "post": {
+        "operationId": "decideAgent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "title": "Thread Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The user's own bearer token, used for the run and never stored / El token del usuario, usado en la corrida y nunca guardado",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Approve or reject the proposal of a paused run / Aprobar o rechazar la propuesta de una corrida en pausa"
+      }
+    },
     "/v1/tenants/{tenant_id}/assistant/ask": {
       "post": {
         "operationId": "askAssistant",
