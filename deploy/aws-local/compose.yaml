@@ -1,0 +1,50 @@
+# Local AWS (step 16): Floci emulates SQS, IAM, Secrets Manager, ECS, ECR, RDS and more on http://localhost:4566. Free, no account, no cloud (premises 16 and 17, TD-35).
+# AWS local (paso 16): Floci emula SQS, IAM, Secrets Manager, ECS, ECR, RDS y más en http://localhost:4566. Gratis, sin cuenta, sin nube.
+#
+# Up / Levantar:       docker compose -f deploy/aws-local/compose.yaml up -d
+# Infra as code:       docker compose -f deploy/aws-local/compose.yaml run --rm terraform apply -auto-approve
+# Down and delete / Bajar y borrar:  docker compose -f deploy/aws-local/compose.yaml run --rm terraform destroy -auto-approve ; docker compose -f deploy/aws-local/compose.yaml down -v
+name: faro-aws
+services:
+  floci:
+    image: floci/floci:2.7.0
+    ports:
+      - "4566:4566"
+    environment:
+      # Docker Desktop cannot resolve *.localhost nor push to it over plain HTTP: path-style repository URIs (localhost:4566/<account>/<region>/<repo>) work. / Docker Desktop no resuelve *.localhost: URIs de repositorio con la ruta.
+      FLOCI_SERVICES_ECR_URI_STYLE: path
+    volumes:
+      # ECS tasks and RDS instances run as real containers started through the Docker socket. / Las tareas de ECS y las instancias RDS corren como contenedores reales.
+      - /var/run/docker.sock:/var/run/docker.sock
+    # The image has no shell tools for a healthcheck; Floci starts in well under a second (native binary). / La imagen no trae herramientas para un healthcheck; Floci arranca en menos de un segundo.
+  # Only for the ECS demo (profile ecs): the SQL Server that the Billing task connects to. EULA and password come from deploy/compose/.env (--env-file). / Solo para la demo de ECS: el SQL Server al que se conecta la tarea.
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: ["ecs"]
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:-N}
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:-unset}
+  terraform:
+    image: hashicorp/terraform:1.17.3
+    profiles: ["tools"]
+    working_dir: /infra
+    entrypoint: ["terraform"]
+    depends_on:
+      floci:
+        condition: service_started
+    environment:
+      TF_VAR_emulator_url: http://floci:4566
+      TF_IN_AUTOMATION: "1"
+      TF_PLUGIN_CACHE_DIR: /plugin-cache
+      TF_DATA_DIR: /tfdata
+      TF_CLI_ARGS_apply: "-state=/tfdata/aws-local.tfstate"
+      TF_CLI_ARGS_destroy: "-state=/tfdata/aws-local.tfstate"
+      TF_CLI_ARGS_plan: "-state=/tfdata/aws-local.tfstate"
+      TF_CLI_ARGS_output: "-state=/tfdata/aws-local.tfstate"
+    volumes:
+      - ../terraform:/infra:ro
+      - tfdata:/tfdata
+      - plugins:/plugin-cache
+volumes:
+  tfdata:
+  plugins:

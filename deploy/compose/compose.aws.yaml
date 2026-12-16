@@ -1,0 +1,61 @@
+# Same system with Amazon SQS (emulated by Floci) instead of Azure Service Bus: the messaging transport changes by configuration only (step 16, ADR-019).
+# El mismo sistema con Amazon SQS (emulado por Floci) en lugar de Azure Service Bus: el transporte cambia solo por configuración.
+#
+# Up / Levantar:   docker compose -f compose.yaml -f compose.aws.yaml up -d --build
+# Down / Bajar:    docker compose -f compose.yaml -f compose.aws.yaml down -v
+# Floci creates what Terraform (deploy/terraform) describes: the queues, their dead-letter queues and the IAM roles. No Azure emulator starts.
+# Terraform crea lo que describe deploy/terraform: las colas, sus colas de mensajes muertos y los roles IAM. No arranca el emulador de Azure.
+services:
+  floci:
+    image: floci/floci:2.7.0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+  infra:
+    image: hashicorp/terraform:1.17.3
+    depends_on:
+      - floci
+    working_dir: /infra
+    entrypoint: ["sh", "-c", "terraform init -input=false && terraform apply -auto-approve -input=false"]
+    environment:
+      TF_VAR_emulator_url: http://floci:4566
+      TF_VAR_enable_network: "false" # queues and IAM only: ECS and RDS are exercised in deploy/aws-local. / solo colas e IAM.
+      TF_IN_AUTOMATION: "1"
+      TF_PLUGIN_CACHE_DIR: /plugin-cache
+      TF_DATA_DIR: /tfdata
+      TF_CLI_ARGS_apply: "-state=/tfdata/compose.tfstate"
+    volumes:
+      - ../terraform:/infra:ro
+      - tfdata:/tfdata
+      - plugins:/plugin-cache
+  servicebus:
+    profiles: ["azure"]
+  api:
+    depends_on: !override
+      sql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai:
+        condition: service_healthy
+      infra:
+        condition: service_completed_successfully
+    environment:
+      Messaging__Transport: Sqs
+      Messaging__SqsServiceUrl: http://floci:4566
+      # Floci accepts any non-empty keys; real AWS would use the task role and these two lines would not exist. / Floci acepta cualquier clave no vacía; en AWS real iría el rol de la tarea.
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+  billing:
+    depends_on: !override
+      sql:
+        condition: service_healthy
+      infra:
+        condition: service_completed_successfully
+    environment:
+      Messaging__Transport: Sqs
+      Messaging__SqsServiceUrl: http://floci:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+volumes:
+  tfdata:
+  plugins:
