@@ -169,5 +169,5 @@ metadata: { name: keycloak }
 spec:
   type: NodePort
   selector: { app: keycloak }
-  ports: [{ name: http, port: 8080, targetPort: http, nodePort: {{ .Values.keycloak.nodePort }} }]
+  ports: [{ name: http, port: 8080, targetPort: http{{ if .Values.keycloak.nodePort }}, nodePort: {{ .Values.keycloak.nodePort }}{{ end }} }]
 {{- end }}

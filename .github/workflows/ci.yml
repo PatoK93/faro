@@ -241,8 +241,8 @@ jobs:
       - name: Helm lint and render per environment / Lint y render de Helm por entorno
         run: |
           for e in dev prod gitops; do
-            helm lint deploy/helm/faro -f deploy/helm/faro/env/$e.yaml --set secrets.existingSecret=x
-            helm template faro deploy/helm/faro -n faro -f deploy/helm/faro/env/$e.yaml --set secrets.existingSecret=x > /dev/null
+            helm lint deploy/helm/faro -f deploy/helm/faro/env/$e.yaml --set secrets.existingSecret=x --set deps.acceptEula=Y
+            helm template faro deploy/helm/faro -n faro -f deploy/helm/faro/env/$e.yaml --set secrets.existingSecret=x --set deps.acceptEula=Y > /dev/null
           done
       - name: Kustomize overlays build / Build de los overlays de Kustomize
         run: for o in dev prod; do kubectl kustomize deploy/gitops/platform/overlays/$o > /dev/null; done

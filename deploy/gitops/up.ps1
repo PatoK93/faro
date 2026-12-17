@@ -1,4 +1,4 @@
-<#
+﻿<#
 GitOps for Faro (step 22, UC-175): Argo CD in the existing delivery kind cluster (faro-delivery), tracking this repo's `main` branch.
 GitOps para Faro (paso 22): Argo CD en el clúster kind de entrega, siguiendo la rama `main` de este repo.
 
@@ -10,7 +10,7 @@ param([string]$Branch = 'main', [string]$ArgoVersion = 'v3.6.7')
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/../../tools/delivery/common.ps1"   # Import-ImageToKind, Test-Native
 $node = 'faro-delivery-control-plane'
-function K { $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & docker exec -i $node kubectl @args } finally { $ErrorActionPreference = $old }; if ($LASTEXITCODE -ne 0) { throw "kubectl $($args[0]) failed / falló" } }
+function K { $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { $input | & docker exec -i $node kubectl @args } finally { $ErrorActionPreference = $old }; if ($LASTEXITCODE -ne 0) { throw "kubectl $($args[0]) failed / falló" } }
 function New-Secret { -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ }) }
 
 # 1. Images: pulled by the host (the node cannot pull behind the antivirus) and loaded into the node. / Las imágenes las baja el host y se cargan al nodo.
