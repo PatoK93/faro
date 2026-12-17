@@ -5,7 +5,7 @@
 # Usage / Uso: tools/security/dast.sh [out-dir]   (WEB=http://localhost:4200 API=http://localhost:5080 override the targets)
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-OUT="${1:-zap-out}"; mkdir -p "$OUT"
+OUT="${1:-zap-out}"; mkdir -p "$OUT"; chmod a+rwx "$OUT"   # the ZAP container runs as another user and must write its reports here / el contenedor de ZAP corre con otro usuario y escribe acá los informes
 OUT_ABS="$(cd "$OUT" && pwd -W 2>/dev/null || pwd)"
 ZAP_IMAGE="ghcr.io/zaproxy/zaproxy:2.17.1"
 WEB="${WEB:-http://localhost:4200}"; API="${API:-http://localhost:5080}"
