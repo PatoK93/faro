@@ -12,6 +12,7 @@ Status: current
 | `faro-spec-code-sync` | Keep spec, code, tests and domain notes consistent per rule. / Mantener spec, código, tests y notas de dominio consistentes por regla. | 2026-12-05 |
 | `faro-stale-sweep` | Tag/archive stale docs and code at step close; update `docs/INDEX.md`. / Marcar o archivar lo viejo al cerrar un paso; actualizar `docs/INDEX.md`. | 2026-12-05 |
 | `faro-bootstrap` | Bring up the whole environment on a new account or PC. / Levantar todo el entorno en una cuenta o PC nueva. | 2026-12-06 |
+| `faro-client-case` | Simulated hard client + 4-point evaluation (step 18). / Cliente-IA difícil y evaluación de cuatro puntos. | 2026-12-16 |
 
 ## Candidates / Candidatos
 
