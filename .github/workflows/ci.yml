@@ -228,6 +228,38 @@ jobs:
           tf validate
       - name: Misconfiguration gate / Gate de malas configuraciones
         run: docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.69.3 config --severity HIGH,CRITICAL --exit-code 1 /repo/deploy/terraform
+      - name: Checkov policy gate / Gate de políticas de Checkov
+        # Step 22 (UC-179, NFR-90): any failed check stops the merge; the skips live next to each resource with their reason (#checkov:skip=ID:reason). Complements Trivy above.
+        run: docker run --rm -v "$PWD/deploy/terraform:/tf:ro" bridgecrew/checkov:3.4.15 -d /tf --framework terraform --compact --quiet
+
+  gitops:
+    # Step 22 (UC-175, UC-176, UC-181, NFR-89, NFR-90): what Argo CD will apply is checked before the merge: charts, Kustomize overlays and policy as code. Nothing is deployed here.
+    # Paso 22: lo que Argo CD va a aplicar se verifica antes del merge. Acá no se despliega nada.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Helm lint and render per environment / Lint y render de Helm por entorno
+        run: |
+          for e in dev prod gitops; do
+            helm lint deploy/helm/faro -f deploy/helm/faro/env/$e.yaml --set secrets.existingSecret=x --set deps.acceptEula=Y
+            helm template faro deploy/helm/faro -n faro -f deploy/helm/faro/env/$e.yaml --set secrets.existingSecret=x --set deps.acceptEula=Y > /dev/null
+          done
+      - name: Kustomize overlays build / Build de los overlays de Kustomize
+        run: for o in dev prod; do kubectl kustomize deploy/gitops/platform/overlays/$o > /dev/null; done
+      - name: Argo CD Applications point at real paths / Las Applications apuntan a rutas reales
+        run: |
+          for p in $(grep -h "path:" deploy/gitops/apps/*.yaml | awk '{print $2}'); do test -d "$p" || { echo "missing path $p"; exit 1; }; done
+          test -f deploy/helm/faro/env/gitops.yaml
+      - name: Cost per tenant report is current / El informe de costo por tenant está al día
+        run: |
+          node --test "tools/finops/*.test.js"
+          node tools/finops/cost-per-tenant.js | diff --strip-trailing-cr - docs/ops/costs-per-tenant.md
+      - name: Policy as code (OPA, conftest) / Políticas como código
+        run: |
+          docker run --rm -v "$PWD/deploy/policy:/policy:ro" openpolicyagent/conftest:v0.68.0 verify --policy /policy
+          helm template faro deploy/helm/faro -n faro -f deploy/helm/faro/env/gitops.yaml --set ai.enabled=true --set secrets.existingSecret=x > "$RUNNER_TEMP/render.yaml"
+          docker run --rm -v "$PWD/deploy/policy:/policy:ro" -v "$RUNNER_TEMP/render.yaml:/m.yaml:ro" openpolicyagent/conftest:v0.68.0 test --policy /policy --all-namespaces /m.yaml
+
 
   delivery:
     # Step 13 (UC-100, UC-106, NFR-48): the pipelines themselves are checked as code. Nothing is deployed here; deploying is cd.yml.

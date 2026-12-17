@@ -13,6 +13,7 @@ Each tenant is an operating company (for example the fictional "Nido Cowork") wi
 |---|---|---|
 | v0.15.2 (steps 15, 15B, 15C) | Support assistant with RAG and citations, pgvector, Python service `faro-ai`, booking agent with human approval (LangGraph), MCP server in the API, tracing and cost per run / Asistente con RAG, servicio Python, agente con aprobación humana, MCP, trazas y costo | 40 labeled eval cases, 95% in the last real run, judge validated against human labels; a worse prompt breaks the build ([docs/ai.md](docs/ai.md), [ADR-016](docs/adr/ADR-016-ai-assistant.md) to [ADR-018](docs/adr/ADR-018-agent-evals-mcp.md)) |
 | v0.16 (step 16) | Second AI provider (Amazon Bedrock) behind the same interface, run locally / Segundo proveedor de IA detrás de la misma interfaz | [ADR-019](docs/adr/ADR-019-aws-local-sqs-terraform-bedrock.md), [docs/azure-vs-aws.md](docs/azure-vs-aws.md) |
+| v0.22 (step 22) | DevOps and platform: Argo CD, Kustomize, error budget, runbooks, cost per tenant, Checkov and OPA / DevOps y plataforma | [ADR-020](docs/adr/ADR-020-gitops-platform.md), [docs/ops](docs/ops/README.md) |
 | Step 17 (docs) | AI assistant design for 1,000 concurrent customers, with monthly cost and degradation plan / Diseño del asistente para 1.000 clientes simultáneos | [docs/system-design-ai.md](docs/system-design-ai.md) |
 | Step 18 (docs + lab) | Client cases and a CSV/SFTP bridge with RAG over client documents / Casos de cliente y puente CSV/SFTP con RAG | [docs/client-cases/](docs/client-cases/README.md) |
 

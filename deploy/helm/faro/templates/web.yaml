@@ -72,5 +72,5 @@ spec:
   # NodePort so kind can publish it on localhost:4200 (deploy/kind/kind-config.yaml). / NodePort para que kind lo publique en localhost:4200.
   type: NodePort
   selector: { app: web }
-  ports: [{ name: http, port: 8080, targetPort: http, nodePort: {{ .Values.web.nodePort }} }]
+  ports: [{ name: http, port: 8080, targetPort: http{{ if .Values.web.nodePort }}, nodePort: {{ .Values.web.nodePort }}{{ end }} }]
 {{- end }}

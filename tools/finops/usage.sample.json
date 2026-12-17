@@ -1,0 +1,7 @@
+{
+  "note": "SYNTHETIC usage for the two seed tenants (docs/domain-notes, seed: Nido 40 spaces and Brujula 15), scaled to a month. Replace with real measurements when they exist (TD-53).",
+  "tenants": [
+    { "id": "nido-cowork", "name": "Nido Cowork", "plan": "ARS", "members": 140, "requests": 420000, "bookings": 9800, "payments": 6100, "storageGb": 1.8, "aiTokens": 0, "monthlyRevenueUsd": 5200 },
+    { "id": "brujula-hub", "name": "Brujula Hub", "plan": "USD", "members": 60, "requests": 130000, "bookings": 2900, "payments": 2100, "storageGb": 0.6, "aiTokens": 0, "monthlyRevenueUsd": 3100 }
+  ]
+}

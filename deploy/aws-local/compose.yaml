@@ -37,12 +37,11 @@ services:
       TF_IN_AUTOMATION: "1"
       TF_PLUGIN_CACHE_DIR: /plugin-cache
       TF_DATA_DIR: /tfdata
-      TF_CLI_ARGS_apply: "-state=/tfdata/aws-local.tfstate"
-      TF_CLI_ARGS_destroy: "-state=/tfdata/aws-local.tfstate"
-      TF_CLI_ARGS_plan: "-state=/tfdata/aws-local.tfstate"
-      TF_CLI_ARGS_output: "-state=/tfdata/aws-local.tfstate"
+      # State lives in a bucket (step 22): S3 on Floci with a lock file, not a local file. / El estado vive en un bucket (paso 22).
+      TF_CLI_ARGS_init: "-backend-config=/backend.hcl"
     volumes:
       - ../terraform:/infra:ro
+      - ./backend.local.hcl:/backend.hcl:ro
       - tfdata:/tfdata
       - plugins:/plugin-cache
 volumes:

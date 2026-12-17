@@ -3,6 +3,7 @@ const fs = require('fs');
 const BK = 'service_name="faro-api",http_route=~".*/bookings/?"';
 const ERR = (w) => `(sum(rate(http_server_request_duration_seconds_count{${BK},http_response_status_code=~"5.."}[${w}])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{${BK}}[${w}]))`;
 const P95 = (w) => `histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{${BK},http_request_method="POST"}[${w}])))`;
+const RUNBOOK = { 'faro-slo1-fast-burn': 'slo-1-fast-burn', 'faro-slo1-slow-burn': 'slo-1-slow-burn', 'faro-slo2-latency': 'slo-2-latency' }; // step 22, UC-178: one runbook per alert / un runbook por alerta
 const rule = (uid, title, short, long, exprShort, exprLong, math, forM, labels, summary) => `      - uid: ${uid}
         title: ${title}
         condition: C
@@ -24,7 +25,7 @@ const rule = (uid, title, short, long, exprShort, exprLong, math, forM, labels, 
         labels: ${labels}
         annotations:
           summary: '${summary}'
-          runbook: docs/observability.md#alerts-and-the-postmortem-flow
+          runbook: docs/ops/runbooks.md#${RUNBOOK[uid]}
 `;
 const out = `# SLO alerts as code (UC-114). Multi-window burn rate: both windows must burn, so a short blip does not page and a long-gone problem stops paging.
 # Alertas de SLO como código (UC-114). Burn-rate en dos ventanas: deben quemar las dos, así un pico corto no avisa y un problema ya resuelto deja de avisar.

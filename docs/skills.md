@@ -17,6 +17,7 @@ Status: current
 ## Step 21 / Paso 21
 
 - `faro-security-scan`: ZAP, the 17 attack checks and the CSP proof on a local copy / ZAP, las 17 pruebas de ataque y la prueba de CSP sobre una copia local.
+- `faro-ops-checks`: step 22 platform checks (Helm, Kustomize, OPA, Checkov, costs, remote state and drift) / controles de plataforma del paso 22.
 
 ## Candidates / Candidatos
 

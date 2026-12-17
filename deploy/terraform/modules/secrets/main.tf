@@ -18,6 +18,8 @@ locals {
 }
 
 resource "aws_secretsmanager_secret" "this" {
+  #checkov:skip=CKV_AWS_149:encrypted with the AWS-managed key; a customer-managed KMS key costs USD 1 per month (premise 16)
+  #checkov:skip=CKV2_AWS_57:rotation needs a Lambda; the lab secrets are throwaway
   for_each                = { for k, v in local.values : k => v if nonsensitive(v != "") }
   name                    = "${var.name}/billing/${lower(replace(each.key, "__", "-"))}"
   recovery_window_in_days = 0 # a lab secret: delete at once on destroy. / secreto de laboratorio: se borra al destruir.

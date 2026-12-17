@@ -1,0 +1,9 @@
+# A container without limits gets these, so nothing runs unbounded (also checked as policy, UC-181). / Un contenedor sin límites recibe estos.
+apiVersion: v1
+kind: LimitRange
+metadata: { name: faro-defaults }
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 10m, memory: 32Mi }
+      default: { memory: 512Mi }

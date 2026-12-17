@@ -19,6 +19,7 @@ variable "environment" {
 }
 
 resource "aws_ecr_repository" "billing" {
+  #checkov:skip=CKV_AWS_136:AES-256 default encryption; a KMS key costs money (premise 16)
   name                 = "${var.name}-billing"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = true # a lab repository: destroy removes the images. / repositorio de laboratorio.
@@ -28,11 +29,14 @@ resource "aws_ecr_repository" "billing" {
 }
 
 resource "aws_cloudwatch_log_group" "billing" {
+  #checkov:skip=CKV_AWS_158:no KMS key (cost, premise 16)
+  #checkov:skip=CKV_AWS_338:3 days of retention on purpose: lab logs; a real environment keeps 1 year
   name              = "/faro/${var.name}/billing"
   retention_in_days = 3
 }
 
 resource "aws_ecs_cluster" "this" {
+  #checkov:skip=CKV_AWS_65:container insights bill as custom metrics (premise 16)
   name = var.name
 }
 
@@ -68,6 +72,7 @@ resource "aws_ecs_task_definition" "billing" {
 }
 
 resource "aws_ecs_service" "billing" {
+  #checkov:skip=CKV_AWS_333:public IP because there is no NAT Gateway (TD-36)
   name            = "billing"
   cluster         = aws_ecs_cluster.this.id
   task_definition = aws_ecs_task_definition.billing.arn

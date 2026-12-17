@@ -37,5 +37,10 @@ const panels = [
   panel('timeseries', 'Model tokens / min by direction', 6, 42, 6, 7, [q('sum by (direction) (rate(gen_ai_client_token_usage_total[5m])) * 60', '{{direction}}')]),
   panel('timeseries', 'Model call latency p95 by step', 12, 42, 6, 7, [q('histogram_quantile(0.95, sum by (le, node) (rate(gen_ai_client_operation_duration_seconds_bucket[5m])))', '{{node}}')], { fieldConfig: { defaults: { unit: 's' }, overrides: [] } }),
   panel('stat', 'Estimated cost per agent run (USD, 1h)', 18, 42, 6, 7, [q('sum(increase(faro_ai_agent_cost_USD_sum[1h])) / clamp_min(sum(increase(faro_ai_agent_cost_USD_count[1h])), 1)')], { fieldConfig: { defaults: { unit: 'currencyUSD', decimals: 6 }, overrides: [] } }),
+  // Error budget over the 30-day SLO window (step 22, UC-177): how much of the 0.5% is left and how long it lasts at the current rate. / Presupuesto de error en la ventana de 30 días (paso 22).
+  row('Error budget · SLO-1, 30 days', 49),
+  panel('stat', 'Error budget remaining (30d)', 0, 50, 6, 6, [q(`1 - ${ERR('30d')} / 0.005`)], { fieldConfig: { defaults: { unit: 'percentunit', decimals: 1, min: 0, max: 1, thresholds: { mode: 'absolute', steps: [{ color: 'red', value: null }, { color: 'orange', value: 0.25 }, { color: 'green', value: 0.5 }] } }, overrides: [] } }),
+  panel('stat', 'Hours until the budget is gone at the 1h burn rate', 6, 50, 6, 6, [q(`720 * clamp_min(1 - ${ERR('30d')} / 0.005, 0) / clamp_min(${ERR('1h')} / 0.005, 0.001)`)], { fieldConfig: { defaults: { unit: 'h', decimals: 1, thresholds: { mode: 'absolute', steps: [{ color: 'red', value: null }, { color: 'orange', value: 24 }, { color: 'green', value: 168 }] } }, overrides: [] } }),
+  panel('timeseries', 'Budget spent (1 = all of it)', 12, 50, 12, 6, [q(`${ERR('30d')} / 0.005`, 'spent, 30d window')], { fieldConfig: { defaults: { unit: 'percentunit', min: 0 }, overrides: [] } }),
 ];
 fs.writeFileSync('grafana/dashboards/faro.json', JSON.stringify({ uid: 'faro-overview', title: 'Faro · overview and SLOs', tags: ['faro'], timezone: 'browser', schemaVersion: 39, version: 1, refresh: '10s', time: { from: 'now-30m', to: 'now' }, panels }, null, 2));
