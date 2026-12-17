@@ -12,7 +12,7 @@ Status: current
 | Compose (Web 4200, API 5080, Billing 5090, faro-ai 5100, Keycloak 8180) | `cd deploy/compose; cp .env.example .env` (fill it, `ACCEPT_EULA=Y` after reading the EULAs) then `docker compose up -d --build`; delete: `docker compose down -v` |
 | kind + Helm | `docker compose -f deploy/compose/compose.yaml build`, then `deploy/kind/up.ps1 -AcceptEula`; delete: `deploy/kind/down.ps1` |
 | End-to-end against containers / Punta a punta contra contenedores | `cd src/Faro.Web; $env:FARO_E2E_CONTAINERS=1; npm run e2e:node24` on a FRESH stack (the tests share state; a second run on the same data fails on taken slots). Raise the limit first: `RATE_LIMIT_PERMIT=100000` (compose) or `-RateLimit 100000` (kind). |
-| Load / Carga | `docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=20 -e DURATION=60s grafana/k6 run - < tools/k6/load.js` |
+| Load / Carga | `docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=20 -e DURATION=60s grafana/k6 run - < perf/load.js` |
 
 **EN:** SQL Server, Redis, Keycloak and the emulator use `emptyDir` in kind: deleting the SQL pod wipes every database. After that restart in this order: `redis`, `servicebus`, then `api` and `billing` (`kubectl -n faro rollout restart deploy/...`), or the emulator and the API keep stale state.
 **ES:** SQL Server, Redis, Keycloak y el emulador usan `emptyDir` en kind: borrar el pod de SQL borra todas las bases. Después reiniciar en este orden: `redis`, `servicebus`, luego `api` y `billing`.
@@ -33,7 +33,7 @@ Status: current
 
 ## 3. What each number is based on / En qué se basa cada número (UC-84)
 
-Load: `tools/k6/load.js`, 20 virtual users, `spaces` + `plans` through Traefik, about 1.700 req/s (read endpoints with a token). / Carga: 20 usuarios virtuales, unos 1.700 req/s.
+Load: `perf/load.js`, 20 virtual users, `spaces` + `plans` through Traefik, about 1.700 req/s (read endpoints with a token). / Carga: 20 usuarios virtuales, unos 1.700 req/s.
 
 | Measurement / Medición | Value / Valor | Decision / Decisión |
 |---|---|---|
@@ -123,8 +123,8 @@ Exit code 137 = 128 + 9 (SIGKILL). 143 = 128 + 15 (SIGTERM: the kubelet stopped 
 
 ## 7. Observability / Observabilidad (step 14, UC-113 to UC-116)
 
-**EN:** Grafana http://localhost:3000 (admin / admin) after `docker compose up -d`. From an alert to the cause: see "Alerts and the postmortem flow" in [observability.md](observability.md#alerts-and-the-postmortem-flow). The provoked failure and its fix are in [postmortems/2026-12-14-missing-member-index.md](postmortems/2026-12-14-missing-member-index.md); to repeat it: `tools/sql/fault-missing-index.sql`, run `tools/k6/booking.js`, then `tools/sql/fault-restore.sql` and `tools/sql/fault-cleanup.sql`.
-**ES:** Grafana en http://localhost:3000 (admin / admin) tras `docker compose up -d`. De la alerta a la causa: ver «Alerts and the postmortem flow» en observability.md. La falla provocada y su arreglo están en el postmortem; para repetirla: los scripts `tools/sql/fault-*.sql` y `tools/k6/booking.js`.
+**EN:** Grafana http://localhost:3000 (admin / admin) after `docker compose up -d`. From an alert to the cause: see "Alerts and the postmortem flow" in [observability.md](observability.md#alerts-and-the-postmortem-flow). The provoked failure and its fix are in [postmortems/2026-12-14-missing-member-index.md](postmortems/2026-12-14-missing-member-index.md); to repeat it: `tools/sql/fault-missing-index.sql`, run `perf/booking.js`, then `tools/sql/fault-restore.sql` and `tools/sql/fault-cleanup.sql`.
+**ES:** Grafana en http://localhost:3000 (admin / admin) tras `docker compose up -d`. De la alerta a la causa: ver «Alerts and the postmortem flow» en observability.md. La falla provocada y su arreglo están en el postmortem; para repetirla: los scripts `tools/sql/fault-*.sql` y `perf/booking.js`.
 
 ## 8. AWS locally / AWS en local (step 16, UC-143 to UC-149)
 

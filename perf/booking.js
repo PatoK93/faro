@@ -1,6 +1,6 @@
 // Booking load (UC-115): create and confirm bookings so the saga (API, outbox, Service Bus, Billing, SQL) shows up in traces and metrics, and read p95/p99 against SLO-2.
 // Carga de reservas (UC-115): crea y confirma reservas para que la saga aparezca en trazas y métricas, y leer p95/p99 contra SLO-2.
-// Run / Correr:  docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=10 -e DURATION=60s grafana/k6 run - < tools/k6/booking.js
+// Run / Correr:  docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=10 -e DURATION=60s grafana/k6 run - < perf/booking.js
 import http from 'k6/http';
 import encoding from 'k6/encoding';
 import { check } from 'k6';
@@ -18,7 +18,7 @@ export const options = {
     bookings: { executor: 'constant-vus', vus: Number(__ENV.VUS || 10), duration: __ENV.DURATION || '60s' },
   },
   thresholds: {
-    http_req_failed: ['rate<0.005'], // SLO-1: 99.5% without 5xx
+    http_req_failed: [{ threshold: 'rate<0.005', abortOnFail: true, delayAbortEval: '10s' }], // SLO-1: 99.5% without 5xx
     'http_req_duration{name:create_booking}': ['p(95)<300', 'p(99)<1000'], // SLO-2
   },
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],

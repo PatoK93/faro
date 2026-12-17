@@ -495,3 +495,7 @@ secrets.json
 /src/Faro.Web/.angular/
 /src/Faro.Web/test-results/
 /src/Faro.Web/playwright-report/
+/src/Faro.Web/dotnet-traces/
+
+# Step 20: the .NET E2E project is named Faro.E2E, which "*.e2e" (VS template) would ignore.
+!/tests/Faro.E2E/
