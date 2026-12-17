@@ -24,11 +24,17 @@ resource "aws_security_group" "db" {
     from_port       = var.engine == "postgres" ? 5432 : 1433
     to_port         = var.engine == "postgres" ? 5432 : 1433
     protocol        = "tcp"
+    description     = "Database port from the Billing tasks only"
     security_groups = [var.allowed_sg_id]
   }
 }
 
 resource "aws_db_instance" "this" {
+  #checkov:skip=CKV_AWS_118:enhanced monitoring bills per metric; lab database
+  #checkov:skip=CKV_AWS_157:Multi-AZ doubles the cost (premise 16); a real environment sets it
+  #checkov:skip=CKV_AWS_353:performance insights: extra cost and not on every engine class
+  #checkov:skip=CKV_AWS_293:deletion protection would block the destroy that every test ends with (premise 16)
+  #checkov:skip=CKV_AWS_129:log exports differ by engine and the emulator does not support them
   identifier                  = "${var.name}-billing"
   engine                      = var.engine
   engine_version              = var.engine_version
@@ -43,6 +49,8 @@ resource "aws_db_instance" "this" {
   skip_final_snapshot         = true # a lab database: nothing to keep. / base de laboratorio: nada que conservar.
   deletion_protection         = false
   multi_az                    = false
+  auto_minor_version_upgrade  = true
+  copy_tags_to_snapshot       = true
 }
 
 output "address" { value = aws_db_instance.this.address }

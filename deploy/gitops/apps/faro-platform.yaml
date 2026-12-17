@@ -1,0 +1,19 @@
+# Platform guardrails by Kustomize (UC-176): quota and default limits for the namespace, one overlay per environment. Same Git flow as the app.
+# Guardas de plataforma con Kustomize (UC-176): cuota y límites por defecto del namespace, un overlay por entorno.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: faro-gitops-platform
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/PatoK93/faro.git
+    targetRevision: main
+    path: deploy/gitops/platform/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: faro-gitops
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

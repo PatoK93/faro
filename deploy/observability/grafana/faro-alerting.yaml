@@ -29,7 +29,7 @@ groups:
         labels: { severity: page, slo: availability }
         annotations:
           summary: 'Bookings API is spending the 0.5% error budget 14x too fast (5xx)'
-          runbook: docs/observability.md#alerts-and-the-postmortem-flow
+          runbook: docs/ops/runbooks.md#slo-1-fast-burn
       - uid: faro-slo1-slow-burn
         title: SLO-1 slow burn (30m and 6h above 6x)
         condition: C
@@ -51,7 +51,7 @@ groups:
         labels: { severity: ticket, slo: availability }
         annotations:
           summary: 'Bookings API is spending the error budget 6x too fast (5xx)'
-          runbook: docs/observability.md#alerts-and-the-postmortem-flow
+          runbook: docs/ops/runbooks.md#slo-1-slow-burn
       - uid: faro-slo2-latency
         title: SLO-2 p95 create booking above 300 ms (5m and 1h)
         condition: C
@@ -73,4 +73,4 @@ groups:
         labels: { severity: page, slo: latency }
         annotations:
           summary: 'p95 of POST bookings is above 300 ms in both windows'
-          runbook: docs/observability.md#alerts-and-the-postmortem-flow
+          runbook: docs/ops/runbooks.md#slo-2-latency

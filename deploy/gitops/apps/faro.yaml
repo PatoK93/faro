@@ -1,0 +1,23 @@
+# Argo CD Application for Faro (step 22, UC-175). Git is the source of truth: a merge to the tracked branch reaches the cluster with no manual step; a manual edit is reverted (self-heal).
+# Application de Argo CD para Faro (paso 22, UC-175). Git es la fuente de verdad: un merge a la rama llega al clúster solo; una edición manual se revierte.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: faro-gitops
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/PatoK93/faro.git
+    targetRevision: main
+    path: deploy/helm/faro
+    helm:
+      valueFiles: [env/gitops.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: faro-gitops
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]
+    retry: { limit: 3, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }

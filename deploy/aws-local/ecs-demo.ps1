@@ -29,6 +29,8 @@ if ($LASTEXITCODE -ne 0) { docker build -f (Join-Path $root 'deploy\docker\Billi
 
 try {
     docker compose --env-file $envFile --profile ecs -f $compose up -d floci sql; Assert-Ok 'compose up'
+    # The state lives in a bucket since step 22: create it first. / El estado vive en un bucket desde el paso 22: crearlo antes.
+    Start-Sleep -Seconds 3; Invoke-Aws s3api create-bucket --bucket faro-tfstate | Out-Null; Assert-Ok 'create state bucket'
     Invoke-Tf init -input=false; Assert-Ok 'terraform init'
     # postgres only because Floci cannot run SQL Server (TD-37); Billing talks to the SQL Server container, not to this RDS. / postgres solo porque Floci no corre SQL Server.
     Invoke-Tf apply -auto-approve -input=false -var db_engine=postgres -var db_engine_version=16; Assert-Ok 'terraform apply'

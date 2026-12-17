@@ -6,6 +6,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sql
+  annotations:
+    faro.policy/allow-root: "local-only dependency: a managed service replaces it in a real cluster (step 12)"
   labels: {{- include "faro.labels" . | nindent 4 }}
 spec:
   replicas: 1
@@ -37,6 +39,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: pgvector
+  annotations:
+    faro.policy/allow-root: "local-only dependency: a managed service replaces it in a real cluster (step 12)"
   labels: {{- include "faro.labels" . | nindent 4 }}
 spec:
   replicas: 1
@@ -66,6 +70,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: redis
+  annotations:
+    faro.policy/allow-root: "local-only dependency: a managed service replaces it in a real cluster (step 12)"
   labels: {{- include "faro.labels" . | nindent 4 }}
 spec:
   replicas: 1
@@ -90,6 +96,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: servicebus
+  annotations:
+    faro.policy/allow-root: "local-only dependency: a managed service replaces it in a real cluster (step 12)"
+    faro.policy/allow-latest: "the emulator publishes only the latest tag; local-only"
   labels: {{- include "faro.labels" . | nindent 4 }}
 spec:
   replicas: 1
@@ -102,6 +111,7 @@ spec:
         - name: wait-sql
           image: busybox:stable
           command: ["sh", "-c", "until nc -z sql 1433; do sleep 2; done"]
+          resources: { requests: { cpu: 5m, memory: 8Mi }, limits: { memory: 32Mi } }  # found by the policy check (UC-181) / lo encontró la política
       containers:
         - name: servicebus
           image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
@@ -126,6 +136,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: keycloak
+  annotations:
+    faro.policy/allow-root: "local-only dependency: a managed service replaces it in a real cluster (step 12)"
   labels: {{- include "faro.labels" . | nindent 4 }}
 spec:
   replicas: 1

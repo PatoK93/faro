@@ -1,0 +1,6 @@
+# Upper bound for the whole namespace; overlays change the numbers. / Tope para todo el namespace; los overlays cambian los números.
+apiVersion: v1
+kind: ResourceQuota
+metadata: { name: faro-quota }
+spec:
+  hard: { requests.cpu: "2", requests.memory: 6Gi, limits.memory: 10Gi, pods: "30" }

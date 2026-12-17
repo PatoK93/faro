@@ -46,6 +46,8 @@ docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.doc
 
 ## Alerts and the postmortem flow / Alertas y flujo de postmortem
 
+**EN (step 22):** one runbook per alert, budget policy, on-call and a game-day post-mortem are in [docs/ops](ops/README.md); the dashboard has an "Error budget" row. **ES:** runbooks, política y guardia en `docs/ops`.
+
 1. **Alert fires** (Grafana → Alerting) → open the dashboard: which SLO, which route, since when.
 2. **Slowest traces** panel (TraceQL `{ resource.service.name = "faro-api" && duration > 300ms }`) → open one.
 3. **Find the span** that takes the time: in the postmortem it was a `SELECT [bookings].[Bookings]` SQL span; its `db.query.text` is the query.

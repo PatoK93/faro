@@ -1,0 +1,16 @@
+{
+  "currency": "USD",
+  "month": "2026-11",
+  "source": "docs/costs.md (Azure estimate, midpoint of each range; NOT deployed, premise 17)",
+  "pools": [
+    { "name": "API compute (Container Apps)", "monthly": 12.5, "key": "requests", "kind": "variable" },
+    { "name": "Redis (Container Apps)", "monthly": 12.5, "key": "requests", "kind": "variable" },
+    { "name": "Billing compute (scales to zero)", "monthly": 0.5, "key": "payments", "kind": "variable" },
+    { "name": "Container Registry", "monthly": 5, "key": "even", "kind": "fixed" },
+    { "name": "Free grants (Container Apps)", "monthly": -3.5, "key": "even", "kind": "fixed" },
+    { "name": "Azure SQL (free offer)", "monthly": 0, "key": "storageGb", "kind": "variable" },
+    { "name": "Service Bus, Key Vault, Log Analytics", "monthly": 0.01, "key": "bookings", "kind": "variable" },
+    { "name": "Support assistant (model tokens)", "monthly": 0, "key": "aiTokens", "kind": "direct" }
+  ],
+  "expectedTotalRange": [15, 39]
+}
