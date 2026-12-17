@@ -14,6 +14,10 @@ Status: current
 | `faro-bootstrap` | Bring up the whole environment on a new account or PC. / Levantar todo el entorno en una cuenta o PC nueva. | 2026-12-06 |
 | `faro-client-case` | Simulated hard client + 4-point evaluation (step 18). / Cliente-IA difícil y evaluación de cuatro puntos. | 2026-12-16 |
 
+## Step 21 / Paso 21
+
+- `faro-security-scan`: ZAP, the 17 attack checks and the CSP proof on a local copy / ZAP, las 17 pruebas de ataque y la prueba de CSP sobre una copia local.
+
 ## Candidates / Candidatos
 
 - Add a new business rule end to end (code + test + note) / Agregar una regla de negocio de punta a punta (código + test + nota).

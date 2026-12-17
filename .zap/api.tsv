@@ -1,0 +1,1 @@
+# ZAP API scan rules (UC-168, NFR-85): any alert not listed here fails the pipeline. / Toda alerta que no figure acá frena el pipeline.

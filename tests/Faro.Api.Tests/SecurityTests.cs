@@ -335,6 +335,15 @@ public sealed partial class SecurityTests : IDisposable
         response.Headers.Contains("Server").ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task Public_openapi_document_also_carries_the_cross_origin_resource_policy()
+    {
+        using var response = await _factory.CreateClient().GetAsync(new Uri("/openapi/v1.json", UriKind.Relative));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Headers.GetValues("Cross-Origin-Resource-Policy").ShouldContain("same-origin");
+    }
+
     // ---- UC-76: credential between services / credencial entre servicios ----
 
     [Fact]

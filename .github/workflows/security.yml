@@ -68,3 +68,64 @@ jobs:
         with:
           fetch-depth: 0
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --verbose --config /repo/.gitleaks.toml
+
+  dast:
+    # Step 21 (UC-168, NFR-85, NFR-88): OWASP ZAP attacks the running system (front baseline and API scan from OpenAPI) and the manual attack checks run too.
+    # An alert not accepted in .zap/*.tsv, or a failed check, stops the merge. Local, free, no cloud account.
+    # Paso 21: ZAP ataca el sistema en marcha y corren las pruebas de ataque manuales. Una alerta no aceptada en .zap/*.tsv, o una prueba que falla, frena el merge.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Whole system in containers with random per-run secrets / Todo el sistema en contenedores con secretos aleatorios por corrida
+        # The EULAs of SQL Server and the Service Bus emulator were accepted by the project owner (2026-12-10). / El dueño del proyecto aceptó los EULA (2026-12-10).
+        working-directory: deploy/compose
+        run: |
+          {
+            echo "SQL_PASSWORD=Aa1-$(openssl rand -hex 16)"
+            echo "KC_ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "SERVICE_KEY=$(openssl rand -hex 32)"
+            echo "ACCEPT_EULA=Y"
+          } > .env
+          docker compose up -d --build api web
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5080/health/ready >/dev/null && curl -sf http://localhost:4200/healthz >/dev/null && exit 0
+            sleep 5
+          done
+          docker compose logs --tail=50; exit 1
+      - name: ZAP baseline and API scan / Baseline y escaneo de API de ZAP
+        run: tools/security/dast.sh zap-out
+      - name: Manual attack checks (tenant isolation, forged tokens, injection, limits) / Pruebas de ataque manuales
+        run: node tools/security/pentest.mjs
+      - name: Front headers and CSP in a real browser against the nginx image / Cabeceras y CSP del front en un navegador real contra la imagen con nginx
+        working-directory: src/Faro.Web
+        env:
+          FARO_E2E_NGINX: "1"
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          npx playwright test -c playwright.nginx.config.ts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: zap-reports
+          path: zap-out
+      - name: Down / Bajar
+        if: always()
+        working-directory: deploy/compose
+        run: docker compose down -v
+
+  sbom:
+    # Software bill of materials of the source tree (CycloneDX), kept as a build artifact. The release images get theirs in cd.yml (UC-169).
+    # Lista de materiales de software del código (CycloneDX), guardada como artefacto. Las imágenes del release tienen la suya en cd.yml.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate the SBOM / Generar el SBOM
+        run: docker run --rm -v "$PWD:/src" anchore/syft:v1.58.0 dir:/src --exclude "./private" --exclude "./**/node_modules" -o cyclonedx-json=/src/faro-sbom.cdx.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: faro-sbom.cdx.json

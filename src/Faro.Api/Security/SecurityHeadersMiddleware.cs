@@ -16,12 +16,13 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next)
             var headers = context.Response.Headers;
             headers.XContentTypeOptions = "nosniff";
             headers["Referrer-Policy"] = "no-referrer";
+            // On every path, the public OpenAPI document included (ZAP API scan, step 21). / En toda ruta, también el documento OpenAPI público (escaneo ZAP, paso 21).
+            headers["Cross-Origin-Resource-Policy"] = "same-origin";
             if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
             {
                 headers.CacheControl = "no-store";
                 headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
                 headers.XFrameOptions = "DENY";
-                headers["Cross-Origin-Resource-Policy"] = "same-origin"; // no-cors embeds from other origins are blocked; the front uses CORS, which this does not affect (ZAP finding) / los embebidos no-cors de otros orígenes se bloquean; el front usa CORS, que esto no afecta (hallazgo de ZAP)
             }
 
             headers.Remove("Server");
