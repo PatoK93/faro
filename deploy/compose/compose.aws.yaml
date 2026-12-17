@@ -15,7 +15,8 @@ services:
     depends_on:
       - floci
     working_dir: /infra
-    entrypoint: ["sh", "-c", "terraform init -input=false && terraform apply -auto-approve -input=false"]
+    # Since step 22 versions.tf declares a remote (S3) backend: this throwaway stack overrides it with a local one on a copy. / Desde el paso 22 versions.tf declara un backend remoto: esta pila descartable lo reemplaza por uno local en una copia.
+    entrypoint: ["sh", "-c", "cp -r /infra /work && cd /work && printf 'terraform {\\n  backend \"local\" {}\\n}\\n' > backend_override.tf && terraform init -input=false && terraform apply -auto-approve -input=false"]
     environment:
       TF_VAR_emulator_url: http://floci:4566
       TF_VAR_enable_network: "false" # queues and IAM only: ECS and RDS are exercised in deploy/aws-local. / solo colas e IAM.
