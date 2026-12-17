@@ -252,7 +252,7 @@ jobs:
           test -f deploy/helm/faro/env/gitops.yaml
       - name: Cost per tenant report is current / El informe de costo por tenant está al día
         run: |
-          node --test tools/finops/
+          node --test "tools/finops/*.test.js"
           node tools/finops/cost-per-tenant.js | diff --strip-trailing-cr - docs/ops/costs-per-tenant.md
       - name: Policy as code (OPA, conftest) / Políticas como código
         run: |
