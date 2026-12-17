@@ -89,9 +89,9 @@ jobs:
             echo "SERVICE_KEY=$(openssl rand -hex 32)"
             echo "ACCEPT_EULA=Y"
           } > .env
-          docker compose up -d --build api web
+          docker compose up -d --build api web keycloak
           for i in $(seq 1 60); do
-            curl -sf http://localhost:5080/health/ready >/dev/null && curl -sf http://localhost:4200/healthz >/dev/null && exit 0
+            curl -sf http://localhost:5080/health/ready >/dev/null && curl -sf http://localhost:4200/healthz >/dev/null && curl -sf http://localhost:8180/realms/faro/.well-known/openid-configuration >/dev/null && exit 0
             sleep 5
           done
           docker compose logs --tail=50; exit 1
