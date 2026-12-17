@@ -21,8 +21,8 @@ Status: current
 
 | Risk | Decision | Next |
 |---|---|---|
-| CSP `connect-src` allows any https origin because API and identity URLs are runtime config of one image (FE-19) | Accepted, ZAP rule 10055 ignored with reason (`.zap/web.tsv`) | TD-47: per-environment CSP |
-| No signed build provenance (SLSA L3) | Signature and SBOM exist; provenance later | TD-48 |
+| CSP `connect-src` named any https origin | Closed: exact origins per environment (`csp.conf`, Helm ConfigMap `web-csp`) | TD-47 closed |
+| Unsigned or unproven image reaching a deploy | `verify` job in `cd.yml` checks signature, SBOM and build provenance before any deploy; no admission policy in the cluster | TD-48 closed |
 | Local compose runs SQL Server as `sa`; the Bicep design (written, never deployed) uses Entra-only auth and managed identities | Dev only, accepted | none needed |
 | Self-hosted runner can see deploy secrets of dev and prod | Dedicated PC runner, approvals for prod | Ephemeral runner (step 22) |
 | Platform role missing (BR-60) | Accepted since step 10 | Real PSP RFC and platform role |

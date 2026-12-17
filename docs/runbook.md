@@ -11,7 +11,7 @@ Status: current
 |---|---|
 | Compose (Web 4200, API 5080, Billing 5090, faro-ai 5100, Keycloak 8180) | `cd deploy/compose; cp .env.example .env` (fill it, `ACCEPT_EULA=Y` after reading the EULAs) then `docker compose up -d --build`; delete: `docker compose down -v` |
 | kind + Helm | `docker compose -f deploy/compose/compose.yaml build`, then `deploy/kind/up.ps1 -AcceptEula`; delete: `deploy/kind/down.ps1` |
-| End-to-end against containers / Punta a punta contra contenedores | `cd src/Faro.Web; $env:FARO_E2E_CONTAINERS=1; npm run e2e:node24` on a FRESH stack (the tests share state; a second run on the same data fails on taken slots). Raise the limit first: `RATE_LIMIT_PERMIT=100000` (compose) or `-RateLimit 100000` (kind). |
+| End-to-end against containers / Punta a punta contra contenedores | One command: `tools/e2e-containers.sh` (fresh stack, fake model, high rate limit, random secrets, brought down at the end). By hand: `cd src/Faro.Web; $env:FARO_E2E_CONTAINERS=1; npm run e2e:node24` on a FRESH stack (the tests share state; a second run on the same data fails on taken slots). Raise the limit first: `RATE_LIMIT_PERMIT=100000` (compose) or `-RateLimit 100000` (kind). |
 | Load / Carga | `docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=20 -e DURATION=60s grafana/k6 run - < perf/load.js` |
 
 **EN:** SQL Server, Redis, Keycloak and the emulator use `emptyDir` in kind: deleting the SQL pod wipes every database. After that restart in this order: `redis`, `servicebus`, then `api` and `billing` (`kubectl -n faro rollout restart deploy/...`), or the emulator and the API keep stale state.

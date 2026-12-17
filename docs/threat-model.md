@@ -17,7 +17,7 @@ Status: current
 | Risk / Riesgo | Why accepted for now / Por qué se acepta por ahora | Next / Siguiente |
 |---|---|---|
 | No platform role: any TenantAdmin can create tenants and administer dead-letter (BR-60). / Sin rol de plataforma. | Needs a new role and a decision on who operates the platform. | Platform role (step 12 with Entra ID). |
-| XSS would expose the token in sessionStorage. / Un XSS expondría el token. | Angular escapes by default, no `innerHTML`. The front host now sends a strict CSP (step 21, F-01). | `connect-src` per environment (TD-47). |
+| XSS would expose the token in sessionStorage. / Un XSS expondría el token. | Angular escapes by default, no `innerHTML`. The front host now sends a strict CSP (step 21, F-01). | `connect-src` with the exact origins per environment (TD-47 closed). |
 | Public OpenAPI and Scalar. / OpenAPI y Scalar públicos. | Contract is not secret; no data. | Restrict in production if desired. |
 | Dev realm has a password-grant client `faro-tests`. / El realm de desarrollo tiene un cliente con password grant. | Local only, synthetic users. | Never import it outside local/CI. |
 | Service key is a shared secret. / La clave de servicio es secreto compartido. | Fine for two services in one environment. | Managed identity / mTLS in step 12. |

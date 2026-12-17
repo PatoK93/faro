@@ -51,6 +51,7 @@ jobs:
       contents: read
       packages: write
       id-token: write # keyless signing with the identity of this workflow (UC-169) / firma sin clave con la identidad de este workflow
+      attestations: write # build provenance (TD-48) / procedencia de build
     outputs:
       version: ${{ steps.v.outputs.version }}
       prefix: ${{ steps.v.outputs.prefix }}
@@ -83,23 +84,72 @@ jobs:
 
       - uses: sigstore/cosign-installer@v4.1.4
       - name: SBOM per image, signature and signed SBOM attestation (UC-169, NFR-86) / SBOM por imagen, firma y atestación del SBOM
+        id: sign
         # Keyless: Cosign signs the digest with this workflow's identity (Sigstore), no key is stored anywhere. / Sin clave: Cosign firma el digest con la identidad del workflow.
         run: |
           for i in api billing web ai; do
             ref="${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
             digest_ref="$(docker image inspect "$ref" --format '{{index .RepoDigests 0}}')"
+            echo "digest-$i=${digest_ref#*@}" >> "$GITHUB_OUTPUT"
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" anchore/syft:v1.58.0 "docker:$ref" -o "cyclonedx-json=/out/sbom-$i.cdx.json"
             cosign sign --yes "$digest_ref"
             cosign attest --yes --type cyclonedx --predicate "sbom-$i.cdx.json" "$digest_ref"
             echo "- \`$digest_ref\` signed with SBOM / firmada con SBOM" >> "$GITHUB_STEP_SUMMARY"
           done
+      # SLSA build provenance per image, signed with this workflow's identity (TD-48). / Procedencia de build SLSA por imagen, firmada con la identidad de este workflow.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.v.outputs.prefix }}faro-api
+          subject-digest: ${{ steps.sign.outputs.digest-api }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.v.outputs.prefix }}faro-billing
+          subject-digest: ${{ steps.sign.outputs.digest-billing }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.v.outputs.prefix }}faro-web
+          subject-digest: ${{ steps.sign.outputs.digest-web }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.v.outputs.prefix }}faro-ai
+          subject-digest: ${{ steps.sign.outputs.digest-ai }}
+          push-to-registry: true
       - uses: actions/upload-artifact@v7
         with:
           name: sbom-${{ steps.v.outputs.version }}
           path: sbom-*.cdx.json
 
-  deploy-dev:
+  verify:
+    # Gate before any deploy: every image must carry this workflow's signature, the signed SBOM and the build provenance, or the run stops (TD-48, NFR-86).
+    # Compuerta antes de desplegar: cada imagen debe tener la firma de este workflow, el SBOM firmado y la procedencia, o la corrida se detiene.
     needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+    steps:
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: Log in to GHCR / Login a GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Verify signature, SBOM attestation and provenance / Verificar firma, atestación del SBOM y procedencia
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          id="^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/cd.yml@"
+          for i in api billing web ai; do
+            ref="${{ needs.build.outputs.prefix }}faro-$i:${{ needs.build.outputs.version }}"
+            cosign verify --certificate-identity-regexp "$id" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref" > /dev/null
+            cosign verify-attestation --type cyclonedx --certificate-identity-regexp "$id" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref" > /dev/null
+            gh attestation verify "oci://$ref" --repo "$GITHUB_REPOSITORY" > /dev/null
+            echo "- \`$ref\` verified: signature, SBOM, provenance / verificada" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  deploy-dev:
+    needs: [build, verify]
     runs-on: [self-hosted, faro-delivery]
     environment: dev
     permissions:
