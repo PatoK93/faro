@@ -13,7 +13,7 @@ Date / Fecha: 2026-12-17. Step / Paso: 22 (v0.22). Spec: UC-175 to UC-182, NFR-8
 
 | # | Decision / Decisión | Why / Por qué |
 |---|---|---|
-| 1 | Argo CD v3.6.7 in `faro-delivery`, managing a third namespace `faro-gitops` (own dependencies, same chart, `env/gitops.yaml`). `faro-dev` and `faro-prod` stay on `cd.yml` + Helm. | Complements, replaces nothing (premise 20 a/b). Moving dev and prod would replace the step 13 pipeline: left as TD-52 for the owner. |
+| 1 | Argo CD v3.6.7 in `faro-delivery`, managing a third namespace `faro-gitops` (own dependencies, same chart, `env/gitops.yaml`). `faro-dev` and `faro-prod` stay on `cd.yml` + Helm. | Complements, replaces nothing (premise 20 a/b). Moving dev and prod would replace the step 13 pipeline: decided by the owner 2026-12-17: they stay on cd.yml (TD-52 closed). |
 | 2 | Argo CD watches `main` of the public GitHub repo; the Secret and two ConfigMaps are created once by `up.ps1`, never in Git. | Git is the only way in for everything that is not a secret; secrets need a store plus operator (TD-51). |
 | 3 | Kustomize for the platform guardrails (quota, default limits) with a dev and a prod overlay; Helm for the app. | Two tools each doing what it is good at; the roadmap asks for Helm advanced and Kustomize. |
 | 4 | SLOs of step 14 kept. Added: error-budget panels, budget policy, on-call, a runbook per alert (linked from the alert annotation), and a game day. | Complements step 14 (decision of Patricio). |
@@ -29,5 +29,5 @@ Date / Fecha: 2026-12-17. Step / Paso: 22 (v0.22). Spec: UC-175 to UC-182, NFR-8
 
 ## Consequences / Consecuencias
 
-**EN:** A merge to `main` changes `faro-gitops` with no pipeline run, while `cd.yml` still deploys dev and prod: two deploy paths exist until TD-52 is decided. Terraform commands need the state bucket first (`ecs-demo.ps1` and `state-drift.ps1` create it).
-**ES:** Un merge a `main` cambia `faro-gitops` sin pipeline, mientras `cd.yml` sigue desplegando dev y prod: hay dos caminos hasta decidir TD-52.
+**EN:** A merge to `main` changes `faro-gitops` with no pipeline run, while `cd.yml` still deploys dev and prod: two deploy paths exist by decision (TD-52 closed 2026-12-17). Terraform commands need the state bucket first (`ecs-demo.ps1` and `state-drift.ps1` create it).
+**ES:** Un merge a `main` cambia `faro-gitops` sin pipeline, mientras `cd.yml` sigue desplegando dev y prod: hay dos caminos por decisión de Patricio (TD-52 cerrada).

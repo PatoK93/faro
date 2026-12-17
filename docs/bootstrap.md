@@ -13,7 +13,7 @@ Status: current
 | Labs repo `PatoK93/dotnet-labs` (private, steps 1-4 practice; `D:\dotnet-labs`) / Repo de labs (privado, práctica pasos 1-4; `dotnet tool restore` for the leak lab) | GitHub | `gh repo clone PatoK93/dotnet-labs` |
 | Spec and roadmap copies, `SYNC.md`, `GAPS.md`, `PUESTOS.md`, `BOOTSTRAP.md`, `machine-config/`, `market-2026-12-08/` (scripts and counts of the stage 4 market reading / scripts y conteos de la lectura de mercado de la etapa 4) | `private/` (git-ignored) | Manual copy of the folder (USB or personal cloud, never git) / Copia manual de la carpeta |
 | Access notes / Notas de acceso | `access.local.md` (git-ignored) | Manual copy; template in `docs/access.template.md` / Copia manual |
-| Spec and roadmap artifacts / Artifacts | Claude account / Cuenta de Claude | Not transferable: recreate from `private/*.txt` or PDFs / No se transfieren: recrear |
+| Spec and roadmap artifacts / Artifacts | Claude account / Cuenta de Claude | Not transferable: recreate with `node private/tools/build-docs.mjs` (HTML + PDF from `private/*.txt`, Edge headless) and publish `private/artifacts/*/index.html` / No se transfieren: recrear con el script |
 | Connectors (artifacts, Docs, Chrome, scheduled tasks) / Conectores | Claude account | Reconnect by hand / Reconectar a mano |
 | Front tools / Herramientas del front: Node 24 LTS, npm packages (`package-lock.json`), Playwright Chromium, NSwag (`dotnet-tools.json`), Angular CLI MCP (`src/Faro.Web/.mcp.json`) | Repo + each PC / cada PC | `npm ci`, `npx playwright install chromium`, `dotnet tool restore` |
 | GitHub login | `gh auth login` on each PC / en cada PC | Per machine / Por máquina |

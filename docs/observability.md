@@ -39,6 +39,7 @@ docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.doc
 | SLO | Objective / Objetivo | SLI (PromQL on the bookings routes of `faro-api`) | Alerts |
 |---|---|---|---|
 | SLO-1 availability | 99.5% of requests without 5xx (error budget 0.5%) | `1 - 5xx rate / total rate` | fast burn: 5m **and** 1h above 14.4x (page); slow burn: 30m **and** 6h above 6x (ticket) |
+| Symptom (step 22) | no SLO: over 50% of non-429 booking requests answer 5xx | `5xx / requests not 429` | 2m **and** 5m (page); not diluted by 429 floods |
 | SLO-2 latency | p95 of `POST .../bookings` below 300 ms | `histogram_quantile(0.95, ...)` | 5m **and** 1h above 300 ms (page) |
 
 **EN:** Burn rate = error ratio / budget (0.005). 14.4x for 1 hour spends 2% of a 30-day budget. Two windows avoid paging for a blip and keep paging while it still hurts. The histogram has no 300 ms bucket (default boundaries 250 and 500 ms), so p95 is interpolated: good enough for the alert, say so when reading it. Rules are code: `deploy/observability/gen-alerts.js` writes `grafana/faro-alerting.yaml`; the dashboard comes from `gen-dashboard.js`. Alerts stay in Grafana's UI (no email or Slack: decision of 2026-12-14).

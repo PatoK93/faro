@@ -52,6 +52,6 @@ Date / Fecha: 2026-12-17. **Simulated incident (game day)** in local Compose (UC
 | # | Action / Acción | Status |
 |---|---|---|
 | 1 | Runbook updated: check the share of 429 on the route and who is flooding; 429 dilutes the burn rate. / Runbook actualizado. | **Done** ([runbooks.md](runbooks.md)) |
-| 2 | Proposal: a symptom alert "API not ready for 2 minutes" (probe of `/health/ready`) that pages regardless of the volume of traffic. Needs the owner's decision (it changes the alert set of step 14). / Propuesta: alerta de síntoma con sonda de `/health/ready`. Decide el dueño. | **Proposed** (TD-50) |
-| 3 | Proposal: count requests refused by the rate limiter (429) apart, so a flood is visible on its own panel. / Propuesta: panel de 429. | **Proposed** (TD-50) |
+| 2 | Proposal: a symptom alert "API not ready for 2 minutes" (probe of `/health/ready`) that pages regardless of the volume of traffic. Needs the owner's decision (it changes the alert set of step 14). / Propuesta: alerta de síntoma con sonda de `/health/ready`. Decide el dueño. | **Done 2026-12-17** (TD-50): alert `faro-api-failing` (5xx among non-429 requests, 2 and 5 min; no probe, 5xx covers a dead database) |
+| 3 | Proposal: count requests refused by the rate limiter (429) apart, so a flood is visible on its own panel. / Propuesta: panel de 429. | **Done 2026-12-17** (TD-50): panel "Requests refused by the rate limiter (429)" |
 | 4 | Load tests must raise the rate limit (`RATE_LIMIT_PERMIT`) as the compose file says; written in the runbook. / Las pruebas de carga suben el límite. | **Done** |
