@@ -9,6 +9,17 @@ data:
   config.json: |
     { "version": {{ .Values.version | quote }}, "apiBaseUrl": {{ .Values.public.apiOrigin | quote }}, "oidc": { "issuer": {{ .Values.public.issuer | quote }} } }
 ---
+# CSP with the exact origins of this environment: replaces the default csp.conf of the image (TD-47). / CSP con los orígenes exactos de este entorno: reemplaza el csp.conf por defecto de la imagen.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-csp
+  labels: {{- include "faro.labels" . | nindent 4 }}
+data:
+  csp.conf: |
+    {{- $iss := urlParse .Values.public.issuer }}
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {{ .Values.public.apiOrigin }} {{ $iss.scheme }}://{{ $iss.host }}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -45,10 +56,12 @@ spec:
             - { name: tmp, mountPath: /tmp }
             - { name: cache, mountPath: /var/cache/nginx }
             - { name: config, mountPath: /usr/share/nginx/html/config.json, subPath: config.json, readOnly: true }
+            - { name: csp, mountPath: /etc/nginx/csp.conf, subPath: csp.conf, readOnly: true }
       volumes:
         - { name: tmp, emptyDir: {} }
         - { name: cache, emptyDir: {} }
         - { name: config, configMap: { name: web-config } }
+        - { name: csp, configMap: { name: web-csp } }
 ---
 apiVersion: v1
 kind: Service

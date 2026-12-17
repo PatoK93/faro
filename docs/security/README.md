@@ -26,7 +26,7 @@ Status: current
 | V4 Access control | met | tenant claim + policies, P04 to P08, `docs/owasp-api-top10.md` API1, API5 |
 | V5 Validation, encoding | met | fixed-field records, parametrised EF queries, P09 to P11, P13 |
 | V7 Errors and logging | met | Problem Details without stack, correlation id, P13 |
-| V8 Data protection | partial | no personal data beyond need; encryption at rest is the platform's (TD-47 covers CSP; none for rest) |
+| V8 Data protection | partial | no personal data beyond need; encryption at rest is the platform's (the CSP is per environment, TD-47 closed; none for rest) |
 | V9 Communications | partial | HSTS outside Development; no TLS inside local compose (dev only) |
 | V10 Malicious code / V14 Config | met | no secrets in repo (gitleaks), signed images, SBOM, headers (ZAP clean) |
 | V13 API | met | OpenAPI contract snapshot, rate limit (P17), body limit (P12) |

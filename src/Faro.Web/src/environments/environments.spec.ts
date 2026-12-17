@@ -16,6 +16,14 @@ describe('environments (FE-17)', () => {
     expect(Object.keys(azure.oidc)).not.toContain('clientSecret');
   });
 
+  it('the Azure static web app CSP names the exact API and identity origins, no wildcard (TD-47)', () => {
+    const csp = (staticWebApp.globalHeaders as Record<string, string>)['Content-Security-Policy'];
+    const connect = /connect-src ([^;]*)/.exec(csp)?.[1] ?? '';
+    expect(connect).toContain('https://login.microsoftonline.com');
+    expect(connect).not.toMatch(/\shttps:(\s|$)|\*/);
+    expect(csp).toContain("script-src 'self'");
+  });
+
   it('every environment has the same shape, so switching provider is only configuration', () => {
     expect(Object.keys(azure.oidc).sort()).toEqual(Object.keys(local.oidc).sort());
     expect(Object.keys(dev.oidc).sort()).toEqual(Object.keys(local.oidc).sort());
