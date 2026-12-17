@@ -49,6 +49,8 @@ Status: current
 | TD-38 | 16 | `SqsTransport`: visibilidad fija de 30 s sin extender; un manejador más lento recibe el mensaje dos veces (lo absorbe el inbox) | Alcance del paso; los manejadores actuales tardan milisegundos | Si un manejador tarda más: extender con `ChangeMessageVisibility` mientras corre | accepted |
 | TD-39 | 16 | Solo Compose usa SQS (`compose.aws.yaml`); el chart de Helm, kind y `cd.yml` siguen con Service Bus | El paso pide un contenedor que corra en las dos nubes, no un segundo pipeline | Si se quiere SQS en kind: Floci como Deployment y `Messaging__Transport=Sqs` en los values | accepted |
 | TD-40 | 17 | Precios de modelos en `docs/system-design-ai.md` vienen de páginas de terceros y la carga es supuesto; sin prueba de carga | No hay modelo real ni cuenta (TD-22, TD-35) | Verificar en la lista oficial y medir tokens con un modelo real si Patricio lo habilita | open |
+| TD-41 | 18 | Cuarto entregable (portar una pantalla de Faro a React con IA) no se hizo | Patricio: «no ahora» | Fin de semana con IA en un lab aparte cuando lo decida (lo piden Motum y Nimble Gravity) | open |
+| TD-42 | 18 | Llamadas, grabaciones en inglés, demo de 5 min, capacitación y postmortem reales son de Patricio; `docs/client-cases/` solo trae el material | Práctica personal, no código | Patricio las hace y archiva `case-1-onepager.md` y el postmortem | open |
 
 ## Cerrados / Closed
 
