@@ -23,6 +23,7 @@ RUN --mount=type=bind,source=deploy/docker/extra-ca,target=/extra-ca \
     if [ -n "$CA" ]; then cat "$CA" >> /etc/ssl/certs/ca-certificates.crt; fi; \
     apk upgrade --no-cache && if [ -n "$CA" ]; then apk fix --reinstall --no-cache ca-certificates-bundle; fi
 COPY deploy/docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /web/dist/faro-web/browser /usr/share/nginx/html
 EXPOSE 8080
 USER 101

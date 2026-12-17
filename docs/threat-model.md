@@ -2,7 +2,7 @@
 
 Status: current
 
-**EN:** Scope: browser → API → SQL/Redis → Service Bus → Billing service, with Keycloak as identity provider. Trust boundaries: browser/API, API/Billing, API/identity provider. Date 2026-12-11, step 10.
+**EN:** Scope: browser → API → SQL/Redis → Service Bus → Billing service, with Keycloak as identity provider. Trust boundaries: browser/API, API/Billing, API/identity provider. Date 2026-12-11, step 10. Whole-system view (front host, faro-ai, pipeline): `docs/security/threat-model.md` (step 21).
 **ES:** Alcance: navegador → API → SQL/Redis → Service Bus → Facturación, con Keycloak como proveedor de identidad. Fronteras de confianza: navegador/API, API/Facturación, API/proveedor de identidad. Fecha 2026-12-11, paso 10.
 
 | Flow / Flujo | S Spoofing | T Tampering | R Repudiation | I Info disclosure | D Denial of service | E Elevation |
@@ -17,7 +17,7 @@ Status: current
 | Risk / Riesgo | Why accepted for now / Por qué se acepta por ahora | Next / Siguiente |
 |---|---|---|
 | No platform role: any TenantAdmin can create tenants and administer dead-letter (BR-60). / Sin rol de plataforma. | Needs a new role and a decision on who operates the platform. | Platform role (step 12 with Entra ID). |
-| XSS would expose the token in sessionStorage. / Un XSS expondría el token. | Angular escapes by default, no `innerHTML`; CSP on API only. | CSP on the static front host at deploy. |
+| XSS would expose the token in sessionStorage. / Un XSS expondría el token. | Angular escapes by default, no `innerHTML`. The front host now sends a strict CSP (step 21, F-01). | `connect-src` per environment (TD-47). |
 | Public OpenAPI and Scalar. / OpenAPI y Scalar públicos. | Contract is not secret; no data. | Restrict in production if desired. |
 | Dev realm has a password-grant client `faro-tests`. / El realm de desarrollo tiene un cliente con password grant. | Local only, synthetic users. | Never import it outside local/CI. |
 | Service key is a shared secret. / La clave de servicio es secreto compartido. | Fine for two services in one environment. | Managed identity / mTLS in step 12. |

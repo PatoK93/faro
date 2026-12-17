@@ -211,6 +211,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: az bicep install
       - run: az bicep build --file deploy/bicep/main.bicep --stdout > /dev/null
+      - run: az bicep build --file deploy/bicep/policy.bicep --stdout > /dev/null # Azure Policy as code, compiled only (UC-173) / política como código, solo compilada
       - run: az bicep build-params --file deploy/bicep/params/dev.bicepparam --stdout > /dev/null
 
   terraform:

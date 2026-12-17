@@ -1,0 +1,6 @@
+# ZAP baseline rules for the front (UC-168, NFR-85): any alert not listed here fails the pipeline. Columns: rule id, action, comment. / Reglas del baseline de ZAP para el front: toda alerta que no figure acá frena el pipeline.
+10049	IGNORE	index.html is no-store on purpose so a deploy is seen at once (FE-15); hashed files are cached for a year / index.html es no-store a propósito
+10055	IGNORE	connect-src needs https: and local http because the API and Keycloak URLs are runtime config of a single image (FE-19); script-src, object-src, base-uri and frame-ancestors are strict. Tighten per environment: TD-47 / la URL de API y Keycloak es configuración de runtime; ajustar por entorno: TD-47
+10096	IGNORE	Unix-looking numbers inside the minified Angular bundle, not a leaked timestamp (false positive) / números en el bundle minificado, falso positivo
+10109	IGNORE	Informational: the site is a single-page app / informativa: es una SPA
+90004	IGNORE	Cross-Origin-Embedder-Policy would block the cross-origin API and identity calls; COOP and CORP are set. Spectre-class isolation is not needed by this front / COEP bloquearía las llamadas a la API e identidad de otro origen

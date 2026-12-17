@@ -50,6 +50,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # keyless signing with the identity of this workflow (UC-169) / firma sin clave con la identidad de este workflow
     outputs:
       version: ${{ steps.v.outputs.version }}
       prefix: ${{ steps.v.outputs.prefix }}
@@ -79,6 +80,23 @@ jobs:
             docker push "$ref"
             echo "- \`$ref\` $(docker image inspect "$ref" --format '{{index .RepoDigests 0}}')" >> "$GITHUB_STEP_SUMMARY"
           done
+
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: SBOM per image, signature and signed SBOM attestation (UC-169, NFR-86) / SBOM por imagen, firma y atestación del SBOM
+        # Keyless: Cosign signs the digest with this workflow's identity (Sigstore), no key is stored anywhere. / Sin clave: Cosign firma el digest con la identidad del workflow.
+        run: |
+          for i in api billing web ai; do
+            ref="${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
+            digest_ref="$(docker image inspect "$ref" --format '{{index .RepoDigests 0}}')"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" anchore/syft:v1.58.0 "docker:$ref" -o "cyclonedx-json=/out/sbom-$i.cdx.json"
+            cosign sign --yes "$digest_ref"
+            cosign attest --yes --type cyclonedx --predicate "sbom-$i.cdx.json" "$digest_ref"
+            echo "- \`$digest_ref\` signed with SBOM / firmada con SBOM" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom-${{ steps.v.outputs.version }}
+          path: sbom-*.cdx.json
 
   deploy-dev:
     needs: build
