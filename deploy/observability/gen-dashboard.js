@@ -11,6 +11,8 @@ const panel = (type, title, x, y, w, h, targets, extra = {}) => ({ id: id++, typ
 const q = (expr, legendFormat) => ({ expr, legendFormat: legendFormat || '__auto' });
 const row = (title, y) => ({ id: id++, type: 'row', title, gridPos: { x: 0, y, w: 24, h: 1 }, collapsed: false, panels: [] });
 const panels = [
+  panel('timeseries', 'Requests refused by the rate limiter (429) per second', 0, 57, 12, 6, [q('sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name="faro-api",http_response_status_code="429"}[1m]))', '{{http_route}}')], { fieldConfig: { defaults: { unit: 'reqps' }, overrides: [] } }), // TD-50
+
   row('SLOs', 0),
   panel('stat', 'SLO-1 availability (30m) · target 99.5%', 0, 1, 6, 5, [q(AV('30m'))], { fieldConfig: { defaults: { unit: 'percentunit', decimals: 3, thresholds: { mode: 'absolute', steps: [{ color: 'red', value: null }, { color: 'green', value: 0.995 }] } }, overrides: [] } }),
   panel('stat', 'SLO-2 p95 create booking (5m) · target < 300 ms', 6, 1, 6, 5, [q(P95('5m'))], { fieldConfig: { defaults: { unit: 's', decimals: 3, thresholds: { mode: 'absolute', steps: [{ color: 'green', value: null }, { color: 'red', value: 0.3 }] } }, overrides: [] } }),

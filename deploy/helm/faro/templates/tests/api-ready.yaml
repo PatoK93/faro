@@ -1,0 +1,24 @@
+{{- if .Values.apps.enabled }}
+# `helm test faro`: a short-lived pod asks the API for /health/ready through its Service (step 22, "Helm advanced"). It is a hook, so it is not part of the release. / Pod corto que pide /health/ready a la API por su Service (hook: no forma parte del release).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-ready-test
+  labels: {{- include "faro.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 65534, runAsGroup: 65534 }
+  containers:
+    - name: probe
+      image: busybox:1.37.0
+      imagePullPolicy: IfNotPresent
+      command: ["wget", "-q", "-O", "-", "--timeout=10", "http://api:5080/health/ready"]
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { cpu: 50m, memory: 32Mi }
+      {{- include "faro.containerSecurity" . | nindent 6 }}
+{{- end }}

@@ -74,3 +74,25 @@ groups:
         annotations:
           summary: 'p95 of POST bookings is above 300 ms in both windows'
           runbook: docs/ops/runbooks.md#slo-2-latency
+      - uid: faro-api-failing
+        title: API failing: over 50% of non-429 booking requests are 5xx (2m and 5m)
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: '(sum(rate(http_server_request_duration_seconds_count{service_name="faro-api",http_route=~".*/bookings/?",http_response_status_code=~"5.."}[2m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{service_name="faro-api",http_route=~".*/bookings/?",http_response_status_code!="429"}[2m]))' }
+          - refId: B
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: B, instant: true, expr: '(sum(rate(http_server_request_duration_seconds_count{service_name="faro-api",http_route=~".*/bookings/?",http_response_status_code=~"5.."}[5m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{service_name="faro-api",http_route=~".*/bookings/?",http_response_status_code!="429"}[5m]))' }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: math, expression: '$A > 0.5 && $B > 0.5', datasource: { type: __expr__, uid: __expr__ } }
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels: { severity: page, slo: availability, kind: symptom }
+        annotations:
+          summary: 'More than half of booking requests fail with 5xx, regardless of traffic volume or 429 floods'
+          runbook: docs/ops/runbooks.md#api-failing

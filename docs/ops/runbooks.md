@@ -17,6 +17,15 @@ Status: current
 4. **Confirm / Confirmar.** 5xx at zero for 10 min and the alert back to Normal. Write down times (start, detection, mitigation, end).
 5. **Escalate / Escalar.** Not mitigated in 60 min → owner of the module. Budget below 25% → freeze ([policy](slo-error-budget.md)).
 
+## api-failing
+
+**EN:** *Page (symptom).* More than half of the non-429 booking requests answer 5xx in 2 min and 5 min, whatever the traffic volume. It fires on a total outage even when a flood of 429 answers hides it from the burn-rate alert (game day, TD-50).
+**ES:** *Aviso inmediato (síntoma).* Más de la mitad de los pedidos de reservas que no son 429 devuelven 5xx en 2 y 5 min, sin importar el volumen; avisa aunque un diluvio de 429 oculte la caída a la quema.
+
+1. **Check / Verificar.** Same as [slo-1-fast-burn](#slo-1-fast-burn) step 1 and 2b: `/health/ready` names the failing dependency; the dashboard panel "Requests refused by the rate limiter (429)" shows a flood.
+2. **Mitigate / Mitigar.** As in slo-1-fast-burn step 3. If a flood is the cause of the outage, find who sends it and raise or fix the limit.
+3. **Confirm / Confirmar.** 5xx at zero for 10 min and the alert back to Normal. If the pod is gone and no data arrives, the alert stays Normal (noDataState OK): check the pods by hand.
+
 ## slo-1-slow-burn
 
 **EN:** *Ticket.* Errors at more than 6x the budget during 30 min and 6 h: a low steady failure rate. Nobody is woken up, but the budget runs out in about 5 days.

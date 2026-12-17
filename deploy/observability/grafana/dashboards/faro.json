@@ -15,6 +15,38 @@
   "panels": [
     {
       "id": 1,
+      "type": "timeseries",
+      "title": "Requests refused by the rate limiter (429) per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=\"faro-api\",http_response_status_code=\"429\"}[1m]))",
+          "legendFormat": "{{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
       "type": "row",
       "title": "SLOs",
       "gridPos": {
@@ -27,7 +59,7 @@
       "panels": []
     },
     {
-      "id": 2,
+      "id": 3,
       "type": "stat",
       "title": "SLO-1 availability (30m) · target 99.5%",
       "datasource": {
@@ -73,7 +105,7 @@
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "type": "stat",
       "title": "SLO-2 p95 create booking (5m) · target < 300 ms",
       "datasource": {
@@ -119,7 +151,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "type": "timeseries",
       "title": "Error budget burn rate (1 = spending exactly the budget)",
       "datasource": {
@@ -154,7 +186,7 @@
       ]
     },
     {
-      "id": 5,
+      "id": 6,
       "type": "row",
       "title": "RED · faro-api",
       "gridPos": {
@@ -167,7 +199,7 @@
       "panels": []
     },
     {
-      "id": 6,
+      "id": 7,
       "type": "timeseries",
       "title": "Requests per second by route",
       "datasource": {
@@ -199,7 +231,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "type": "timeseries",
       "title": "Errors (5xx) per second",
       "datasource": {
@@ -231,7 +263,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "type": "timeseries",
       "title": "Duration p50 / p95 / p99",
       "datasource": {
@@ -281,7 +313,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "type": "row",
       "title": "Saga · bookings, payments, messages",
       "gridPos": {
@@ -294,7 +326,7 @@
       "panels": []
     },
     {
-      "id": 10,
+      "id": 11,
       "type": "timeseries",
       "title": "Bookings created / min",
       "datasource": {
@@ -320,7 +352,7 @@
       ]
     },
     {
-      "id": 11,
+      "id": 12,
       "type": "timeseries",
       "title": "Payment results / min",
       "datasource": {
@@ -346,7 +378,7 @@
       ]
     },
     {
-      "id": 12,
+      "id": 13,
       "type": "timeseries",
       "title": "Messages processed / min by consumer and outcome",
       "datasource": {
@@ -372,7 +404,7 @@
       ]
     },
     {
-      "id": 13,
+      "id": 14,
       "type": "timeseries",
       "title": "Dead-lettered / min · outbox latency p95 (s)",
       "datasource": {
@@ -407,7 +439,7 @@
       ]
     },
     {
-      "id": 14,
+      "id": 15,
       "type": "row",
       "title": "Runtime",
       "gridPos": {
@@ -420,7 +452,7 @@
       "panels": []
     },
     {
-      "id": 15,
+      "id": 16,
       "type": "timeseries",
       "title": "Working set",
       "datasource": {
@@ -452,7 +484,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 17,
       "type": "timeseries",
       "title": "Thread pool queue length",
       "datasource": {
@@ -478,7 +510,7 @@
       ]
     },
     {
-      "id": 17,
+      "id": 18,
       "type": "timeseries",
       "title": "GC pause (s/s)",
       "datasource": {
@@ -504,7 +536,7 @@
       ]
     },
     {
-      "id": 18,
+      "id": 19,
       "type": "row",
       "title": "Traces and logs (click a trace_id to jump)",
       "gridPos": {
@@ -517,7 +549,7 @@
       "panels": []
     },
     {
-      "id": 19,
+      "id": 20,
       "type": "table",
       "title": "Slowest traces of faro-api (> 300 ms)",
       "datasource": {
@@ -545,7 +577,7 @@
       ]
     },
     {
-      "id": 20,
+      "id": 21,
       "type": "logs",
       "title": "Warnings and errors",
       "datasource": {
@@ -575,7 +607,7 @@
       ]
     },
     {
-      "id": 21,
+      "id": 22,
       "type": "row",
       "title": "AI · assistant and booking agent (faro-ai)",
       "gridPos": {
@@ -588,7 +620,7 @@
       "panels": []
     },
     {
-      "id": 22,
+      "id": 23,
       "type": "timeseries",
       "title": "Agent runs / min by outcome",
       "datasource": {
@@ -614,7 +646,7 @@
       ]
     },
     {
-      "id": 23,
+      "id": 24,
       "type": "timeseries",
       "title": "Model tokens / min by direction",
       "datasource": {
@@ -640,7 +672,7 @@
       ]
     },
     {
-      "id": 24,
+      "id": 25,
       "type": "timeseries",
       "title": "Model call latency p95 by step",
       "datasource": {
@@ -672,7 +704,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "type": "stat",
       "title": "Estimated cost per agent run (USD, 1h)",
       "datasource": {
@@ -705,7 +737,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 27,
       "type": "row",
       "title": "Error budget · SLO-1, 30 days",
       "gridPos": {
@@ -718,7 +750,7 @@
       "panels": []
     },
     {
-      "id": 27,
+      "id": 28,
       "type": "stat",
       "title": "Error budget remaining (30d)",
       "datasource": {
@@ -770,7 +802,7 @@
       }
     },
     {
-      "id": 28,
+      "id": 29,
       "type": "stat",
       "title": "Hours until the budget is gone at the 1h burn rate",
       "datasource": {
@@ -820,7 +852,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 30,
       "type": "timeseries",
       "title": "Budget spent (1 = all of it)",
       "datasource": {
