@@ -18,3 +18,4 @@ Status: current
 | 9 | 19 | Record the 3-minute faro-ai demo video; link it from the README / Grabar el video de 3 minutos y enlazarlo | README |
 | 10 | 19 | Review, edit and publish the English write-up; fill in the real prototype time and demo result in `achievements.md` / Revisar y publicar el texto; completar tiempo de prototipo y resultado de la demo | `docs/writing/evaluating-a-rag.md` |
 | 11 | 19 | Prove spoken English C1 and send the first applications by the roadmap table / Probar inglés C1 hablado y postular según la tabla | roadmap step 19 |
+| 12 | 20 | Exclude `D:\Faro\tests\Faro.Api.Tests\bin` in AVG (or reboot) so `Faro.Api.Tests.exe` can be built; read `docs/testing-ai-generated.md` and review the AI-written tests / Excluir esa carpeta en AVG (o reiniciar); leer y revisar las pruebas escritas por IA | TD-46, UC-166 |
