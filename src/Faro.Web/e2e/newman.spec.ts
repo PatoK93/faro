@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { test } from '@playwright/test';
 
@@ -11,9 +11,14 @@ test('Newman collection passes', async () => {
   // Same reason as perf.spec.ts for host.docker.internal on Windows. / Mismo motivo que en perf.spec.ts.
   const api = process.platform === 'win32' ? 'host.docker.internal' : 'localhost';
   const dir = resolve(__dirname, '../../../tests/postman');
-  const password = process.env.FARO_E2E_PASSWORD ?? 'Faro-demo-2026!'; // synthetic dev-realm user / usuario sintético del realm de desarrollo
-  execSync(
-    `docker run --rm --network host -v "${dir}:/etc/newman" postman/newman run faro.postman_collection.json --env-var api=http://${api}:5080 --env-var kc=http://localhost:8180 --env-var password=${password}`,
+  const password = 'Faro-demo-2026!'; // synthetic dev-realm user (tools/keycloak/make-realm.mjs) / usuario sintético del realm de desarrollo
+  // No shell: every value is one argument, so nothing is interpreted. / Sin shell: cada valor es un argumento.
+  execFileSync(
+    'docker',
+    [
+      'run', '--rm', '--network', 'host', '-v', `${dir}:/etc/newman`, 'postman/newman', 'run', 'faro.postman_collection.json',
+      '--env-var', `api=http://${api}:5080`, '--env-var', 'kc=http://localhost:8180', '--env-var', `password=${password}`,
+    ],
     { stdio: 'inherit' },
   );
 });

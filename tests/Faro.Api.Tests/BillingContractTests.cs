@@ -4,7 +4,6 @@ using Faro.Billing.Service.Data;
 using Faro.Messaging;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using PactNet;
 using PactNet.Matchers;
@@ -110,14 +109,11 @@ public sealed class BillingContractTests
         finally
         {
             await app.StopAsync();
-            SqlConnection.ClearAllPools();
-            using var master = new SqlConnection(TestInfra.SqlServer);
-            await master.OpenAsync();
-            using var cmd = master.CreateCommand();
-#pragma warning disable CA2100 // The name is a GUID we generated. / El nombre es un GUID generado por nosotros.
-            cmd.CommandText = $"IF DB_ID('{database}') IS NOT NULL BEGIN ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{database}]; END";
-#pragma warning restore CA2100
-            await cmd.ExecuteNonQueryAsync();
+            using (var scope = app.Services.CreateScope())
+            {
+                // The throwaway database is dropped through the service itself: no raw connection string here. / La base descartable se borra con el propio servicio.
+                await scope.ServiceProvider.GetRequiredService<BillingDbContext>().Database.EnsureDeletedAsync();
+            }
         }
     }
 
