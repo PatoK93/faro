@@ -1,6 +1,6 @@
 // Load against Faro through the Ingress (UC-84, UC-85). Free: k6 runs in a container. Logs in as a synthetic Member of the dev realm, then reads the catalog.
 // Carga contra Faro a través del Ingress (UC-84, UC-85). Gratis: k6 corre en un contenedor. Ingresa como Member sintético del realm de desarrollo y lee el catálogo.
-// Run / Correr:  docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=20 -e DURATION=90s grafana/k6 run - < tools/k6/load.js
+// Run / Correr:  docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=20 -e DURATION=90s grafana/k6 run - < perf/load.js
 import http from 'k6/http';
 import encoding from 'k6/encoding';
 import { check } from 'k6';
@@ -12,7 +12,12 @@ export const options = {
   vus: Number(__ENV.VUS || 20),
   duration: __ENV.DURATION || '60s',
   // UC-85 / NFR-33: not one failed request. / Ni una request fallida.
-  thresholds: { http_req_failed: ['rate==0'], checks: ['rate==1'] },
+  // NFR-80: a breached threshold makes k6 exit 99 and fails the pipeline. / Un umbral superado hace que k6 salga con 99 y falle el pipeline.
+  thresholds: {
+    http_req_failed: [{ threshold: 'rate==0', abortOnFail: true }],
+    checks: ['rate==1'],
+    http_req_duration: [{ threshold: 'p(95)<500', abortOnFail: true, delayAbortEval: '10s' }],
+  },
 };
 
 export function setup() {

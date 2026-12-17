@@ -92,12 +92,40 @@ jobs:
       - run: npm run build
       - run: npm test -- --watch=false
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - name: End to end TypeScript + .NET suite (UC-159), k6 thresholds (UC-160) and Newman (UC-165) / Punta a punta TypeScript + suite .NET, umbrales de k6 y Newman
+        # One system start serves all four: the .NET suite, k6 and Newman run as specs of this config. A breached k6 threshold fails the pipeline (NFR-80).
+        # Un solo arranque del sistema sirve a los cuatro: la suite .NET, k6 y Newman corren como specs de esta config. Un umbral de k6 superado falla el pipeline.
+        run: npx playwright test
+        env:
+          FARO_E2E_DOTNET: "1"
+          FARO_E2E_PERF: "1"
+          FARO_E2E_NEWMAN: "1"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
           path: src/Faro.Web/playwright-report
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: dotnet-e2e-traces
+          path: src/Faro.Web/dotnet-traces
+          if-no-files-found: ignore
+
+  mutation:
+    # Step 20 (UC-162, NFR-82): Stryker.NET on Faro.Bookings; below the break score (80) the job fails. About a minute.
+    # Paso 20: Stryker.NET sobre Faro.Bookings; por debajo del puntaje mínimo (80) el job falla. Cerca de un minuto.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet tool restore
+      - run: dotnet dotnet-stryker --configuration Release
+        working-directory: tests/Faro.Domain.Tests
+      - run: dotnet dotnet-stryker -f stryker-tenants.json --configuration Release
+        working-directory: tests/Faro.Domain.Tests
 
   containers:
     # Step 11: the three images build, the compose file and the Helm chart are valid. Nothing is pushed anywhere.

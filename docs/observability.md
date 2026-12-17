@@ -10,7 +10,7 @@ Status: current
 ```
 cd deploy/compose; docker compose up -d --build      # includes the "otel" service (grafana/otel-lgtm)
 # Grafana http://localhost:3000 (admin / admin), dashboard "Faro · overview and SLOs", folder Faro for the alerts
-docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=10 -e DURATION=60s grafana/k6 run - < tools/k6/booking.js
+docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=10 -e DURATION=60s grafana/k6 run - < perf/booking.js
 ```
 
 **EN:** Needs about 2 to 3 GB of free memory for the `otel` container on top of the rest of the stack. Without `Telemetry:OtlpEndpoint` (or `OTEL_EXPORTER_OTLP_ENDPOINT`) the services create telemetry but export nothing; `Telemetry:Enabled=false` turns it all off.

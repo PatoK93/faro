@@ -13,7 +13,7 @@ Date / Fecha: 2026-12-14. Provoked on purpose in local Compose (UC-116, step 14)
 
 | Time | Event / Evento |
 |---|---|
-| 04:10:20 to 04:13:21 | Baseline: k6 `tools/k6/booking.js`, 10 VUs, 3 min. create_booking p95 179 ms, p99 203 ms, 0 failed |
+| 04:10:20 to 04:13:21 | Baseline: k6 `perf/booking.js`, 10 VUs, 3 min. create_booking p95 179 ms, p99 203 ms, 0 failed |
 | 04:13:21 | Fault injected: `DROP INDEX IX_Bookings_Member` and `IX_Bookings_Report` |
 | 04:20:40 | Alert **SLO-2 p95 create booking above 300 ms** goes to firing (both windows above 300 ms and the rule's 5 minutes elapsed) |
 | 04:24:23 | Load ends: p95 1.57 s, p99 1.8 s, 7,971 requests in 11 min (12 req/s), 0 failed |
@@ -55,6 +55,6 @@ Date / Fecha: 2026-12-14. Provoked on purpose in local Compose (UC-116, step 14)
 
 ```
 docker compose exec -T sql sh -c '/opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -d Faro -i /dev/stdin' < tools/sql/fault-missing-index.sql
-docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=10 -e DURATION=11m grafana/k6 run - < tools/k6/booking.js
+docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=10 -e DURATION=11m grafana/k6 run - < perf/booking.js
 # undo: fault-restore.sql, then fault-cleanup.sql (deletes the 1,000,000 synthetic rows)
 ```
