@@ -4,6 +4,18 @@ Multi-tenant SaaS platform for coworking operators, built step by step as a lear
 
 Each tenant is an operating company (for example the fictional "Nido Cowork") with one or more locations. Its members book desks, offices and meeting rooms; the operator invoices, controls access and measures occupancy. All data is synthetic.
 
+## Highlights: applied AI / Lo destacado: IA aplicada
+
+**EN:** The AI work comes first because it is what a reviewer usually wants to see. Details, measurements and failures: [docs/ai.md](docs/ai.md). Numbers and how to verify each: [docs/achievements.md](docs/achievements.md). Write-up: [docs/writing/evaluating-a-rag.md](docs/writing/evaluating-a-rag.md).
+**ES:** La IA va primero porque es lo que suele querer ver quien revisa. Detalle, mediciones y fallas en [docs/ai.md](docs/ai.md); números y cómo verificarlos en [docs/achievements.md](docs/achievements.md); texto técnico en [docs/writing/evaluating-a-rag.md](docs/writing/evaluating-a-rag.md).
+
+| Release | What / Qué | Evidence / Evidencia |
+|---|---|---|
+| v0.15.2 (steps 15, 15B, 15C) | Support assistant with RAG and citations, pgvector, Python service `faro-ai`, booking agent with human approval (LangGraph), MCP server in the API, tracing and cost per run / Asistente con RAG, servicio Python, agente con aprobación humana, MCP, trazas y costo | 40 labeled eval cases, 95% in the last real run, judge validated against human labels; a worse prompt breaks the build ([docs/ai.md](docs/ai.md), [ADR-016](docs/adr/ADR-016-ai-assistant.md) to [ADR-018](docs/adr/ADR-018-agent-evals-mcp.md)) |
+| v0.16 (step 16) | Second AI provider (Amazon Bedrock) behind the same interface, run locally / Segundo proveedor de IA detrás de la misma interfaz | [ADR-019](docs/adr/ADR-019-aws-local-sqs-terraform-bedrock.md), [docs/azure-vs-aws.md](docs/azure-vs-aws.md) |
+| Step 17 (docs) | AI assistant design for 1,000 concurrent customers, with monthly cost and degradation plan / Diseño del asistente para 1.000 clientes simultáneos | [docs/system-design-ai.md](docs/system-design-ai.md) |
+| Step 18 (docs + lab) | Client cases and a CSV/SFTP bridge with RAG over client documents / Casos de cliente y puente CSV/SFTP con RAG | [docs/client-cases/](docs/client-cases/README.md) |
+
 ## Problem
 
 - Avoid double bookings.
@@ -17,9 +29,14 @@ In scope across all releases: tenants and locations, space catalog, availability
 
 Out of scope on purpose: real payments, real tax integrations, physical access control, a native mobile app, full accounting.
 
-## Current state: roadmap step 9, Billing as a service with messaging (v0.9)
+## Current state: v0.16.29, roadmap step 19 delivered / Estado actual
 
-Faro is one deployable API built from three modules (`Faro.Tenants`, `Faro.Bookings`, `Faro.Notifications`) plus, since v0.9, a separate Billing service (`Faro.Billing`, invoices and payments, own process and database). Until v0.8 it was four modules in one process: `Faro.Tenants`, `Faro.Bookings`, `Faro.Billing` (draft invoices, skeleton) and `Faro.Notifications` (notices, skeleton), plus `Faro.SharedKernel` and `Faro.Bookings.Contracts` (events). Use cases go through MediatR; modules talk through events; `Faro.Architecture.Tests` fails the build on a forbidden reference. Diagrams: [docs/architecture.md](docs/architecture.md). Decisions: ADR-003 to ADR-006.
+**EN:** Faro is a modular monolith API (`Faro.Tenants`, `Faro.Bookings`, `Faro.Notifications`, plus the `Faro.Billing` library) with a separate Billing service (own process and database, saga with outbox and idempotency), an Angular 22 front end (`src/Faro.Web`) and a Python AI service (`services/ai`, `faro-ai`: RAG with citations, booking agent with human approval, MCP). It runs in containers (Compose, kind + Helm), is delivered by GitHub Actions to dev and prod, is observed with OpenTelemetry and a local Grafana stack, and has a second cloud written and run locally (AWS on Floci; Azure as Bicep, never deployed: no paid cloud). Use cases go through MediatR; modules talk through events; `Faro.Architecture.Tests` fails the build on a forbidden reference. Steps 17 to 19 are documents only: [system design](docs/system-design.md), [client cases](docs/client-cases/README.md), [achievements](docs/achievements.md). What is left for the owner by hand: [docs/todo-patricio.md](docs/todo-patricio.md). Map of every document: [docs/INDEX.md](docs/INDEX.md); decisions: [docs/adr/](docs/adr/).
+**ES:** Monolito modular con servicio de Facturación aparte (saga con outbox e idempotencia), front Angular 22 y servicio Python de IA (`faro-ai`). Corre en contenedores (Compose, kind + Helm), se entrega con GitHub Actions a dev y prod, se observa con OpenTelemetry y Grafana local, y tiene una segunda nube escrita y corrida en local (AWS en Floci; Azure como Bicep, sin desplegar). Los pasos 17 a 19 son solo documentos. Lo que queda a mano del dueño: [docs/todo-patricio.md](docs/todo-patricio.md).
+
+The sections below keep how the first layers work (modules, HTTP API, front end, payment saga). / Las secciones de abajo conservan cómo funcionan las primeras capas.
+
+### Modules and HTTP API (steps 2 to 8) / Módulos y API HTTP
 
 Each module has a pure `Domain/` folder (no database, no web layer). Together they implement the booking rules BR-01 to BR-12 plus tenant isolation (BR-40 to BR-42) and the booking lifecycle (Pending, Confirmed, CheckedIn, Completed, Expired, Cancelled, NoShow).
 
@@ -88,7 +105,6 @@ Each release matches a step of the learning roadmap.
 | 5 | REST API: OpenAPI, validation, Problem Details, versioning, rate limiting |
 | 5B | Angular front end with four screens and a generated client (delivered, v0.5.1) |
 | 6 | SQL Server + EF Core, tenant isolation, no double booking, Redis cache (delivered, v0.6; [ADR-002](docs/adr/ADR-002-persistence-and-double-booking.md), [queries](docs/queries.md)) |
-| 6 | SQL Server, EF Core, tenant isolation, no double booking under concurrency, Redis cache |
 | 7 | Unit, integration (Testcontainers) and architecture tests, coverage gate, mutation testing (delivered, v0.7; [strategy](docs/testing-strategy.md)) |
 | 8 | Modular monolith, ADRs, C4 diagrams (delivered, v0.8; [architecture](docs/architecture.md)) |
 | 9 | Invoicing as a service, Service Bus, outbox, saga, idempotency (delivered, v0.9; [ADR-007 to ADR-010](docs/adr/ADR-008-payment-saga.md)) |
@@ -113,13 +129,15 @@ src/Faro.Billing.Contracts    Messages and queue names between Bookings and Bill
 src/Faro.Messaging            Outbox, inbox, Service Bus and in-memory transports, dead-letter admin
 src/Faro.Notifications        Module: notices (skeleton)
 src/Faro.Api                  Host: ASP.NET Core minimal API, EF Core mapping, migrations
-src/Faro.Web                  Angular front end (v0.5.1)
+src/Faro.Web                  Angular 22 front end
 tests/Faro.Domain.Tests       xUnit v3 + Shouldly: rules of every module
 tests/Faro.Architecture.Tests Layer and module rules (NetArchTest)
 tests/Faro.Api.Tests          HTTP tests (WebApplicationFactory, Testcontainers)
-docs/                    ADRs, design notes, AI workflow
+docs/                    ADRs, design notes, AI, system design, client cases, achievements (map: docs/INDEX.md)
 services/Faro.Billing.Service  Billing process: consumer, HTTP, own database, simulated provider
 tools/servicebus         Service Bus emulator (Docker) and dead-letter script (tools/dead-letters.ps1)
+services/ai              faro-ai: Python service (FastAPI, pgvector, LangGraph, MCP client), evals in tests/evals
+deploy/                  Compose, Dockerfiles, kind + Helm, Bicep (never deployed), Terraform (run on Floci)
 ```
 
 ## Identity and security (step 10) / Identidad y seguridad
@@ -136,7 +154,7 @@ Mandatory for every session, human or AI (full text in `AGENTS.md`): bilingual d
 
 ## Resumen en español
 
-Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: Facturación como servicio con mensajería (paso 9, v0.9): confirmar una reserva dispara una saga de pago (outbox, Azure Service Bus, inbox, idempotencia, mensajes muertos con reproceso) y sobrevive a matar al consumidor tras cobrar con un solo cobro. Antes, monolito modular (paso 8, v0.8): cuatro módulos (Tenants, Reservas, Facturación y Notificaciones, estos dos como esqueleto) que se comunican por eventos, casos de uso con MediatR y fronteras verificadas por tests de arquitectura (`docs/architecture.md`, ADR-003 a ADR-006); API REST con OpenAPI, validación, Problem Details, versionado, rate limiting e idempotencia sobre SQL Server y Redis. Convenciones y diagrama del recorrido de una request en `docs/api-guidelines.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
+Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: v0.16.29, paso 19 entregado (ver arriba): monolito modular con Facturación como servicio (saga de pago con outbox, inbox e idempotencia), front Angular 22, asistente de IA con RAG y agente con aprobación humana (`docs/ai.md`), contenedores, CI/CD, observabilidad y segunda nube en local. Los pasos 17 a 19 son documentos (`docs/system-design.md`, `docs/client-cases/`, `docs/achievements.md`). Decisiones en `docs/adr/`, mapa de documentos en `docs/INDEX.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
 
 Premisas obligatorias para toda sesión (texto completo en `AGENTS.md`): documentación en inglés y español; spec y código consistentes; accesos por `access.local.md` (ignorado por git) y login de cada CLI; rama y pull request para cada cambio; el trabajo repetitivo se convierte en skills versionados (`.claude/skills/`, `docs/skills.md`); lo viejo se marca (`Status:`, `DEPRECATED`) y se indexa en `docs/INDEX.md`.
 

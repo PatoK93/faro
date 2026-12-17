@@ -51,6 +51,7 @@ Status: current
 | TD-40 | 17 | Precios de modelos en `docs/system-design-ai.md` vienen de páginas de terceros y la carga es supuesto; sin prueba de carga | No hay modelo real ni cuenta (TD-22, TD-35) | Verificar en la lista oficial y medir tokens con un modelo real si Patricio lo habilita | open |
 | TD-41 | 18 | Cuarto entregable (portar una pantalla de Faro a React con IA) no se hizo | Patricio: «no ahora» | Fin de semana con IA en un lab aparte cuando lo decida (lo piden Motum y Nimble Gravity) | open |
 | TD-42 | 18 | Llamadas, grabaciones en inglés, demo de 5 min, capacitación y postmortem reales son de Patricio; `docs/client-cases/` solo trae el material | Práctica personal, no código | Patricio las hace y archiva `case-1-onepager.md` y el postmortem | open |
+| TD-43 | 19 | El README sigue con «Current state: roadmap step 9» (viejo; v0.16 en realidad) | Reescribirlo cambia contenido existente y no es parte del paso: premisa 21, se pregunta | Hecho 2026-12-16 por orden de Patricio: README reescrito a estado actual | closed |
 
 ## Cerrados / Closed
 
