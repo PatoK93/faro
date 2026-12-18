@@ -111,7 +111,10 @@ jobs:
       - name: React front end to end (step 23, FE-27) / Front React de punta a punta (specs de Angular contra React y los propios)
         # Same system as above, restarted: the "shared" project runs the Angular booking, a11y and assistant specs against React; "react" adds login, errors and FE-27.
         # El mismo sistema, reiniciado: el proyecto "shared" corre contra React los specs de reserva, a11y y asistente de Angular; "react" suma login, errores y FE-27.
-        run: npx playwright test -c playwright.react.config.ts
+        run: |
+          # The Angular run left its Keycloak container up; free the port so Playwright starts a fresh one. / La corrida de Angular dejó su Keycloak arriba; liberar el puerto.
+          docker ps -q --filter publish=8180 | xargs -r docker rm -f
+          npx playwright test -c playwright.react.config.ts
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
