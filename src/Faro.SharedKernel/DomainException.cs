@@ -22,6 +22,7 @@ public enum DomainErrorCode
     CheckInWindowClosed,          // BR-11
     CapacityExceeded,             // BR-12
     InvalidAttendees,             // BR-12
+    InvalidRelocationTarget,      // BR-57
 
     // Multi-tenant
     CrossTenantOperation,         // BR-40

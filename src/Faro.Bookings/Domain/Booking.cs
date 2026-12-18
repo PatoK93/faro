@@ -42,7 +42,8 @@ public sealed class Booking
 
     public TenantId TenantId { get; }
 
-    public SpaceId SpaceId { get; }
+    /// <summary>Space of the booking; changes only by a relocation (BR-57). / Espacio de la reserva; cambia solo por una reubicación (BR-57).</summary>
+    public SpaceId SpaceId { get; private set; }
 
     public MemberId MemberId { get; }
 
@@ -57,6 +58,9 @@ public sealed class Booking
     public string? PromoCode { get; }
 
     public BookingStatus Status { get; private set; }
+
+    /// <summary>The space went into maintenance and this live booking must move to another space or be cancelled (BR-07, BR-57). / El espacio entró en mantenimiento y esta reserva viva debe moverse a otro espacio o cancelarse (BR-07, BR-57).</summary>
+    public bool NeedsRelocation { get; private set; }
 
     public DateTimeOffset CreatedAt { get; }
 
@@ -159,6 +163,39 @@ public sealed class Booking
 
     public void RecordRefunded() => PaymentStatus = PaymentStatus.Refunded;
 
+    /// <summary>
+    /// BR-07: the space went into maintenance. Marks a live booking that has not started yet; returns false (and changes nothing) for any other booking.
+    /// BR-07: el espacio entró en mantenimiento. Marca una reserva viva que aún no empezó; retorna false (sin cambiar nada) para cualquier otra.
+    /// </summary>
+    public bool FlagForRelocation(DateTimeOffset now)
+    {
+        if (!IsActiveAt(now) || Status == BookingStatus.CheckedIn || Interval.Start <= now)
+        {
+            return false;
+        }
+
+        NeedsRelocation = true;
+        return true;
+    }
+
+    /// <summary>BR-07: maintenance ended before the booking was moved, so it stays where it is. / BR-07: terminó el mantenimiento antes de mover la reserva, así que se queda donde está.</summary>
+    public void ClearRelocationFlag() => NeedsRelocation = false;
+
+    /// <summary>
+    /// BR-57: moves the booking to another space, keeping interval, price and payment. Only a booking marked for relocation can move.
+    /// BR-57: mueve la reserva a otro espacio, conservando horario, precio y pago. Solo puede moverse una reserva marcada para reubicar.
+    /// </summary>
+    internal void RelocateTo(SpaceId target)
+    {
+        if (!NeedsRelocation)
+        {
+            throw new DomainException(DomainErrorCode.InvalidStateTransition, "BR-57", "Only a booking marked for relocation can be moved.");
+        }
+
+        SpaceId = target;
+        NeedsRelocation = false;
+    }
+
     public void CheckIn(DateTimeOffset now)
     {
         Require(Status == BookingStatus.Confirmed, BookingStatus.CheckedIn);
@@ -235,6 +272,11 @@ public sealed class Booking
     private void Move(BookingStatus target, DateTimeOffset now)
     {
         Status = target;
+        if (target != BookingStatus.Confirmed)
+        {
+            NeedsRelocation = false; // a finished or started booking is never moved (BR-57) / una reserva terminada o iniciada no se mueve (BR-57)
+        }
+
         _history.Add(new StatusChange(target, now.ToUniversalTime()));
     }
 }

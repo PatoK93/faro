@@ -71,6 +71,13 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         await scope.ServiceProvider.GetRequiredService<OverdueSweepJob>().RunAsync(CancellationToken.None);
     }
 
+    /// <summary>Runs the monthly fee job once, as Hangfire would (UC-214). / Corre el trabajo de cuota mensual una vez, como lo haría Hangfire (UC-214).</summary>
+    public async Task RunMonthlyFeesNowAsync()
+    {
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<MonthlyFeeJob>().RunAsync(CancellationToken.None);
+    }
+
     /// <summary>
     /// A client that is a TenantAdmin of whatever tenant the URL names (and of a new one for POST /tenants): the default of the older tests, which exercise rules and not access.
     /// Un cliente que es TenantAdmin del tenant que nombre la URL (y de uno nuevo en POST /tenants): el valor por defecto de los tests anteriores, que prueban reglas y no accesos.

@@ -15,10 +15,17 @@ public enum InvoiceStatus
     Refunded,
 }
 
+/// <summary>What an invoice bills: one booking (BR-50) or the monthly fee of a plan (BR-58). / Qué factura una factura: una reserva (BR-50) o la cuota mensual de un plan (BR-58).</summary>
+public enum InvoiceKind
+{
+    Booking,
+    MonthlyFee,
+}
+
 /// <summary>
-/// Invoice of one booking, owned by the Billing service (UC-60). It keeps the booking by id and a snapshot of the amounts, so Billing never reads Bookings'
+/// Invoice of one booking (UC-60) or of one monthly plan fee (BR-58), owned by the Billing service. It keeps the booking by id and a snapshot of the amounts, so Billing never reads Bookings'
 /// tables. Draft → Paid → Refunded, or Draft → Voided. The number is assigned when it is paid, which keeps the numbering free of gaps (BR-51).
-/// Factura de una reserva, propiedad del servicio de Facturación (UC-60). Guarda la reserva por id y una foto de los montos, así Facturación nunca lee las
+/// Factura de una reserva (UC-60) o de una cuota mensual de un plan (BR-58), propiedad del servicio de Facturación. Guarda la reserva por id y una foto de los montos, así Facturación nunca lee las
 /// tablas de Reservas. Borrador → Paga → Reembolsada, o Borrador → Anulada. El número se asigna al pagarse, lo que mantiene la numeración sin saltos (BR-51).
 /// </summary>
 public sealed class Invoice
@@ -31,7 +38,16 @@ public sealed class Invoice
 
     public TenantId TenantId { get; private set; }
 
-    public Guid BookingId { get; private set; }
+    /// <summary>Booking billed; null for a monthly fee. / Reserva facturada; null en una cuota mensual.</summary>
+    public Guid? BookingId { get; private set; }
+
+    public InvoiceKind Kind { get; private set; }
+
+    /// <summary>Member charged by a monthly fee; null for a booking invoice. / Miembro cobrado por una cuota mensual; null en una factura de reserva.</summary>
+    public Guid? MemberId { get; private set; }
+
+    /// <summary>Billed month "yyyy-MM" of a monthly fee; null for a booking invoice. / Mes facturado «yyyy-MM» de una cuota mensual; null en una factura de reserva.</summary>
+    public string? Period { get; private set; }
 
     /// <summary>Idempotency key of the charge (BR-54): the same key never charges twice. / Clave de idempotencia del cobro (BR-54): la misma clave nunca cobra dos veces.</summary>
     public Guid PaymentKey { get; private set; }
@@ -59,6 +75,23 @@ public sealed class Invoice
         Id = Guid.NewGuid(),
         TenantId = tenantId,
         BookingId = bookingId,
+        PaymentKey = paymentKey,
+        Net = net,
+        Vat = vat,
+        Total = total,
+        Currency = currency,
+        Status = InvoiceStatus.Draft,
+        CreatedAt = now,
+    };
+
+    /// <summary>BR-58: the monthly fee of a member for one period. One per (tenant, member, period). / BR-58: la cuota mensual de un miembro para un período. Una por (tenant, miembro, período).</summary>
+    public static Invoice DraftMonthlyFee(TenantId tenantId, Guid memberId, string period, Guid paymentKey, decimal net, decimal vat, decimal total, Currency currency, DateTimeOffset now) => new()
+    {
+        Id = Guid.NewGuid(),
+        TenantId = tenantId,
+        Kind = InvoiceKind.MonthlyFee,
+        MemberId = memberId,
+        Period = period,
         PaymentKey = paymentKey,
         Net = net,
         Vat = vat,

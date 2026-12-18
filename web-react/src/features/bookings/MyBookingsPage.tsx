@@ -50,6 +50,7 @@ export function MyBookingsPage() {
         to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
         1,
         100,
+        undefined,
       ),
     [api, tenantId, auth.memberId, status, from, to],
   );
@@ -190,6 +191,14 @@ export function MyBookingsPage() {
                           {' '}
                           <span className="meta" data-testid="payment-status">
                             {pay}
+                          </span>
+                        </>
+                      )}
+                      {b.needsRelocation && (
+                        <>
+                          {' '}
+                          <span className="meta" data-testid="needs-relocation">
+                            Reubicación pendiente: el espacio entró en mantenimiento; el equipo te lo va a mover o cancelar sin costo.
                           </span>
                         </>
                       )}

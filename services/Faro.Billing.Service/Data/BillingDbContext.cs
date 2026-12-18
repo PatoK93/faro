@@ -51,6 +51,7 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
         configurationBuilder.Properties<string>().HaveMaxLength(300);
         configurationBuilder.Properties<Currency>().HaveConversion<string>().HaveMaxLength(8);
         configurationBuilder.Properties<InvoiceStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<InvoiceKind>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<PaymentOutcome>().HaveConversion<string>().HaveMaxLength(20);
     }
 
@@ -63,7 +64,10 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
             e.ToTable("Invoices", "billing");
             e.HasKey(i => i.Id);
             e.Property(i => i.Id).ValueGeneratedNever();
-            e.HasIndex(i => new { i.TenantId, i.BookingId }).IsUnique();
+            e.Property(i => i.Kind).HasDefaultValue(InvoiceKind.Booking);
+            e.Property(i => i.Period).HasMaxLength(7);
+            e.HasIndex(i => new { i.TenantId, i.BookingId }).IsUnique().HasFilter("[BookingId] IS NOT NULL");
+            e.HasIndex(i => new { i.TenantId, i.MemberId, i.Period }).IsUnique().HasFilter("[Period] IS NOT NULL"); // BR-58: one fee per member and month / una cuota por miembro y mes
             e.HasIndex(i => new { i.TenantId, i.Number }).IsUnique().HasFilter("[Number] IS NOT NULL");
             e.HasQueryFilter(i => i.TenantId == CurrentTenant);
         });

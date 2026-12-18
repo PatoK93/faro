@@ -89,6 +89,12 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
                   @if (payment(b)) {
                     <span class="meta" data-testid="payment-status">{{ payment(b) }}</span>
                   }
+                  @if (b.needsRelocation) {
+                    <span class="meta" data-testid="needs-relocation"
+                      >Reubicación pendiente: el espacio entró en mantenimiento; el equipo te lo va a
+                      mover o cancelar sin costo.</span
+                    >
+                  }
                   @if (b.invoiceNumber) {
                     <span class="meta" data-testid="invoice">Factura {{ b.invoiceNumber }}</span>
                   }
@@ -191,6 +197,7 @@ export class MyBookingsPage {
         params.to ? new Date(`${params.to}T23:59:59`).toISOString() : undefined,
         1,
         100,
+        undefined,
       ),
   });
   protected readonly items = computed(() => this.bookings.value()?.items ?? []);

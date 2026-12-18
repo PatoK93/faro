@@ -150,6 +150,79 @@ public sealed class BookingScheduler(TimeProvider clock, PriceCalculator? pricin
     }
 
     /// <summary>
+    /// UC-211 (BR-07): the space went into maintenance, so every live booking that has not started yet is marked for relocation. Returns the ones marked.
+    /// UC-211 (BR-07): el espacio entró en mantenimiento, así que toda reserva viva que aún no empezó se marca para reubicar. Retorna las marcadas.
+    /// </summary>
+    public IReadOnlyList<Booking> FlagForRelocation(IEnumerable<Booking> bookingsOfSpace)
+    {
+        ArgumentNullException.ThrowIfNull(bookingsOfSpace);
+        var now = clock.GetUtcNow();
+        return [.. bookingsOfSpace.Where(b => b.FlagForRelocation(now))];
+    }
+
+    /// <summary>
+    /// UC-212 (BR-57): spaces where a booking marked for relocation could go: same type and location, active, big enough and free at its time
+    /// (cleaning buffer included). Sorted by name. Changes nothing.
+    /// UC-212 (BR-57): espacios a donde podría ir una reserva marcada para reubicar: mismo tipo y sede, activos, con capacidad y libres en su horario
+    /// (con el buffer de limpieza). Ordenados por nombre. No cambia nada.
+    /// </summary>
+    public IReadOnlyList<Space> RelocationOptions(Tenant tenant, Booking booking, IEnumerable<Booking> bookingsOfCandidates)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(booking);
+        ArgumentNullException.ThrowIfNull(bookingsOfCandidates);
+        EnsureSameTenant(tenant, booking.TenantId);
+        EnsureNeedsRelocation(booking);
+
+        var now = clock.GetUtcNow();
+        var others = bookingsOfCandidates.ToList();
+        return [.. tenant.Spaces
+            .Where(sp => IsRelocationTarget(tenant, tenant.GetSpace(booking.SpaceId), sp, booking)
+                && IsSpaceFree(tenant, sp, booking.Interval, others, now, booking.Id))
+            .OrderBy(sp => sp.Name, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// UC-213 (BR-57): moves a booking marked for relocation to <paramref name="targetId"/>. Interval, price and payment stay as they were. Any broken rule throws.
+    /// UC-213 (BR-57): mueve una reserva marcada para reubicar a <paramref name="targetId"/>. Horario, precio y pago quedan como estaban. Cualquier regla rota lanza error.
+    /// </summary>
+    public void Relocate(Tenant tenant, Booking booking, SpaceId targetId, IEnumerable<Booking> bookingsOfTarget)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(booking);
+        ArgumentNullException.ThrowIfNull(bookingsOfTarget);
+        EnsureSameTenant(tenant, booking.TenantId);
+        EnsureNeedsRelocation(booking);
+
+        var target = tenant.GetSpace(targetId);
+        EnsureBookable(target, tenant.GetLocation(target.LocationId));
+        if (!IsRelocationTarget(tenant, tenant.GetSpace(booking.SpaceId), target, booking))
+        {
+            throw new DomainException(
+                DomainErrorCode.InvalidRelocationTarget, "BR-57", "The target must be another space of the same type and location with room for the attendees.");
+        }
+
+        EnsureSpaceFree(tenant, target, booking.Interval, bookingsOfTarget, clock.GetUtcNow(), booking.Id);
+        booking.RelocateTo(targetId);
+    }
+
+    private static void EnsureNeedsRelocation(Booking booking)
+    {
+        if (!booking.NeedsRelocation)
+        {
+            throw new DomainException(DomainErrorCode.InvalidStateTransition, "BR-57", "The booking is not marked for relocation.");
+        }
+    }
+
+    private static bool IsRelocationTarget(Tenant tenant, Space from, Space candidate, Booking booking) =>
+        candidate.Id != from.Id
+        && candidate.Type == from.Type
+        && candidate.LocationId == from.LocationId
+        && candidate.Status == SpaceStatus.Active
+        && tenant.GetLocation(candidate.LocationId).Status == LocationStatus.Active
+        && (!candidate.IsMeetingRoom || booking.Attendees <= candidate.Capacity);
+
+    /// <summary>
     /// UC-03: refund the member would get if the booking were cancelled now (BR-30, BR-32, BR-33, BR-34). Changes nothing.
     /// UC-03: reembolso que recibiría el miembro si la reserva se cancelara ahora (BR-30, BR-32, BR-33, BR-34). No cambia nada.
     /// </summary>

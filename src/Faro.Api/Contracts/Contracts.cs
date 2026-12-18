@@ -63,6 +63,9 @@ public sealed record CancellationPolicyRequest(
 
 public sealed record CancellationPolicyResponse(decimal FullRefundBeyondHours, decimal PartialRefundFromHours, decimal PartialRate);
 
+/// <summary>UC-213: the space the booking moves to (BR-57). / UC-213: el espacio al que se mueve la reserva (BR-57).</summary>
+public sealed record RelocateBookingRequest(Guid SpaceId);
+
 public sealed record UnblockMemberRequest([property: Required, StringLength(200)] string Reason);
 
 public sealed record CreatePlanRequest(
@@ -120,7 +123,8 @@ public sealed record BookingResponse(
     PriceResponse Price,
     RefundResponse? Refund,
     PaymentStatus PaymentStatus,
-    string? InvoiceNumber);
+    string? InvoiceNumber,
+    bool NeedsRelocation);
 
 public sealed record PriceLineResponse(PriceStepKind Kind, string Description, decimal Amount);
 
@@ -177,5 +181,5 @@ internal static class Mapping
     };
 
     public static BookingResponse ToResponse(this Booking b) =>
-        new(b.Id.Value, b.SpaceId.Value, b.MemberId.Value, b.Interval.Start, b.Interval.End, b.Attendees, b.Status, b.CreatedAt, b.ExpiresAt, b.CancellationReason, b.PromoCode, b.Price.ToResponse(), b.Refund?.ToResponse(), b.PaymentStatus, b.InvoiceNumber);
+        new(b.Id.Value, b.SpaceId.Value, b.MemberId.Value, b.Interval.Start, b.Interval.End, b.Attendees, b.Status, b.CreatedAt, b.ExpiresAt, b.CancellationReason, b.PromoCode, b.Price.ToResponse(), b.Refund?.ToResponse(), b.PaymentStatus, b.InvoiceNumber, b.NeedsRelocation);
 }

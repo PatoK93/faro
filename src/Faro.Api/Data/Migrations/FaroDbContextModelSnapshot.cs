@@ -18,7 +18,7 @@ namespace Faro.Api.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -77,6 +77,9 @@ namespace Faro.Api.Data.Migrations
 
                     b.Property<Guid>("MemberId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("NeedsRelocation")
+                        .HasColumnType("bit");
 
                     b.Property<Guid?>("PaymentKey")
                         .HasColumnType("uniqueidentifier");
