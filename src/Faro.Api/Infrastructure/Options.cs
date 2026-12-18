@@ -22,6 +22,7 @@ internal sealed class RateLimitOptions
 }
 
 /// <summary>
+/// DEPRECATED(25 → Jobs:SweepCron, ADR-024): only the legacy PendingBookingSweeper reads this. / Solo lo lee el PendingBookingSweeper legado.
 /// How often the sweeper looks for pending bookings past their expiry (BR-09).
 /// Cada cuánto el barredor busca reservas pendientes vencidas (BR-09).
 /// </summary>

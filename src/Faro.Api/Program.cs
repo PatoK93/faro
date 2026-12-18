@@ -20,6 +20,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.FeatureManagement;
 using Scalar.AspNetCore;
+using Microsoft.AspNetCore.HttpOverrides;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,7 +41,6 @@ builder.AddFaroTelemetry("faro-api");
 
 // Options pattern, validated at startup. / Patrón de opciones, validado al arrancar.
 builder.Services.AddOptions<RateLimitOptions>().BindConfiguration(RateLimitOptions.Section).ValidateDataAnnotations().ValidateOnStart();
-builder.Services.AddOptions<ExpirationOptions>().BindConfiguration(ExpirationOptions.Section).ValidateDataAnnotations().ValidateOnStart();
 
 builder.Services.AddOptions<CorsOptions>().BindConfiguration(CorsOptions.Section);
 builder.Services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.Section);
@@ -73,7 +73,7 @@ builder.Services.AddSingleton<IAvailabilityCache>(sp =>
         options.AbortOnConnectFail = false; // start even if Redis is down; the cache fails open
         options.SyncTimeout = 700;
         options.AsyncTimeout = 700;
-        inner = new RedisAvailabilityCache(ConnectionMultiplexer.Connect(options), sp.GetRequiredService<ILogger<RedisAvailabilityCache>>());
+        inner = new RedisAvailabilityCache(ConnectionMultiplexer.Connect(options), sp.GetRequiredService<ILogger<RedisAvailabilityCache>>(), RedisAvailabilityCache.CreatePipeline(sp.GetRequiredService<TimeProvider>()));
     }
 
     // The "availability-cache" feature flag turns the cache on and off without a redeploy (UC-93). / El feature flag "availability-cache" enciende y apaga la caché sin redesplegar (UC-93).
@@ -140,7 +140,8 @@ builder.Services.AddMediatR(c =>
     c.RegisterServicesFromAssemblies(
         typeof(ITenantsDb).Assembly, typeof(IBookingsDb).Assembly, typeof(INotificationsDb).Assembly);
 });
-builder.Services.AddHostedService<PendingBookingSweeper>();
+// Background jobs (ADR-024): Hangfire replaced the PendingBookingSweeper hosted service. / Trabajos en segundo plano (ADR-024): Hangfire reemplazó al servicio PendingBookingSweeper.
+builder.Services.AddFaroJobs();
 
 // Messaging (ADR-007, ADR-008): this process orchestrates the payment saga. It sends commands to Billing through the outbox and applies Billing's replies
 // through the idempotent receiver. Billing is another process with its own database.
@@ -221,6 +222,16 @@ var app = builder.Build();
 
 // Pipeline order matters: errors first, then limits, then endpoints.
 // El orden del pipeline importa: primero errores, después límites, después endpoints.
+// Behind Faro.Gateway (ADR-023) the caller IP arrives in X-Forwarded-For; trusting it is opt-in (Gateway:TrustForwardedHeaders), only where the gateway is the one door. Without it the per-IP limit would count the gateway.
+// Detrás de Faro.Gateway (ADR-023) la IP del cliente llega en X-Forwarded-For; confiar en ella es opcional (Gateway:TrustForwardedHeaders), solo donde el gateway es la única puerta. Sin eso el límite por IP contaría al gateway.
+if (app.Configuration.GetValue("Gateway:TrustForwardedHeaders", false))
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
+
 app.UseFaroAzure(); // refreshes App Configuration (feature flags) per request; no-op without it / refresca App Configuration (feature flags) por request; sin efecto si no está
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
@@ -269,6 +280,7 @@ using (var startup = app.Services.CreateScope())
     }
 }
 
+app.UseFaroJobs();
 app.MapFaro();
 app.MapAssistant();
 app.MapMcp("/mcp").RequireAuthorization(p => p.RequireAuthenticatedUser()).RequireRateLimiting("per-client"); // MCP server (UC-136): tenant and member come from the token / servidor MCP: tenant y miembro salen del token

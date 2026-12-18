@@ -157,20 +157,22 @@ jobs:
       - name: Build the images / Construir las imágenes
         run: |
           docker build -f deploy/docker/Api.Dockerfile -t faro-api:ci .
+          docker build -f deploy/docker/Gateway.Dockerfile -t faro-gateway:ci .
+          docker build -f deploy/docker/Agent.Dockerfile -t faro-agent:ci .
           docker build -f deploy/docker/Billing.Dockerfile -t faro-billing:ci .
           docker build -f deploy/docker/Web.Dockerfile -t faro-web:ci .
           docker build -f deploy/docker/WebReact.Dockerfile -t faro-web-react:ci .
           docker build -f deploy/docker/Ai.Dockerfile -t faro-ai:ci .
       - name: Images run as non-root / Las imágenes corren sin root
         run: |
-          for i in faro-api faro-billing faro-web faro-web-react faro-ai; do
+          for i in faro-api faro-gateway faro-agent faro-billing faro-web faro-web-react faro-ai; do
             u=$(docker image inspect $i:ci --format '{{.Config.User}}')
             echo "$i user=$u"; test -n "$u" && test "$u" != "root" && test "$u" != "0"
           done
       - name: Image vulnerability gate / Gate de vulnerabilidades de las imágenes (step 13, UC-100, NFR-45)
         # High or critical with a known fix fails the build. Without a fix there is nothing to update: those are reported by the weekly Security workflow. / Alta o crítica con arreglo disponible falla.
         run: |
-          for i in faro-api faro-billing faro-web faro-web-react faro-ai; do
+          for i in faro-api faro-gateway faro-agent faro-billing faro-web faro-web-react faro-ai; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.69.3 image --ignorefile /.trivyignore --skip-dirs /app/.venv/lib/python3.15/site-packages/anthropic --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $i:ci
           done
       - name: Compose file is valid / El compose es válido

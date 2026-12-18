@@ -3,7 +3,7 @@
 #
 # Up / Levantar:   cd deploy/compose; cp .env.example .env  (fill it)  ;  docker compose up -d --build
 # Down and delete data / Bajar y borrar datos:   docker compose down -v
-# Web http://localhost:4200  Web React http://localhost:4300  API http://localhost:5080  Billing http://localhost:5090  faro-ai http://localhost:5100  Keycloak http://localhost:8180
+# Web http://localhost:4200  Web React http://localhost:4300  Gateway http://localhost:5080 (API behind it, direct on 5081)  Billing http://localhost:5090  faro-ai http://localhost:5100  Keycloak http://localhost:8180
 # Same ports as the development setup, so the Web image works unchanged. Dev mode only: no TLS, no hardening. / Mismos puertos que en desarrollo, así la imagen Web funciona igual. Solo desarrollo.
 name: faro
 services:
@@ -89,8 +89,9 @@ services:
       servicebus:
         condition: service_started
     ports:
-      - "5080:5080"
+      - "5081:5080"   # direct, for debugging; everything else enters through the gateway on 5080 / directo, para depurar; todo lo demás entra por el gateway en 5080
     environment:
+      Gateway__TrustForwardedHeaders: "true"   # the caller IP comes from the gateway (ADR-023) / la IP del cliente viene del gateway
       ConnectionStrings__Faro: "Server=sql;Database=Faro;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=true"
       Redis__Enabled: "true"
       Redis__ConnectionString: "redis:6379,abortConnect=false,connectTimeout=700,syncTimeout=700"
@@ -114,6 +115,38 @@ services:
       # Assistant (step 15B): the API only asks faro-ai (below); the model, RAG and vectors are faro-ai's. The service key is the one Billing uses. / Asistente (paso 15B): la API solo le pregunta a faro-ai; el modelo, el RAG y los vectores son de faro-ai.
       Ai__Enabled: ${AI_ENABLED:-true}
       Ai__ServiceUrl: http://ai:5100
+    restart: unless-stopped
+  # Gateway (step 25, ADR-023): the single door, on the port the fronts already use (5080); the API stays behind it. / Puerta única en el puerto que ya usan los fronts (5080); la API queda detrás.
+  gateway:
+    image: faro-gateway:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Gateway.Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "5080:5080"
+    environment:
+      ReverseProxy__Clusters__api__Destinations__d1__Address: http://api:5080/
+      Telemetry__OtlpEndpoint: http://otel:4317
+    restart: unless-stopped
+  # faro-agent (step 25, ADR-026): Microsoft Agent Framework agent that operates Faro through the gateway (MCP). Local Ollama on the host, no cloud. / Agente con Microsoft Agent Framework que opera Faro por el gateway (MCP). Ollama local en el host, sin nube.
+  agent:
+    image: faro-agent:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Agent.Dockerfile
+    depends_on:
+      - gateway
+    ports:
+      - "5110:5110"
+    environment:
+      Faro__McpUrl: http://gateway:5080/mcp
+      Agent__OllamaUrl: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      Agent__Model: ${AGENT_MODEL:-qwen3:8b}
+      Telemetry__OtlpEndpoint: http://otel:4317
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped
   # faro-ai (step 15B, Python/FastAPI): local Ollama on the host by default; AI_PROVIDER=Fake runs without a model (end-to-end tests); change the model or provider here, the API does not change.
   # faro-ai (paso 15B, Python/FastAPI): Ollama local en el host por defecto; AI_PROVIDER=Fake corre sin modelo; el modelo o el proveedor se cambian acá, la API no cambia.
