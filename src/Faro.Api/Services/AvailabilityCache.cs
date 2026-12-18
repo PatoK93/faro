@@ -1,4 +1,7 @@
 using System.Text.Json;
+using Polly;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 using StackExchange.Redis;
 
 namespace Faro.Api.Services;
@@ -16,13 +19,30 @@ internal sealed class NoAvailabilityCache : IAvailabilityCache
 }
 
 /// <summary>
+/// Redis implementation, behind a Polly pipeline (step 25, UC-202): a timeout per call and a circuit breaker, so while Redis is down the cache is skipped at once instead of waiting for a timeout on every request.
+/// Implementación con Redis, detrás de un pipeline de Polly (paso 25, UC-202): timeout por llamada y circuit breaker, así con Redis caído la caché se saltea de una vez en lugar de esperar un timeout en cada pedido.
 /// Redis implementation. Invalidation bumps a per-space version counter instead of deleting keys one by one:
 /// old entries become unreachable and expire by TTL. Redis down means a cache miss, never an error (fail open).
 /// Implementación con Redis. Invalidar sube un contador de versión por espacio en vez de borrar claves una a una:
 /// las entradas viejas quedan inalcanzables y vencen por TTL. Redis caído es un miss, nunca un error (falla abierto).
 /// </summary>
-internal sealed partial class RedisAvailabilityCache(IConnectionMultiplexer redis, ILogger<RedisAvailabilityCache> logger) : IAvailabilityCache, IDisposable
+internal sealed partial class RedisAvailabilityCache(IConnectionMultiplexer redis, ILogger<RedisAvailabilityCache> logger, ResiliencePipeline? pipeline = null) : IAvailabilityCache, IDisposable
 {
+    private readonly ResiliencePipeline _pipeline = pipeline ?? ResiliencePipeline.Empty;
+
+    /// <summary>The pipeline Faro uses: 300 ms per call; opens after 3 calls with at least half failing in 10 s; stays open 15 s. / El pipeline de Faro: 300 ms por llamada; abre tras 3 llamadas con al menos la mitad fallando en 10 s; queda abierto 15 s.</summary>
+    public static ResiliencePipeline CreatePipeline(TimeProvider clock) => new ResiliencePipelineBuilder { TimeProvider = clock }
+        .AddTimeout(TimeSpan.FromMilliseconds(300))
+        .AddCircuitBreaker(new CircuitBreakerStrategyOptions
+        {
+            FailureRatio = 0.5,
+            MinimumThroughput = 3,
+            SamplingDuration = TimeSpan.FromSeconds(10),
+            BreakDuration = TimeSpan.FromSeconds(15),
+            ShouldHandle = new PredicateBuilder().Handle<Exception>(),
+        })
+        .Build();
+
     public void Dispose() => redis.Dispose();
 
     public static readonly TimeSpan Ttl = TimeSpan.FromSeconds(30);
@@ -33,10 +53,13 @@ internal sealed partial class RedisAvailabilityCache(IConnectionMultiplexer redi
     {
         try
         {
-            var db = redis.GetDatabase();
-            var key = await KeyAsync(db, tenantId, spaceId, day, durationMinutes).ConfigureAwait(false);
-            var hit = await db.StringGetAsync(key).ConfigureAwait(false);
-            return hit.HasValue ? JsonSerializer.Deserialize<SpaceAvailability>((string)hit!, Json) : null;
+            return await _pipeline.ExecuteAsync(async _ =>
+            {
+                var db = redis.GetDatabase();
+                var key = await KeyAsync(db, tenantId, spaceId, day, durationMinutes).ConfigureAwait(false);
+                var hit = await db.StringGetAsync(key).ConfigureAwait(false);
+                return hit.HasValue ? JsonSerializer.Deserialize<SpaceAvailability>((string)hit!, Json) : null;
+            }, ct).ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // Cache failure must never fail the request. / Un fallo de la caché nunca debe romper el pedido.
         catch (Exception ex)
@@ -51,9 +74,12 @@ internal sealed partial class RedisAvailabilityCache(IConnectionMultiplexer redi
     {
         try
         {
-            var db = redis.GetDatabase();
-            var key = await KeyAsync(db, tenantId, spaceId, day, durationMinutes).ConfigureAwait(false);
-            await db.StringSetAsync(key, JsonSerializer.Serialize(value, Json), Ttl).ConfigureAwait(false);
+            await _pipeline.ExecuteAsync(async _ =>
+            {
+                var db = redis.GetDatabase();
+                var key = await KeyAsync(db, tenantId, spaceId, day, durationMinutes).ConfigureAwait(false);
+                await db.StringSetAsync(key, JsonSerializer.Serialize(value, Json), Ttl).ConfigureAwait(false);
+            }, ct).ConfigureAwait(false);
         }
 #pragma warning disable CA1031
         catch (Exception ex)
@@ -67,7 +93,7 @@ internal sealed partial class RedisAvailabilityCache(IConnectionMultiplexer redi
     {
         try
         {
-            await redis.GetDatabase().StringIncrementAsync(VersionKey(tenantId, spaceId)).ConfigureAwait(false);
+            await _pipeline.ExecuteAsync(async _ => await redis.GetDatabase().StringIncrementAsync(VersionKey(tenantId, spaceId)).ConfigureAwait(false), ct).ConfigureAwait(false);
         }
 #pragma warning disable CA1031
         catch (Exception ex)

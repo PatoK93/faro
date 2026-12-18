@@ -181,12 +181,8 @@ public sealed class ApiTests : IDisposable
 
         _factory.Clock.Advance(TimeSpan.FromMinutes(16));
 
-        var status = "Pending";
-        for (var i = 0; i < 100 && status == "Pending"; i++)
-        {
-            await Task.Delay(50);
-            status = (await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}")).GetProperty("status").GetString();
-        }
+        await _factory.SweepNowAsync();
+        var status = (await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}")).GetProperty("status").GetString();
 
         status.ShouldBe("Expired");
     }
@@ -202,12 +198,8 @@ public sealed class ApiTests : IDisposable
         // Booking starts Tuesday 10:00 local (13:00 UTC); the window closes 30 minutes later.
         _factory.Clock.Advance(TimeSpan.FromHours(25) + TimeSpan.FromMinutes(31));
 
-        var status = "Confirmed";
-        for (var i = 0; i < 100 && status == "Confirmed"; i++)
-        {
-            await Task.Delay(50);
-            status = (await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}")).GetProperty("status").GetString();
-        }
+        await _factory.SweepNowAsync();
+        var status = (await _http.GetFromJsonAsync<JsonElement>($"{s.Url}/bookings/{id}")).GetProperty("status").GetString();
 
         status.ShouldBe("NoShow");
         var noShows = await _factory.InDbAsync(s.Tenant, db => Task.FromResult(db.Members.Single(m => m.Id == new MemberId(s.Member)).NoShowCount));

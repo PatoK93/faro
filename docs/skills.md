@@ -26,6 +26,7 @@ Status: current
 ## Step 24 / Paso 24
 
 - `faro-analytics-checks`: the whole analytics chain: Faro event tests, then `faro-analytics` lint, unit tests, dbt build with its quality tests, and `run.ps1` (with or without Faro) / la cadena de analytics completa: pruebas del evento en Faro y los controles de `faro-analytics`.
+- `faro-architecture-checks`: step 25 checks: gateway and Polly tests, Hangfire jobs, MCP agent, Aspire AppHost build, front end-to-end through the gateway and the `stage4-architecture` lab / controles del paso 25: gateway, Hangfire, agente MCP, AppHost de Aspire, e2e por el gateway y el lab.
 
 ## Candidates / Candidatos
 

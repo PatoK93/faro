@@ -48,7 +48,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         ["Auth:Authority"] = TestTokens.Issuer,
         ["Auth:Audience"] = TestTokens.Audience,
         ["ServiceAuth:Key"] = ServiceKeyForTests,
-        ["Expiration:SweepSeconds"] = "30",
+        ["Jobs:Enabled"] = "false", // tests call OverdueSweepJob directly (SweepNowAsync) / los tests llaman a OverdueSweepJob directo
         ["Seed:Enabled"] = "false",
         ["Database:MigrateOnStartup"] = "true",
         ["Redis:Enabled"] = "false",
@@ -63,6 +63,13 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     public const string ServiceKeyForTests = "test-service-key-0123456789";
 
     public FakeTimeProvider Clock { get; } = new(Now);
+
+    /// <summary>Runs the overdue sweep once, as Hangfire would. / Corre el barrido una vez, como lo haría Hangfire.</summary>
+    public async Task SweepNowAsync()
+    {
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<OverdueSweepJob>().RunAsync(CancellationToken.None);
+    }
 
     /// <summary>
     /// A client that is a TenantAdmin of whatever tenant the URL names (and of a new one for POST /tenants): the default of the older tests, which exercise rules and not access.
@@ -201,6 +208,15 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
                 o.ConfigurationManager = new Microsoft.IdentityModel.Protocols.StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
                 o.TokenValidationParameters.ValidIssuer = TestTokens.Issuer;
             });
+            if (_settings.GetValueOrDefault("Jobs:Enabled") != "true")
+            {
+                // No Hangfire server unless the test asks for it: the tests call the job directly. / Sin servidor de Hangfire salvo que el test lo pida: los tests llaman al trabajo directo.
+                foreach (var d in s.Where(d => d.ServiceType == typeof(IHostedService) && (d.ImplementationFactory?.Method.DeclaringType?.Assembly.GetName().Name == "Hangfire.AspNetCore" || d.ImplementationType?.Assembly.GetName().Name == "Hangfire.AspNetCore")).ToList())
+                {
+                    s.Remove(d);
+                }
+            }
+
             s.RemoveAll<IMessageTransport>();
             s.AddSingleton<IMessageTransport>(Broker);
             s.AddHttpClient<BillingClient>().ConfigurePrimaryHttpMessageHandler(() => BillingHandler?.Invoke() ?? Billing.Server.CreateHandler());
