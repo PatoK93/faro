@@ -16,6 +16,7 @@ Status: current
 | Spec and roadmap artifacts / Artifacts | Claude account / Cuenta de Claude | Not transferable: recreate with `node private/tools/build-docs.mjs` (HTML + PDF from `private/*.txt`, Edge headless) and publish `private/artifacts/*/index.html` / No se transfieren: recrear con el script |
 | Connectors (artifacts, Docs, Chrome, scheduled tasks) / Conectores | Claude account | Reconnect by hand / Reconectar a mano |
 | Front tools / Herramientas del front: Node 24 LTS, npm packages (`package-lock.json`), Playwright Chromium, NSwag (`dotnet-tools.json`), Angular CLI MCP (`src/Faro.Web/.mcp.json`) | Repo + each PC / cada PC | `npm ci`, `npx playwright install chromium`, `dotnet tool restore` |
+| Claude Code hooks / Hooks de Claude Code: `.claude/settings.json` + `tools/hooks/block-python.mjs` (blocks Python from Claude tools / bloquea Python en las herramientas de Claude; needs Node) | Repo | `git clone` |
 | GitHub login | `gh auth login` on each PC / en cada PC | Per machine / Por máquina |
 | Local models and MCP configs / Modelos y configs MCP | PC (`~/.lmstudio`, `~/.continue`, VS Code, Ollama) | Copies in `private/machine-config/`; see `docs/local-llm.md` / Copias en `private/machine-config/` |
 
