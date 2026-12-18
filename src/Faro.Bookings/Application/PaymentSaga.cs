@@ -39,6 +39,7 @@ public sealed class PaymentApprovedHandler(IBookingsDb db, BookingScheduler sche
             var ofSpace = await db.LiveBookingsOfSpaceAsync(booking.SpaceId, booking.Interval.Start.AddDays(-1), booking.Interval.End.AddDays(1), cancellationToken).ConfigureAwait(false);
             scheduler.Confirm(tenant, member, booking, ofSpace);
             booking.RecordPaid(message.InvoiceNumber);
+            await AnalyticsEvents.EnqueueAsync(db, booking, AnalyticsStatus.Confirmed, clock, cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await events.Publish(new BookingConfirmed(message.TenantId, booking.Id.Value, booking.MemberId.Value, booking.Price.Total, booking.Price.Currency.ToString()), cancellationToken).ConfigureAwait(false);
         }
@@ -50,6 +51,7 @@ public sealed class PaymentApprovedHandler(IBookingsDb db, BookingScheduler sche
             if (booking.Status == BookingStatus.Pending)
             {
                 booking.Cancel(now, $"Payment received but the booking could not be confirmed: {ex.Message}");
+                await AnalyticsEvents.EnqueueAsync(db, booking, AnalyticsStatus.Cancelled, clock, cancellationToken).ConfigureAwait(false);
             }
 
             Outbox.Enqueue(db, Queues.BillingCommands, new VoidInvoiceRequested(message.TenantId, message.BookingId, key, ex.Code.ToString()), message.TenantId, clock);
@@ -104,6 +106,11 @@ internal static class PaymentFailure
 
         var wasPending = booking.Status == BookingStatus.Pending;
         booking.RecordPaymentFailed(failure, reason, clock.GetUtcNow());
+        if (wasPending)
+        {
+            await AnalyticsEvents.EnqueueAsync(db, booking, AnalyticsStatus.Cancelled, clock, cancellationToken).ConfigureAwait(false);
+        }
+
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         if (wasPending)
         {

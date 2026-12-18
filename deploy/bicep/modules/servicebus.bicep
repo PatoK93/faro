@@ -1,4 +1,4 @@
-// Service Bus Basic: queues only, which is all Faro uses (billing.commands and bookings.replies). Basic has no topics; the roadmap's emulator covers topics locally.
+// Service Bus Basic: queues only, which is all Faro uses (billing.commands, bookings.replies and analytics.events). Basic has no topics; the roadmap's emulator covers topics locally.
 // The identity gets Sender and Receiver, not Owner (least privilege, UC-91).
 // Service Bus Basic: solo colas, que es todo lo que usa Faro. Basic no tiene topics. La identidad recibe Sender y Receiver, no Owner (mínimo privilegio).
 param name string
@@ -22,7 +22,7 @@ resource namespace 'Microsoft.ServiceBus/namespaces@2022-10-01-preview' = {
   }
 }
 
-resource queues 'Microsoft.ServiceBus/namespaces/queues@2022-10-01-preview' = [for q in ['billing.commands', 'bookings.replies']: {
+resource queues 'Microsoft.ServiceBus/namespaces/queues@2022-10-01-preview' = [for q in ['billing.commands', 'bookings.replies', 'analytics.events']: {
   parent: namespace
   name: q
   properties: {

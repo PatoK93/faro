@@ -23,6 +23,10 @@ Status: current
 
 - `faro-front-checks`: both fronts (Angular and React): clients up to date, unit tests, build and the end-to-end run of each on a fresh stack / los dos fronts: clientes al día, pruebas, build y e2e de cada uno en un stack nuevo.
 
+## Step 24 / Paso 24
+
+- `faro-analytics-checks`: the whole analytics chain: Faro event tests, then `faro-analytics` lint, unit tests, dbt build with its quality tests, and `run.ps1` (with or without Faro) / la cadena de analytics completa: pruebas del evento en Faro y los controles de `faro-analytics`.
+
 ## Candidates / Candidatos
 
 - Add a new business rule end to end (code + test + note) / Agregar una regla de negocio de punta a punta (código + test + nota).

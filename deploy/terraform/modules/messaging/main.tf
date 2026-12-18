@@ -4,7 +4,7 @@ variable "name_prefix" { type = string }
 variable "max_receive_count" { type = number }
 
 locals {
-  queues = toset(["billing.commands", "bookings.replies"])
+  queues = toset(["billing.commands", "bookings.replies", "analytics.events"])
 }
 
 resource "aws_sqs_queue" "dead" {
