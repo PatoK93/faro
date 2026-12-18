@@ -32,6 +32,25 @@ internal sealed class BillingUnavailableException : Exception
 /// </summary>
 internal sealed class BillingClient(HttpClient http)
 {
+    /// <summary>UC-216: asks Billing to charge a rejected monthly fee again; null when there is no such fee. / UC-216: pide a Facturación cobrar de nuevo una cuota rechazada; null si no existe esa cuota.</summary>
+    public async Task<bool?> RetryMonthlyAsync(Guid tenantId, Guid invoiceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await http.PostAsync(new Uri($"api/v1/tenants/{tenantId}/invoices/monthly/{invoiceId}/retry", UriKind.Relative), null, cancellationToken).ConfigureAwait(false);
+            return response.StatusCode switch
+            {
+                HttpStatusCode.NotFound => null,
+                HttpStatusCode.Conflict => false,
+                _ => response.EnsureSuccessStatusCode() is not null,
+            };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutRejectedException or BrokenCircuitException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            throw new BillingUnavailableException("The billing service is not available right now.", ex);
+        }
+    }
+
     /// <summary>UC-215: monthly fee invoices of a period ("yyyy-MM"). / UC-215: facturas de cuota mensual de un período («yyyy-MM»).</summary>
     public async Task<IReadOnlyList<MonthlyInvoiceDto>> ListMonthlyAsync(Guid tenantId, string period, CancellationToken cancellationToken)
     {

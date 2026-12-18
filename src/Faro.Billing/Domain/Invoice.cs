@@ -122,6 +122,23 @@ public sealed class Invoice
         _ = now;
     }
 
+    /// <summary>
+    /// UC-216: a monthly fee whose payment was rejected or never answered is charged again with a new idempotency key. It goes back to Draft; it never had a number, so the numbering stays gapless (BR-51).
+    /// UC-216: una cuota mensual cuyo pago se rechazó o no respondió se cobra de nuevo con otra clave de idempotencia. Vuelve a Borrador; nunca tuvo número, así que la numeración sigue sin saltos (BR-51).
+    /// </summary>
+    public void ReopenForRetry(Guid newPaymentKey)
+    {
+        if (Kind != InvoiceKind.MonthlyFee)
+        {
+            throw new DomainException(DomainErrorCode.InvalidStateTransition, "BR-58", "Only a monthly fee can be charged again.");
+        }
+
+        Require(Status == InvoiceStatus.Voided, InvoiceStatus.Draft);
+        PaymentKey = newPaymentKey;
+        VoidReason = null;
+        Status = InvoiceStatus.Draft;
+    }
+
     /// <summary>Compensation: the paid charge was returned. / Compensación: el cobro pagado se devolvió.</summary>
     public void MarkRefunded(string reason)
     {

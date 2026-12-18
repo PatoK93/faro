@@ -40,7 +40,21 @@ public sealed record InvoiceVoided(Guid TenantId, Guid BookingId);
 public sealed record ChargeMonthlyFeeRequested(Guid TenantId, Guid MemberId, Guid PlanId, string Period, decimal Net, decimal Vat, decimal Total, string Currency, Guid PaymentKey);
 
 /// <summary>Read model of a monthly fee invoice. / Modelo de lectura de una factura de cuota mensual.</summary>
-public sealed record MonthlyInvoiceDto(Guid Id, Guid MemberId, string Period, string? Number, string Status, decimal Net, decimal Vat, decimal Total, string Currency, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt);
+public sealed record MonthlyInvoiceDto(Guid Id, Guid MemberId, string Period, string? Number, string Status, decimal Net, decimal Vat, decimal Total, string Currency, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt, string? VoidReason);
+
+/// <summary>
+/// Idempotency keys of the monthly fee (BR-54, BR-58). Attempt 1 is the first charge; every retry of a rejected fee (UC-216) uses the next attempt, so the provider treats it as a new charge while a repeated message of the same attempt never charges twice.
+/// Claves de idempotencia de la cuota mensual (BR-54, BR-58). El intento 1 es el primer cobro; cada reintento de una cuota rechazada (UC-216) usa el intento siguiente, así el proveedor lo trata como un cobro nuevo y un mensaje repetido del mismo intento nunca cobra dos veces.
+/// </summary>
+public static class MonthlyFeeKeys
+{
+    public static Guid PaymentKey(Guid tenantId, Guid memberId, string period, int attempt = 1)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        var text = attempt <= 1 ? $"monthly-fee:{tenantId:N}:{memberId:N}:{period}" : $"monthly-fee:{tenantId:N}:{memberId:N}:{period}:{attempt}";
+        return new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text))[..16]);
+    }
+}
 
 /// <summary>Read model of an invoice, served by the Billing service over HTTP. / Modelo de lectura de una factura, servido por el servicio de Facturación por HTTP.</summary>
 public sealed record InvoiceDto(Guid Id, Guid BookingId, string? Number, string Status, decimal Net, decimal Vat, decimal Total, string Currency, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt);

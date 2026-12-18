@@ -140,14 +140,27 @@ public sealed class ChargeMonthlyFeeHandler(IBillingDb db, IPaymentProvider prov
             db.Invoices.Add(invoice);
         }
 
+        if (invoice.Status == InvoiceStatus.Voided && message.PaymentKey != invoice.PaymentKey)
+        {
+            invoice.ReopenForRetry(message.PaymentKey); // a retry (UC-216): a new key, a new charge / un reintento (UC-216): clave nueva, cobro nuevo
+        }
+
         if (invoice.Status != InvoiceStatus.Draft)
         {
-            return; // already settled: say nothing, charge nothing / ya liquidada: no decir nada, no cobrar nada
+            return; // already settled, or a repeated message of an attempt already made: say nothing, charge nothing / ya liquidada, o mensaje repetido de un intento ya hecho: no decir nada, no cobrar nada
         }
 
         var outcome = await InvoiceSettlement.ChargeAsync(db, provider, faults, options.Value, invoice, message.PaymentKey, context, now, cancellationToken).ConfigureAwait(false);
         FaroTelemetry.PaymentResults.Add(1, new KeyValuePair<string, object?>("result", outcome == PaymentOutcome.Approved ? "approved" : outcome == PaymentOutcome.Declined ? "rejected" : "timed_out"));
     }
+}
+
+/// <summary>What happened to a retry request (UC-216). / Qué pasó con un pedido de reintento (UC-216).</summary>
+public enum RetryResult
+{
+    Requested,
+    NotFound,
+    NotRetryable,
 }
 
 /// <summary>UC-215: read the monthly fee invoices of a period (HTTP, synchronous). / UC-215: leer las facturas de cuota mensual de un período (HTTP, sincrónico).</summary>
@@ -158,7 +171,43 @@ public static class MonthlyInvoiceQueries
         ArgumentNullException.ThrowIfNull(db);
         db.UseTenant(tenantId);
         var items = await db.Invoices.AsNoTracking().Where(i => i.Kind == InvoiceKind.MonthlyFee && i.Period == period).OrderBy(i => i.CreatedAt).ThenBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. items.Select(i => new MonthlyInvoiceDto(i.Id, i.MemberId!.Value, i.Period!, i.Number, i.Status.ToString(), i.Net, i.Vat, i.Total, i.Currency.ToString(), i.CreatedAt, i.IssuedAt))];
+        return [.. items.Select(i => new MonthlyInvoiceDto(i.Id, i.MemberId!.Value, i.Period!, i.Number, i.Status.ToString(), i.Net, i.Vat, i.Total, i.Currency.ToString(), i.CreatedAt, i.IssuedAt, i.VoidReason))];
+    }
+}
+
+/// <summary>
+/// UC-216: asks to charge a rejected monthly fee again. The request goes to Billing's own command queue through the outbox, so the retry runs like the first charge (same handler, same provider, same numbering)
+/// and a double click makes the same key, which charges once (BR-54).
+/// UC-216: pide cobrar de nuevo una cuota mensual rechazada. El pedido va a la cola de comandos de Facturación por el outbox, así el reintento corre como el primer cobro (mismo manejador, mismo proveedor, misma numeración)
+/// y un doble clic produce la misma clave, que cobra una vez (BR-54).
+/// </summary>
+public static class MonthlyInvoiceCommands
+{
+    public static async Task<RetryResult> RetryAsync(IBillingDb db, Guid tenantId, Guid invoiceId, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        db.UseTenant(tenantId);
+        var invoice = await db.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId && i.Kind == InvoiceKind.MonthlyFee, cancellationToken).ConfigureAwait(false);
+        if (invoice is null)
+        {
+            return RetryResult.NotFound;
+        }
+
+        if (invoice.Status != InvoiceStatus.Voided)
+        {
+            return RetryResult.NotRetryable;
+        }
+
+        var attempts = await db.PaymentAttempts.Where(a => a.InvoiceId == invoice.Id).Select(a => a.PaymentKey).Distinct().CountAsync(cancellationToken).ConfigureAwait(false);
+        var key = MonthlyFeeKeys.PaymentKey(tenantId, invoice.MemberId!.Value, invoice.Period!, attempts + 1);
+        Outbox.Enqueue(
+            db,
+            Queues.BillingCommands,
+            new ChargeMonthlyFeeRequested(tenantId, invoice.MemberId.Value, Guid.Empty, invoice.Period!, invoice.Net, invoice.Vat, invoice.Total, invoice.Currency.ToString(), key),
+            tenantId,
+            clock);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return RetryResult.Requested;
     }
 }
 

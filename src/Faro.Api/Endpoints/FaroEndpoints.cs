@@ -222,6 +222,16 @@ internal static class FaroEndpoints
             .RequireAuthorization(FaroPolicies.Staff).WithName("ListMonthlyInvoices")
             .WithSummary("Monthly plan fee invoices of a period (default: this month), read from the Billing service / Facturas de cuota mensual de un período (por defecto este mes), leídas del servicio de Facturación (BR-58)");
 
+        v1.MapPost("/{tenantId:guid}/monthly-invoices/{invoiceId:guid}/retry", async (Guid tenantId, Guid invoiceId, BillingClient billing, CancellationToken ct) =>
+            await billing.RetryMonthlyAsync(tenantId, invoiceId, ct).ConfigureAwait(false) switch
+            {
+                true => (IResult)TypedResults.StatusCode(StatusCodes.Status202Accepted),
+                false => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Only a rejected monthly fee can be charged again"),
+                null => throw NotFoundException.For("Invoice", invoiceId),
+            })
+            .RequireAuthorization(FaroPolicies.Staff).WithName("RetryMonthlyInvoice")
+            .WithSummary("Charge a rejected monthly fee again with a new idempotency key (UC-216) / Cobrar de nuevo una cuota mensual rechazada con una clave de idempotencia nueva (UC-216)");
+
         bookings.MapGet("/{bookingId:guid}/relocation-options", async (Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct) =>
             TypedResults.Ok((await mediator.Send(new RelocationOptionsQuery(tenantId, bookingId), ct).ConfigureAwait(false)).Select(x => x.ToResponse())))
             .RequireAuthorization(FaroPolicies.Staff).WithName("RelocationOptions")
