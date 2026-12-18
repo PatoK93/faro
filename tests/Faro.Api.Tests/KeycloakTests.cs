@@ -95,14 +95,25 @@ public sealed class KeycloakTests : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString()!;
     }
 
-    private static string RealmFile()
+    /// <summary>
+    /// Finds the realm file from the repository root. It looks upward from the binaries, then from the working directory, then from this source file (known at compile time), then from FARO_REPO_ROOT, so it also works
+    /// when the tests are built outside bin (the antivirus workaround, TD-65).
+    /// Busca el archivo del realm desde la raíz del repositorio: hacia arriba desde los binarios, luego desde el directorio de trabajo, luego desde este archivo fuente (conocido al compilar) y luego en FARO_REPO_ROOT, así
+    /// funciona también cuando los tests se compilan fuera de bin (el workaround del antivirus, TD-65).
+    /// </summary>
+    private static string RealmFile([System.Runtime.CompilerServices.CallerFilePath] string? sourceFile = null)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Faro.sln")))
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory(), Path.GetDirectoryName(sourceFile), Environment.GetEnvironmentVariable("FARO_REPO_ROOT") })
         {
-            dir = dir.Parent;
+            for (var dir = start is null ? null : new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+            {
+                if (File.Exists(Path.Combine(dir.FullName, "Faro.sln")))
+                {
+                    return Path.Combine(dir.FullName, "tools", "keycloak", "realm-faro.json");
+                }
+            }
         }
 
-        return Path.Combine(dir!.FullName, "tools", "keycloak", "realm-faro.json");
+        throw new FileNotFoundException("Faro.sln not found above the binaries or the working directory; set FARO_REPO_ROOT.");
     }
 }
