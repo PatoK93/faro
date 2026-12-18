@@ -13,4 +13,4 @@ Status: current
 
 **Not applied from the roadmap / Del roadmap no se aplicó.** EN: API Management, Functions, Logic Apps and Event Grid are written about but not deployed (Azure is out, premise 17); `docs/azure-vs-aws.md` and the lab review cover the concepts. .NET Aspire service defaults are not used in the services: Faro already has its own telemetry setup (`Faro.Observability`). ES: APIM, Functions, Logic Apps y Event Grid no se despliegan (Azure fuera).
 
-**Consequences / Consecuencias.** EN: one more hop (a few ms) and one more process to run; the chart and kind do not have the gateway yet (TD-66). The breaker is one per gateway process, not per route, because there is one cluster. ES: un salto más y un proceso más; el chart y kind todavía no lo tienen (TD-66).
+**Consequences / Consecuencias.** EN: one more hop (a few ms) and one more process to run; the chart and kind do not have the gateway yet (TD-66). The breaker is one per gateway process, not per route, because there is one cluster. ES: un salto más y un proceso más; el chart, kind y el pipeline lo llevan desde el cierre del paso 25 (TD-66).

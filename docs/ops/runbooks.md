@@ -26,6 +26,15 @@ Status: current
 2. **Mitigate / Mitigar.** As in slo-1-fast-burn step 3. If a flood is the cause of the outage, find who sends it and raise or fix the limit.
 3. **Confirm / Confirmar.** 5xx at zero for 10 min and the alert back to Normal. If the pod is gone and no data arrives, the alert stays Normal (noDataState OK): check the pods by hand.
 
+## job-failed
+
+**EN:** *Ticket (TD-68).* A Hangfire background job (today: `OverdueSweepJob`, the sweep of overdue pending bookings, BR-09) failed after its last retry. Nobody is woken up, but expired bookings keep holding their slot until it runs again.
+**ES:** *Ticket (TD-68).* Un trabajo de Hangfire (hoy `OverdueSweepJob`, el barrido de reservas pendientes vencidas, BR-09) falló tras su último reintento. Nadie se despierta, pero las reservas vencidas siguen ocupando su horario hasta que corra de nuevo.
+
+1. **Check / Verificar.** The dashboard panel "Background jobs failed for good" names the job. The API logs of that minute carry the exception (`Hangfire.Server` category). With `Jobs__Dashboard=true` and a platform-admin token, `/hangfire` shows the failed job and its stack.
+2. **Mitigate / Mitigar.** The recurring job keeps running every minute, so a transient cause (database restart) heals by itself: check that the next run succeeds. A permanent cause (bad data, a bug) needs a fix and a deploy; meanwhile `/hangfire` lets a platform admin retry the failed run by hand.
+3. **Confirm / Confirmar.** No new `faro_jobs_failed_total` increase for 15 min and the alert back to Normal.
+
 ## slo-1-slow-burn
 
 **EN:** *Ticket.* Errors at more than 6x the budget during 30 min and 6 h: a low steady failure rate. Nobody is woken up, but the budget runs out in about 5 days.

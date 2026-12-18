@@ -16,7 +16,8 @@ spec:
     - name: probe
       image: busybox:1.37.0
       imagePullPolicy: IfNotPresent
-      command: ["wget", "-q", "-O", "-", "--timeout=10", "http://api:5080/health/ready"]
+      # The API directly, and through the gateway where it is on (step 25). / La API directa y, donde está, por el gateway (paso 25).
+      command: ["sh", "-c", "wget -q -O - --timeout=10 http://api:5080/health/ready{{ if .Values.gateway.enabled }} && wget -q -O - --timeout=10 http://gateway:5080/health/ready{{ end }}"]
       resources:
         requests: { cpu: 10m, memory: 16Mi }
         limits: { cpu: 50m, memory: 32Mi }

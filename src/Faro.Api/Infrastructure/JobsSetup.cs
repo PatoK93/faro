@@ -36,6 +36,7 @@ internal static class JobsSetup
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
+            .UseFilter(new JobFailureMetricFilter())
             .UseSqlServerStorage(sp.GetRequiredService<IConfiguration>().GetConnectionString("Faro"), new Hangfire.SqlServer.SqlServerStorageOptions { SchemaName = "hangfire", PrepareSchemaIfNecessary = true }));
         services.AddHangfireServer(o => o.WorkerCount = 2);
         return services;

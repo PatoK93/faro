@@ -462,7 +462,7 @@
       "gridPos": {
         "x": 0,
         "y": 24,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -492,9 +492,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 24,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -518,9 +518,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 16,
+        "x": 12,
         "y": 24,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -537,6 +537,32 @@
     },
     {
       "id": 19,
+      "type": "timeseries",
+      "title": "Background jobs failed for good (15m) by job",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 24,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (job) (increase(faro_jobs_failed_total[15m]))",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "id": 20,
       "type": "row",
       "title": "Traces and logs (click a trace_id to jump)",
       "gridPos": {
@@ -549,7 +575,7 @@
       "panels": []
     },
     {
-      "id": 20,
+      "id": 21,
       "type": "table",
       "title": "Slowest traces of faro-api (> 300 ms)",
       "datasource": {
@@ -577,7 +603,7 @@
       ]
     },
     {
-      "id": 21,
+      "id": 22,
       "type": "logs",
       "title": "Warnings and errors",
       "datasource": {
@@ -607,7 +633,7 @@
       ]
     },
     {
-      "id": 22,
+      "id": 23,
       "type": "row",
       "title": "AI · assistant and booking agent (faro-ai)",
       "gridPos": {
@@ -620,7 +646,7 @@
       "panels": []
     },
     {
-      "id": 23,
+      "id": 24,
       "type": "timeseries",
       "title": "Agent runs / min by outcome",
       "datasource": {
@@ -646,7 +672,7 @@
       ]
     },
     {
-      "id": 24,
+      "id": 25,
       "type": "timeseries",
       "title": "Model tokens / min by direction",
       "datasource": {
@@ -672,7 +698,7 @@
       ]
     },
     {
-      "id": 25,
+      "id": 26,
       "type": "timeseries",
       "title": "Model call latency p95 by step",
       "datasource": {
@@ -704,7 +730,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 27,
       "type": "stat",
       "title": "Estimated cost per agent run (USD, 1h)",
       "datasource": {
@@ -737,7 +763,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 28,
       "type": "row",
       "title": "Error budget · SLO-1, 30 days",
       "gridPos": {
@@ -750,7 +776,7 @@
       "panels": []
     },
     {
-      "id": 28,
+      "id": 29,
       "type": "stat",
       "title": "Error budget remaining (30d)",
       "datasource": {
@@ -802,7 +828,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 30,
       "type": "stat",
       "title": "Hours until the budget is gone at the 1h burn rate",
       "datasource": {
@@ -852,7 +878,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 31,
       "type": "timeseries",
       "title": "Budget spent (1 = all of it)",
       "datasource": {

@@ -138,12 +138,14 @@ services:
       dockerfile: deploy/docker/Agent.Dockerfile
     depends_on:
       - gateway
+      - redis
     ports:
       - "5110:5110"
     environment:
       Faro__McpUrl: http://gateway:5080/mcp
       Agent__OllamaUrl: ${OLLAMA_URL:-http://host.docker.internal:11434}
       Agent__Model: ${AGENT_MODEL:-qwen3:8b}
+      Agent__RedisConnectionString: redis:6379,abortConnect=false
       Telemetry__OtlpEndpoint: http://otel:4317
     extra_hosts:
       - "host.docker.internal:host-gateway"

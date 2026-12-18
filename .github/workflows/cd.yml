@@ -71,12 +71,12 @@ jobs:
         run: tools/delivery/build-images.ps1 -Version '${{ steps.v.outputs.version }}' -ImagePrefix '${{ steps.v.outputs.prefix }}'
       - name: Scan the release images / Escanear las imágenes del release
         run: |
-          for i in api billing web ai; do
+          for i in api gateway billing web ai; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.69.3 image --ignorefile /.trivyignore --skip-dirs /app/.venv/lib/python3.15/site-packages/anthropic --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
           done
       - name: Publish and record the digests / Publicar y registrar los digests
         run: |
-          for i in api billing web ai; do
+          for i in api gateway billing web ai; do
             ref="${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
             docker push "$ref"
             echo "- \`$ref\` $(docker image inspect "$ref" --format '{{index .RepoDigests 0}}')" >> "$GITHUB_STEP_SUMMARY"
@@ -87,7 +87,7 @@ jobs:
         id: sign
         # Keyless: Cosign signs the digest with this workflow's identity (Sigstore), no key is stored anywhere. / Sin clave: Cosign firma el digest con la identidad del workflow.
         run: |
-          for i in api billing web ai; do
+          for i in api gateway billing web ai; do
             ref="${{ steps.v.outputs.prefix }}faro-$i:${{ steps.v.outputs.version }}"
             digest_ref="$(docker image inspect "$ref" --format '{{index .RepoDigests 0}}')"
             echo "digest-$i=${digest_ref#*@}" >> "$GITHUB_OUTPUT"
@@ -101,6 +101,11 @@ jobs:
         with:
           subject-name: ${{ steps.v.outputs.prefix }}faro-api
           subject-digest: ${{ steps.sign.outputs.digest-api }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.v.outputs.prefix }}faro-gateway
+          subject-digest: ${{ steps.sign.outputs.digest-gateway }}
           push-to-registry: true
       - uses: actions/attest-build-provenance@v4
         with:
@@ -140,7 +145,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           id="^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/cd.yml@"
-          for i in api billing web ai; do
+          for i in api gateway billing web ai; do
             ref="${{ needs.build.outputs.prefix }}faro-$i:${{ needs.build.outputs.version }}"
             cosign verify --certificate-identity-regexp "$id" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref" > /dev/null
             cosign verify-attestation --type cyclonedx --certificate-identity-regexp "$id" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref" > /dev/null

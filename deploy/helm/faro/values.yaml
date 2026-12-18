@@ -2,6 +2,7 @@
 # Valores del chart de Faro (UC-83). Los secretos NUNCA van acá: pasarlos con --set o apuntar a un Secret existente (UC-76).
 images:
   api: faro-api:dev
+  gateway: faro-gateway:dev
   billing: faro-billing:dev
   ai: faro-ai:dev
   web: faro-web:dev
@@ -49,6 +50,17 @@ ai:
   resources:
     requests: { cpu: 25m, memory: 96Mi }
     limits: { memory: 256Mi }
+
+# Gateway (step 25, ADR-023): the public door in front of the API. It takes the NodePort and the Ingress the API had; the API stays inside the cluster.
+# Gateway (paso 25, ADR-023): la puerta pública delante de la API. Toma el NodePort y el Ingress que tenía la API; la API queda dentro del clúster.
+gateway:
+  enabled: true
+  nodePort: 0
+  replicas: 2
+  shutdownSeconds: 25
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 128Mi }
 
 api:
   nodePort: 0   # 0 = ClusterIP behind the Ingress / 0 = ClusterIP detrás del Ingress
