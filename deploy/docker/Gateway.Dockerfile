@@ -21,6 +21,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS runtime
 WORKDIR /app
 COPY --from=build /out ./
 # The base image runs as the non-root user "app" (uid 64198). "Urls" overrides appsettings.json (an env var is read after it). / La imagen base corre como usuario sin root «app». «Urls» pisa a appsettings.json.
+# Links the new GHCR package to this repository so the workflow token may create and push it. / Vincula el paquete nuevo de GHCR a este repositorio para que el token del workflow pueda crearlo y subirlo.
+LABEL org.opencontainers.image.source="https://github.com/PatoK93/faro"
 ENV Urls=http://+:5080 \
     DOTNET_gcServer=0 \
     DOTNET_EnableDiagnostics=0
