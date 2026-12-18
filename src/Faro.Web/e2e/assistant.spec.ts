@@ -49,8 +49,9 @@ test.describe('Assistant', () => {
 
   // Step 15C (FE-25, FE-26): the agent proposes a booking through MCP and nothing exists until the person approves. Crosses browser, API, faro-ai (LangGraph), the API's /mcp and the database.
   // Paso 15C: el agente propone una reserva por MCP y no existe nada hasta que la persona aprueba.
+  // 14 days ahead: the booking-flow spec uses the next business day, and on a Friday (UTC) that is the Monday the agent also asked for (3 days), so the two collided in CI on 2026-12-18. / 14 días: booking-flow usa el próximo día hábil y un viernes (UTC) coincidía con el lunes que pedía el agente.
   const weekday = (): string => {
-    const d = new Date(Date.now() + 3 * 86_400_000);
+    const d = new Date(Date.now() + 14 * 86_400_000);
     while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
     return d.toISOString().slice(0, 10);
   };
