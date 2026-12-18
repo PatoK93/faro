@@ -58,9 +58,25 @@ public sealed class Space
 
     public bool IsMeetingRoom => Type == SpaceType.MeetingRoom;
 
-    public void StartMaintenance() => Status = SpaceStatus.UnderMaintenance;
+    /// <summary>BR-07: no new bookings while it lasts. A deactivated space cannot enter maintenance. / BR-07: sin reservas nuevas mientras dure. Un espacio dado de baja no puede entrar en mantenimiento.</summary>
+    public void StartMaintenance()
+    {
+        if (Status == SpaceStatus.Inactive)
+        {
+            throw new DomainException(DomainErrorCode.SpaceInactive, "UC-10", "A deactivated space cannot enter maintenance.");
+        }
 
-    public void EndMaintenance() => Status = SpaceStatus.Active;
+        Status = SpaceStatus.UnderMaintenance;
+    }
+
+    /// <summary>Back to Active only from maintenance; it never reactivates a deactivated space. / Vuelve a Activo solo desde mantenimiento; nunca reactiva un espacio dado de baja.</summary>
+    public void EndMaintenance()
+    {
+        if (Status == SpaceStatus.UnderMaintenance)
+        {
+            Status = SpaceStatus.Active;
+        }
+    }
 
     /// <summary>
     /// UC-10: edits the catalog data. Type and location do not change; existing bookings keep their data.

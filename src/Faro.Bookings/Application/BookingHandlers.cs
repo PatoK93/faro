@@ -169,7 +169,7 @@ public sealed class GetBookingHandler(IBookingsDb db) : IRequestHandler<GetBooki
 }
 
 public sealed record ListBookingsQuery(
-    Guid TenantId, Guid? MemberId, BookingStatus? Status, DateTimeOffset? From, DateTimeOffset? To, int Page, int PageSize) : IRequest<PagedItems<Booking>>;
+    Guid TenantId, Guid? MemberId, BookingStatus? Status, DateTimeOffset? From, DateTimeOffset? To, int Page, int PageSize, bool? NeedsRelocation = null) : IRequest<PagedItems<Booking>>;
 
 public sealed class ListBookingsHandler(IBookingsDb db) : IRequestHandler<ListBookingsQuery, PagedItems<Booking>>
 {
@@ -186,7 +186,8 @@ public sealed class ListBookingsHandler(IBookingsDb db) : IRequestHandler<ListBo
             (request.MemberId == null || b.MemberId == new MemberId(request.MemberId.Value))
             && (request.Status == null || b.Status == request.Status)
             && (request.From == null || b.Interval.Start >= request.From)
-            && (request.To == null || b.Interval.Start < request.To));
+            && (request.To == null || b.Interval.Start < request.To)
+            && (request.NeedsRelocation == null || b.NeedsRelocation == request.NeedsRelocation));
         var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
         var items = await query.OrderBy(b => b.Interval.Start).ThenBy(b => b.Id)
             .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToListAsync(cancellationToken).ConfigureAwait(false);

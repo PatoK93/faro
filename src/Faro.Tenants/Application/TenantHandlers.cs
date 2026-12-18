@@ -195,6 +195,31 @@ public sealed class DeactivateSpaceHandler(ITenantsDb db, IPublisher events) : I
     }
 }
 
+/// <summary>UC-211: puts a space into maintenance (<c>Start</c> true) or back in service (BR-07). / UC-211: pone un espacio en mantenimiento (<c>Start</c> true) o lo devuelve al servicio (BR-07).</summary>
+public sealed record SetSpaceMaintenanceCommand(Guid TenantId, Guid SpaceId, bool Start) : IRequest<Space>;
+
+public sealed class SetSpaceMaintenanceHandler(ITenantsDb db, IPublisher events) : IRequestHandler<SetSpaceMaintenanceCommand, Space>
+{
+    public async Task<Space> Handle(SetSpaceMaintenanceCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var space = await db.FindSpaceAsync(request.TenantId, request.SpaceId, cancellationToken).ConfigureAwait(false);
+        if (request.Start)
+        {
+            space.StartMaintenance();
+        }
+        else
+        {
+            space.EndMaintenance();
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await events.Publish(new SpaceMaintenanceChanged(request.TenantId, request.SpaceId, request.Start), cancellationToken).ConfigureAwait(false);
+        await events.Publish(new SpaceChanged(request.TenantId, request.SpaceId), cancellationToken).ConfigureAwait(false);
+        return space;
+    }
+}
+
 public sealed record GetCancellationPolicyQuery(Guid TenantId) : IRequest<CancellationPolicy>;
 
 public sealed class GetCancellationPolicyHandler(ITenantsDb db) : IRequestHandler<GetCancellationPolicyQuery, CancellationPolicy>

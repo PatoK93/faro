@@ -33,5 +33,14 @@ public sealed record BookingPaymentTimedOut(Guid TenantId, Guid BookingId);
 /// <summary>Reply to the compensation: the charge was refunded and the invoice is void. / Respuesta a la compensación: el cobro se reembolsó y la factura quedó anulada.</summary>
 public sealed record InvoiceVoided(Guid TenantId, Guid BookingId);
 
+/// <summary>
+/// Monthly plan fee of one member for one period (BR-58, UC-214). <paramref name="Period"/> is "yyyy-MM" (UTC). <paramref name="PaymentKey"/> is derived from tenant, member and period, so the same month never charges twice (BR-54). Billing answers nothing: nobody waits for it.
+/// Cuota mensual del plan de un miembro para un período (BR-58, UC-214). <paramref name="Period"/> es «yyyy-MM» (UTC). <paramref name="PaymentKey"/> se deriva de tenant, miembro y período, así el mismo mes nunca cobra dos veces (BR-54). Facturación no responde nada: nadie lo espera.
+/// </summary>
+public sealed record ChargeMonthlyFeeRequested(Guid TenantId, Guid MemberId, Guid PlanId, string Period, decimal Net, decimal Vat, decimal Total, string Currency, Guid PaymentKey);
+
+/// <summary>Read model of a monthly fee invoice. / Modelo de lectura de una factura de cuota mensual.</summary>
+public sealed record MonthlyInvoiceDto(Guid Id, Guid MemberId, string Period, string? Number, string Status, decimal Net, decimal Vat, decimal Total, string Currency, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt);
+
 /// <summary>Read model of an invoice, served by the Billing service over HTTP. / Modelo de lectura de una factura, servido por el servicio de Facturación por HTTP.</summary>
 public sealed record InvoiceDto(Guid Id, Guid BookingId, string? Number, string Status, decimal Net, decimal Vat, decimal Total, string Currency, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt);

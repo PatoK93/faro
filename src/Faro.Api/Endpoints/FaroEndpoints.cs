@@ -64,6 +64,16 @@ internal static class FaroEndpoints
             return TypedResults.NoContent();
         }).RequireAuthorization(FaroPolicies.Admin).WithName("DeactivateSpace").WithSummary("Logical delete / Baja lógica");
 
+        spaces.MapPost("/{spaceId:guid}/maintenance", async (Guid tenantId, Guid spaceId, ISender mediator, CancellationToken ct) =>
+            TypedResults.Ok((await mediator.Send(new SetSpaceMaintenanceCommand(tenantId, spaceId, true), ct).ConfigureAwait(false)).ToResponse()))
+            .RequireAuthorization(FaroPolicies.Staff).WithName("StartSpaceMaintenance")
+            .WithSummary("Put the space in maintenance: no new bookings, live ones are marked for relocation (BR-07) / Poner el espacio en mantenimiento: sin reservas nuevas, las vivas quedan marcadas para reubicar (BR-07)");
+
+        spaces.MapDelete("/{spaceId:guid}/maintenance", async (Guid tenantId, Guid spaceId, ISender mediator, CancellationToken ct) =>
+            TypedResults.Ok((await mediator.Send(new SetSpaceMaintenanceCommand(tenantId, spaceId, false), ct).ConfigureAwait(false)).ToResponse()))
+            .RequireAuthorization(FaroPolicies.Staff).WithName("EndSpaceMaintenance")
+            .WithSummary("Back in service; pending relocation marks are cleared (BR-07) / Vuelve al servicio; se limpian las marcas de reubicación pendientes (BR-07)");
+
         v1.MapGet("/{tenantId:guid}/availability", async (
             Guid tenantId,
             ISender mediator, CancellationToken ct,
@@ -157,7 +167,8 @@ internal static class FaroEndpoints
             DateTimeOffset? from,
             DateTimeOffset? to,
             [Range(1, int.MaxValue)] int page = 1,
-            [Range(1, 100)] int pageSize = 20) =>
+            [Range(1, 100)] int pageSize = 20,
+            bool? needsRelocation = null) =>
         {
             // A Member sees only their own bookings: asking for someone else's is refused, not silently ignored. / Un Member ve solo sus reservas: pedir las de otro se rechaza, no se ignora en silencio.
             if (!user.IsStaff)
@@ -170,7 +181,7 @@ internal static class FaroEndpoints
                 memberId = user.MemberId ?? throw new AccessDeniedException();
             }
 
-            var (items, total) = await mediator.Send(new ListBookingsQuery(tenantId, memberId, status, from, to, page, pageSize), ct).ConfigureAwait(false);
+            var (items, total) = await mediator.Send(new ListBookingsQuery(tenantId, memberId, status, from, to, page, pageSize, needsRelocation), ct).ConfigureAwait(false);
             return TypedResults.Ok(new PagedResult<BookingResponse>([.. items.Select(x => x.ToResponse())], page, pageSize, total));
         }).RequireAuthorization(FaroPolicies.Tenant).WithName("ListBookings");
 
@@ -205,6 +216,21 @@ internal static class FaroEndpoints
         })
             .RequireAuthorization(FaroPolicies.Tenant).WithName("CancelBooking")
             .WithSummary("Cancel and store the refund / Cancelar y guardar el reembolso");
+
+        v1.MapGet("/{tenantId:guid}/monthly-invoices", async (Guid tenantId, BillingClient billing, CancellationToken ct, [RegularExpression(@"^\d{4}-(0[1-9]|1[0-2])$")] string? period = null, TimeProvider? clock = null) =>
+            TypedResults.Ok(await billing.ListMonthlyAsync(tenantId, period ?? IssueMonthlyFeesHandler.PeriodOf((clock ?? TimeProvider.System).GetUtcNow()), ct).ConfigureAwait(false)))
+            .RequireAuthorization(FaroPolicies.Staff).WithName("ListMonthlyInvoices")
+            .WithSummary("Monthly plan fee invoices of a period (default: this month), read from the Billing service / Facturas de cuota mensual de un período (por defecto este mes), leídas del servicio de Facturación (BR-58)");
+
+        bookings.MapGet("/{bookingId:guid}/relocation-options", async (Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct) =>
+            TypedResults.Ok((await mediator.Send(new RelocationOptionsQuery(tenantId, bookingId), ct).ConfigureAwait(false)).Select(x => x.ToResponse())))
+            .RequireAuthorization(FaroPolicies.Staff).WithName("RelocationOptions")
+            .WithSummary("Spaces a booking marked for relocation can move to (BR-57) / Espacios a los que puede moverse una reserva marcada para reubicar (BR-57)");
+
+        bookings.MapPost("/{bookingId:guid}/relocate", async (Guid tenantId, Guid bookingId, RelocateBookingRequest r, ISender mediator, CancellationToken ct) =>
+            TypedResults.Ok((await mediator.Send(new RelocateBookingCommand(tenantId, bookingId, r.SpaceId), ct).ConfigureAwait(false)).ToResponse()))
+            .RequireAuthorization(FaroPolicies.Staff).WithName("RelocateBooking")
+            .WithSummary("Move a booking marked for relocation to another space (BR-57) / Mover una reserva marcada para reubicar a otro espacio (BR-57)");
 
         bookings.MapGet("/{bookingId:guid}/refund-preview", async (
             Guid tenantId, Guid bookingId, ISender mediator, CurrentUser user, CancellationToken ct, OperatorReason? operatorReason = null) =>

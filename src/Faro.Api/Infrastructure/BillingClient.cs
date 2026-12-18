@@ -32,6 +32,21 @@ internal sealed class BillingUnavailableException : Exception
 /// </summary>
 internal sealed class BillingClient(HttpClient http)
 {
+    /// <summary>UC-215: monthly fee invoices of a period ("yyyy-MM"). / UC-215: facturas de cuota mensual de un período («yyyy-MM»).</summary>
+    public async Task<IReadOnlyList<MonthlyInvoiceDto>> ListMonthlyAsync(Guid tenantId, string period, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await http.GetAsync(new Uri($"api/v1/tenants/{tenantId}/invoices/monthly?period={Uri.EscapeDataString(period)}", UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<List<MonthlyInvoiceDto>>(cancellationToken).ConfigureAwait(false) ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutRejectedException or BrokenCircuitException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            throw new BillingUnavailableException("The billing service is not available right now.", ex);
+        }
+    }
+
     public async Task<InvoiceDto?> GetInvoiceAsync(Guid tenantId, Guid bookingId, CancellationToken cancellationToken)
     {
         try

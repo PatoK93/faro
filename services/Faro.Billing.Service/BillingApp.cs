@@ -40,6 +40,7 @@ internal static class BillingApp
         builder.Services.AddMessaging(builder.Configuration);
         builder.Services.AddMessageHandler<ChargeBookingRequested, ChargeBookingHandler>();
         builder.Services.AddMessageHandler<VoidInvoiceRequested, VoidInvoiceHandler>();
+        builder.Services.AddMessageHandler<ChargeMonthlyFeeRequested, ChargeMonthlyFeeHandler>();
         builder.Services.AddQueueConsumer(Queues.BillingCommands, "billing");
         builder.Services.AddOutboxPublisher();
         builder.Services.AddProblemDetails();
@@ -53,6 +54,9 @@ internal static class BillingApp
         app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
         app.MapGet("/api/v1/tenants/{tenantId:guid}/invoices/by-booking/{bookingId:guid}", async (Guid tenantId, Guid bookingId, IBillingDb db, CancellationToken ct) =>
             await InvoiceQueries.FindByBookingAsync(db, tenantId, bookingId, ct).ConfigureAwait(false) is { } invoice ? Results.Ok(invoice) : Results.NotFound())
+            .RequireServiceKey();
+        app.MapGet("/api/v1/tenants/{tenantId:guid}/invoices/monthly", async (Guid tenantId, string period, IBillingDb db, CancellationToken ct) =>
+            await MonthlyInvoiceQueries.ListAsync(db, tenantId, period, ct).ConfigureAwait(false))
             .RequireServiceKey();
         app.MapDeadLetterAdmin(g => g.RequireServiceKey(), Queues.BillingCommands);
         return app;

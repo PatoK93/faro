@@ -100,6 +100,13 @@ describe('MyBookingsPage (UC-23)', () => {
     );
   });
 
+  it('FE-31: a booking marked for relocation explains it, and an unmarked one does not', async () => {
+    const f = await open([booking({ status: 'Confirmed', needsRelocation: true }), booking({ id: 'b2' })]);
+    const marks = el(f).querySelectorAll('[data-testid="needs-relocation"]');
+    expect(marks.length).toBe(1);
+    expect(marks[0].textContent).toContain('Reubicación pendiente');
+  });
+
   it('FE-09: shows the payment state and the invoice number next to the booking', async () => {
     const f = await open([
       booking({ status: 'Confirmed', paymentStatus: 'Paid', invoiceNumber: 'A-0001' }),

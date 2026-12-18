@@ -23,6 +23,10 @@ internal sealed class JobsOptions
 
     /// <summary>Maps /hangfire (platform admins only). Off by default: the browser cannot send a bearer token. / Mapea /hangfire (solo administradores de plataforma). Apagado por defecto: el navegador no manda un bearer token.</summary>
     public bool Dashboard { get; set; }
+
+    /// <summary>Cron of the monthly plan fee (UTC): day 1, 00:00 (BR-58). / Cron de la cuota mensual del plan (UTC): día 1, 00:00 (BR-58).</summary>
+    [Required]
+    public string MonthlyFeeCron { get; set; } = Cron.Monthly();
 }
 
 internal static class JobsSetup
@@ -31,6 +35,7 @@ internal static class JobsSetup
     {
         services.AddOptions<JobsOptions>().BindConfiguration(JobsOptions.Section).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<OverdueSweepJob>();
+        services.AddScoped<MonthlyFeeJob>();
         // Settings are read when Hangfire first needs them, not here, so environment and test overrides apply (same rule as Redis:Enabled). / Se leen cuando Hangfire los necesita, no acá, así valen los overrides de entorno y de tests (misma regla que Redis:Enabled).
         services.AddHangfire((sp, c) => c
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
@@ -51,6 +56,7 @@ internal static class JobsSetup
         }
 
         app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<OverdueSweepJob>(OverdueSweepJob.RecurringId, j => j.RunAsync(CancellationToken.None), options.SweepCron);
+        app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<MonthlyFeeJob>(MonthlyFeeJob.RecurringId, j => j.RunAsync(CancellationToken.None), options.MonthlyFeeCron);
         if (options.Dashboard)
         {
             // Empty filter list: the endpoint's own policy decides, so only platform admins get in. / Lista de filtros vacía: decide la política del endpoint, así solo entran administradores de plataforma.

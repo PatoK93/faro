@@ -17,7 +17,7 @@ namespace Faro.Billing.Service.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -27,7 +27,7 @@ namespace Faro.Billing.Service.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("BookingId")
+                    b.Property<Guid?>("BookingId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -41,6 +41,16 @@ namespace Faro.Billing.Service.Data.Migrations
                     b.Property<DateTimeOffset?>("IssuedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Booking");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("Net")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -51,6 +61,10 @@ namespace Faro.Billing.Service.Data.Migrations
 
                     b.Property<Guid>("PaymentKey")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Period")
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -75,11 +89,16 @@ namespace Faro.Billing.Service.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "BookingId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[BookingId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "Number")
                         .IsUnique()
                         .HasFilter("[Number] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "MemberId", "Period")
+                        .IsUnique()
+                        .HasFilter("[Period] IS NOT NULL");
 
                     b.ToTable("Invoices", "billing");
                 });

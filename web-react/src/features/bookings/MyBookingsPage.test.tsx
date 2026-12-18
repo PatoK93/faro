@@ -23,8 +23,16 @@ describe('MyBookingsPage (UC-187)', () => {
     expect(r).toHaveTextContent('10:00'); // 13:00Z in Buenos Aires
     expect(within(r).getByText('Confirmada')).toBeInTheDocument();
     expect(within(r).getByTestId('invoice')).toHaveTextContent('Factura A-0001');
-    expect(listBookings).toHaveBeenCalledWith('T1', 'M1', undefined, undefined, undefined, 1, 100);
+    expect(listBookings).toHaveBeenCalledWith('T1', 'M1', undefined, undefined, undefined, 1, 100, undefined);
     expect(screen.queryByRole('button', { name: /Check-in/ })).toBeNull();
+  });
+
+  it('FE-31: a booking marked for relocation explains it, and an unmarked one does not', async () => {
+    const listBookings = vi.fn(async () => ({ total: 2, items: [row('B1', BookingStatus.Confirmed, PaymentStatus.Paid, { needsRelocation: true }), row('B2', BookingStatus.Confirmed, PaymentStatus.Paid)] }));
+    renderScreen(<MyBookingsPage />, { api: { listBookings } });
+    const marks = await screen.findAllByTestId('needs-relocation');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveTextContent('Reubicación pendiente');
   });
 
   it('filters by state through the API', async () => {
@@ -32,7 +40,7 @@ describe('MyBookingsPage (UC-187)', () => {
     renderScreen(<MyBookingsPage />, { api: { listBookings } });
     await screen.findByText('No tenés reservas con esos filtros.');
     await userEvent.selectOptions(screen.getByLabelText('Estado'), 'Cancelled');
-    expect(listBookings).toHaveBeenLastCalledWith('T1', 'M1', 'Cancelled', undefined, undefined, 1, 100);
+    expect(listBookings).toHaveBeenLastCalledWith('T1', 'M1', 'Cancelled', undefined, undefined, 1, 100, undefined);
   });
 
   it('shows the refund before cancelling, asks for a reason, then cancels', async () => {
@@ -63,7 +71,7 @@ describe('MyBookingsPage (UC-187)', () => {
     };
     renderScreen(<MyBookingsPage />, { api, token: STAFF });
     expect(await screen.findByRole('heading', { name: 'Reservas del tenant' })).toBeInTheDocument();
-    expect(api.listBookings).toHaveBeenCalledWith('T1', undefined, undefined, undefined, undefined, 1, 100);
+    expect(api.listBookings).toHaveBeenCalledWith('T1', undefined, undefined, undefined, undefined, 1, 100, undefined);
     await userEvent.click(screen.getByRole('button', { name: 'Check-in Room A' }));
     expect(await screen.findByTestId('notice')).toHaveTextContent('Check-in registrado.');
   });
