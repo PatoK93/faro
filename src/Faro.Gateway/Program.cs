@@ -15,6 +15,8 @@ builder.Services.AddRequestTimeouts(); // YARP route "Timeout" needs it / el "Ti
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 
+builder.WebHost.ConfigureKestrel(k => k.AddServerHeader = false); // do not announce the web server (API8, same as the API) / no anunciar el servidor web (API8, igual que la API)
+
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseRequestTimeouts();
