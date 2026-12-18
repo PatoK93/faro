@@ -8,6 +8,13 @@ import { AvailabilityPage } from './features/availability/AvailabilityPage';
 import { NewBookingPage } from './features/booking/NewBookingPage';
 import { MyBookingsPage } from './features/bookings/MyBookingsPage';
 import { SpacesPage } from './features/spaces/SpacesPage';
+import { MaintenancePage } from './features/staff/MaintenancePage';
+import { MonthlyFeesPage } from './features/staff/MonthlyFeesPage';
+
+const staffLinks = [
+  ['/mantenimiento', 'Mantenimiento'],
+  ['/cuotas', 'Cuotas'],
+] as const;
 
 const links = [
   ['/espacios', 'Espacios'],
@@ -55,7 +62,7 @@ export function App() {
       <header>
         <span className="brand">Faro</span>
         <nav aria-label="Principal">
-          {links.map(([to, text]) => (
+          {[...links, ...(auth.isStaff ? staffLinks : [])].map(([to, text]) => (
             <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : undefined)}>
               {text}
             </NavLink>
@@ -92,6 +99,8 @@ export function App() {
             <Route path="/reservar" element={<NewBookingPage />} />
             <Route path="/mis-reservas" element={<MyBookingsPage />} />
             <Route path="/asistente" element={<AssistantPage />} />
+            <Route path="/mantenimiento" element={<MaintenancePage />} />
+            <Route path="/cuotas" element={<MonthlyFeesPage />} />
             <Route path="*" element={<Navigate to="/espacios" replace />} />
           </Route>
         </Routes>

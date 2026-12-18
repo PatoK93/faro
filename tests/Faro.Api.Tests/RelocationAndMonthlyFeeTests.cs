@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Faro.Billing.Contracts;
 using Faro.Billing.Domain;
 using Faro.Bookings.Application;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using Shouldly;
 namespace Faro.Api.Tests;
 
 /// <summary>
+/// NFR-111 (no double booking, no dangling marks) and NFR-112 (one fee per member and month) are proven here. / NFR-111 y NFR-112 se prueban acá.
 /// UC-211 to UC-213 (BR-07, BR-57): maintenance marks live bookings and an operator moves them, over the real API and SQL Server. UC-214, UC-215 (BR-58): the monthly plan fee goes through
 /// the outbox to the Billing service, once per member and month. Each test checks what landed in the database, not only the HTTP answer (premise 13).
 /// UC-211 a UC-213 (BR-07, BR-57): el mantenimiento marca las reservas vivas y un operador las mueve, sobre la API y SQL Server reales. UC-214, UC-215 (BR-58): la cuota mensual del plan
@@ -152,6 +154,47 @@ public sealed class RelocationAndMonthlyFeeTests : IDisposable
         await _factory.RunMonthlyFeesNowAsync();
         await Eventually(async () => (await InvoicesAsync(tenant)).Count == 4);
         (await InvoicesAsync(tenant)).Count(i => i.Period == "2027-01").ShouldBe(2);
+    }
+
+    // UC-216: a rejected fee stays visible with its reason and can be charged again with a new key; only a rejected fee can.
+    // UC-216: una cuota rechazada queda visible con su motivo y puede cobrarse de nuevo con otra clave; solo una rechazada puede.
+    [Fact]
+    public async Task A_rejected_monthly_fee_is_visible_and_retrying_charges_it_with_a_new_key_once()
+    {
+        _ = _factory.Billing.Services;
+        var tenant = (await ApiFactory.PostAsync<IdOnly>(_admin, "/api/v1/tenants", new { name = "Nido Cowork", currency = "Ars", vatRate = 0 })).Id;
+        var t = $"/api/v1/tenants/{tenant}";
+        var plan = await ApiFactory.PostAsync<IdOnly>(_admin, $"{t}/plans", new { name = "Dedicado", monthlyPrice = 2000.13m, includedRoomHours = 0m, discountRate = 0m }); // .13 cents: the fictional provider declines / .13 centavos: el proveedor ficticio rechaza
+        var ana = await ApiFactory.PostAsync<IdOnly>(_admin, $"{t}/members", new { name = "Ana Prueba", email = "ana@example.test", planId = plan.Id });
+
+        await _factory.RunMonthlyFeesNowAsync();
+        await Eventually(async () => (await InvoicesAsync(tenant)).Count == 1 && (await InvoicesAsync(tenant))[0].Status == InvoiceStatus.Voided);
+
+        var listed = await _admin.GetFromJsonAsync<JsonElement>($"{t}/monthly-invoices?period=2026-12", ApiFactory.Json);
+        var invoice = listed[0];
+        invoice.GetProperty("status").GetString().ShouldBe("Voided");
+        invoice.GetProperty("voidReason").GetString().ShouldNotBeNullOrWhiteSpace();
+        invoice.GetProperty("number").ValueKind.ShouldBe(JsonValueKind.Null); // BR-51: a rejected fee takes no number / una cuota rechazada no consume número
+        var id = invoice.GetProperty("id").GetGuid();
+
+        // Retry 1: the provider declines the same amount again, but it was a new charge with a new key. / Reintento 1: el proveedor rechaza el mismo monto, pero fue un cobro nuevo con otra clave.
+        (await _admin.PostAsync($"{t}/monthly-invoices/{id}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        await Eventually(async () => (await _factory.Billing.InDbAsync(tenant, db => db.PaymentAttempts.Select(a => a.PaymentKey).Distinct().CountAsync())) == 2);
+        (await InvoicesAsync(tenant))[0].Status.ShouldBe(InvoiceStatus.Voided);
+
+        // The amount is corrected (what a new plan price would do), and retry 2 is approved and numbered. / Se corrige el monto y el reintento 2 se aprueba y se numera.
+        await _factory.Billing.InDbAsync(tenant, async db => await db.Invoices.ExecuteUpdateAsync(u => u.SetProperty(i => i.Net, 2000m).SetProperty(i => i.Total, 2000m)));
+        (await _admin.PostAsync($"{t}/monthly-invoices/{id}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        await Eventually(async () => (await InvoicesAsync(tenant))[0].Status == InvoiceStatus.Paid);
+
+        (await InvoicesAsync(tenant))[0].Number.ShouldBe("A-0000001");
+        (await _factory.Billing.ChargeCountAsync(MonthlyFeeKeys.PaymentKey(tenant, ana.Id, "2026-12", 3))).ShouldBe(1); // BR-54
+
+        // Only a rejected fee can be retried; an unknown one is 404; a Member cannot. / Solo una rechazada se reintenta; una desconocida es 404; un Member no puede.
+        (await _admin.PostAsync($"{t}/monthly-invoices/{id}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await _admin.PostAsync($"{t}/monthly-invoices/{Guid.NewGuid()}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using var member = _factory.CreateMemberClient(ana.Id);
+        (await member.PostAsync($"{t}/monthly-invoices/{id}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     private async Task<List<Invoice>> InvoicesAsync(Guid tenant) =>

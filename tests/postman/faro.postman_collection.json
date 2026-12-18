@@ -70,6 +70,42 @@
       ]
     },
     {
+      "name": "A member cannot list the monthly fees (staff only)",
+      "request": {
+        "method": "GET",
+        "url": "{{api}}/api/v1/tenants/{{tenant}}/monthly-invoices?period=2027-01"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403: staff only (BR-57, BR-58)', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A member cannot start a maintenance (staff only)",
+      "request": {
+        "method": "POST",
+        "url": "{{api}}/api/v1/tenants/{{tenant}}/spaces/00000000-0000-4000-8000-000000000001/maintenance"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403: staff only (BR-57, BR-58)', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Without a token the API answers 401",
       "event": [
         {

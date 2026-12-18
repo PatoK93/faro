@@ -202,6 +202,27 @@ public sealed class RelocationTests
         IssueMonthlyFeesHandler.PaymentKeyOf(tenant, member, "2026-12").ShouldNotBe(IssueMonthlyFeesHandler.PaymentKeyOf(tenant, Guid.NewGuid(), "2026-12"));
     }
 
+    // UC-216, NFR-112
+    [Fact]
+    public void A_voided_monthly_fee_reopens_with_a_new_key_and_only_a_voided_monthly_fee_does()
+    {
+        var invoice = Invoice.DraftMonthlyFee(_s.Tenant.Id, Guid.NewGuid(), "2026-12", Guid.NewGuid(), 100m, 21m, 121m, Currency.Ars, Scenario.Now);
+        var newKey = Guid.NewGuid();
+        Should.Throw<DomainException>(() => invoice.ReopenForRetry(newKey)); // still Draft / todavía Borrador
+
+        invoice.Void("Declined", Scenario.Now);
+        invoice.ReopenForRetry(newKey);
+
+        invoice.Status.ShouldBe(InvoiceStatus.Draft);
+        invoice.PaymentKey.ShouldBe(newKey);
+        invoice.VoidReason.ShouldBeNull();
+        invoice.Number.ShouldBeNull();
+
+        var booking = Invoice.Draft(_s.Tenant.Id, Guid.NewGuid(), Guid.NewGuid(), 100m, 21m, 121m, Currency.Ars, Scenario.Now);
+        booking.Void("Declined", Scenario.Now);
+        Should.Throw<DomainException>(() => booking.ReopenForRetry(Guid.NewGuid())); // a booking invoice never reopens / una factura de reserva nunca se reabre
+    }
+
     // BR-58, BR-51
     [Fact]
     public void A_monthly_fee_invoice_is_numbered_only_when_paid_and_belongs_to_no_booking()

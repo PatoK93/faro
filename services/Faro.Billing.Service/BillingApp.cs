@@ -58,6 +58,14 @@ internal static class BillingApp
         app.MapGet("/api/v1/tenants/{tenantId:guid}/invoices/monthly", async (Guid tenantId, string period, IBillingDb db, CancellationToken ct) =>
             await MonthlyInvoiceQueries.ListAsync(db, tenantId, period, ct).ConfigureAwait(false))
             .RequireServiceKey();
+        app.MapPost("/api/v1/tenants/{tenantId:guid}/invoices/monthly/{invoiceId:guid}/retry", async (Guid tenantId, Guid invoiceId, IBillingDb db, TimeProvider clock, CancellationToken ct) =>
+            await MonthlyInvoiceCommands.RetryAsync(db, tenantId, invoiceId, clock, ct).ConfigureAwait(false) switch
+            {
+                RetryResult.Requested => Results.Accepted(),
+                RetryResult.NotFound => Results.NotFound(),
+                _ => Results.Conflict(),
+            })
+            .RequireServiceKey();
         app.MapDeadLetterAdmin(g => g.RequireServiceKey(), Queues.BillingCommands);
         return app;
     }

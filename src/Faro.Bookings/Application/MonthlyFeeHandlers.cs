@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using Faro.Billing.Contracts;
 using Faro.Messaging;
 using MediatR;
@@ -27,7 +25,7 @@ public sealed class IssueMonthlyFeesHandler(IBookingsDb db, TimeProvider clock) 
 
     /// <summary>Same tenant, member and period always give the same key (BR-54). / El mismo tenant, miembro y período dan siempre la misma clave (BR-54).</summary>
     public static Guid PaymentKeyOf(Guid tenantId, Guid memberId, string period) =>
-        new(SHA256.HashData(Encoding.UTF8.GetBytes($"monthly-fee:{tenantId:N}:{memberId:N}:{period}"))[..16]);
+        MonthlyFeeKeys.PaymentKey(tenantId, memberId, period);
 
     public async Task<MonthlyFeesResult> Handle(IssueMonthlyFeesCommand request, CancellationToken cancellationToken)
     {

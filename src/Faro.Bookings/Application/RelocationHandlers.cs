@@ -68,10 +68,12 @@ public sealed class RelocateBookingHandler(IBookingsDb db, BookingScheduler sche
     public async Task<Booking> Handle(RelocateBookingCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var origin = Guid.Empty;
         var booking = await db.RetryOnDeadlockAsync(logger, async () =>
         {
             var tenant = await db.FindTenantAsync(request.TenantId, cancellationToken).ConfigureAwait(false);
             var found = await db.FindBookingAsync(request.BookingId, cancellationToken).ConfigureAwait(false);
+            origin = found.SpaceId.Value;
             var target = new SpaceId(request.TargetSpaceId);
 
             // Same lock order as everywhere (space, then member, ADR-002): the target space is the one whose free time is checked. / Mismo orden de bloqueo de siempre (espacio y luego miembro, ADR-002): el espacio destino es el que se chequea.
@@ -84,7 +86,9 @@ public sealed class RelocateBookingHandler(IBookingsDb db, BookingScheduler sche
             return found;
         }).ConfigureAwait(false);
 
+        // Both spaces changed: the target lost the slot, the origin got it back. / Los dos espacios cambiaron: el destino perdió la franja, el origen la recuperó.
         await cache.InvalidateSpaceAsync(request.TenantId, request.TargetSpaceId, cancellationToken).ConfigureAwait(false);
+        await cache.InvalidateSpaceAsync(request.TenantId, origin, cancellationToken).ConfigureAwait(false);
         return booking;
     }
 }

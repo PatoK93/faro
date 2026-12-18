@@ -184,3 +184,34 @@ X-Correlation-Id: demo-trace-1
 
 ### OpenAPI document / Documento OpenAPI
 GET {{host}}/openapi/v1.json
+
+### Maintenance and relocation / Mantenimiento y reubicación (BR-07, BR-57; Operator or TenantAdmin)
+POST {{host}}/api/v1/tenants/{{tenantId}}/spaces/{{spaceId}}/maintenance
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/tenants/{{tenantId}}/bookings?needsRelocation=true
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/tenants/{{tenantId}}/bookings/{{bookingId}}/relocation-options
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/v1/tenants/{{tenantId}}/bookings/{{bookingId}}/relocate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "spaceId": "{{otherSpaceId}}" }
+
+###
+DELETE {{host}}/api/v1/tenants/{{tenantId}}/spaces/{{spaceId}}/maintenance
+Authorization: Bearer {{token}}
+
+### Monthly fees / Cuotas mensuales (BR-58, UC-215, UC-216)
+GET {{host}}/api/v1/tenants/{{tenantId}}/monthly-invoices?period=2027-01
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/v1/tenants/{{tenantId}}/monthly-invoices/{{invoiceId}}/retry
+Authorization: Bearer {{token}}

@@ -63,7 +63,7 @@ flowchart LR
 | 403 | Authenticated but not allowed: role too low, route tenant differs from the token tenant (step 10), `TenantSuspended`, `MemberBlocked`, `CrossTenantOperation`. / Autenticado pero no permitido. |
 | 404 | Resource does not exist in this tenant (`NotFound`, `SpaceNotFound`, `LocationNotFound`). |
 | 409 | Valid request, but it clashes with the current state: `SpaceNotAvailable`, `MemberHasOverlappingBooking`, `SpaceUnderMaintenance`, `SpaceInactive`, `LocationInactive`, `InvalidStateTransition`, `BookingExpired`, check-in window errors. / Pedido válido que choca con el estado actual. |
-| 422 | Well formed, but breaks a business rule of the request itself: duration, opening hours, lead time, capacity, idempotency key reuse. / Bien formado pero rompe una regla del pedido mismo. |
+| 422 | Well formed, but breaks a business rule of the request itself: duration, opening hours, lead time, capacity, idempotency key reuse, `InvalidRelocationTarget` (BR-57: the target space is not of the same type and location or lacks capacity). / Bien formado pero rompe una regla del pedido mismo. |
 | 429 | Rate limit exceeded. |
 | 500 | Bug; the body never carries internal detail. / Bug; el cuerpo no lleva detalle interno. |
 

@@ -26,6 +26,14 @@ import { environment } from '../environments/environment';
         <a routerLink="/asistente" routerLinkActive="active" ariaCurrentWhenActive="page"
           >Asistente</a
         >
+        @if (auth.isStaff()) {
+          <a routerLink="/mantenimiento" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Mantenimiento</a
+          >
+          <a routerLink="/cuotas" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Cuotas</a
+          >
+        }
       </nav>
       <div class="account">
         @if (auth.isLoggedIn()) {

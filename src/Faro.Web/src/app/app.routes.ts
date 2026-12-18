@@ -33,6 +33,18 @@ const screens: Routes = [
     title: 'Asistente · Faro',
     loadComponent: () => import('./features/assistant/assistant.page').then((m) => m.AssistantPage),
   },
+  {
+    path: 'mantenimiento',
+    title: 'Mantenimiento · Faro',
+    loadComponent: () =>
+      import('./features/staff/maintenance.page').then((m) => m.MaintenancePage),
+  },
+  {
+    path: 'cuotas',
+    title: 'Cuotas mensuales · Faro',
+    loadComponent: () =>
+      import('./features/staff/monthly-fees.page').then((m) => m.MonthlyFeesPage),
+  },
   { path: '**', redirectTo: 'espacios' },
 ];
 
