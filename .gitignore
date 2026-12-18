@@ -504,3 +504,4 @@ secrets.json
 /web-react/node_modules/
 /web-react/dist/
 .env.analytics
+src/Faro.AppHost/aspire.config.json

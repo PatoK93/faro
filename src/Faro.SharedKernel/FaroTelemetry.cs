@@ -32,6 +32,9 @@ public static class FaroTelemetry
     /// <summary>Messages parked in a dead-letter queue by the consumer, by consumer. / Mensajes enviados a dead-letter.</summary>
     public static readonly Counter<long> DeadLettered = Meter.CreateCounter<long>("faro.messages.dead_lettered", "{message}", "Messages dead-lettered");
 
+    /// <summary>Background jobs that failed after their last retry, by job type (TD-68). / Trabajos en segundo plano que fallaron tras el último reintento, por tipo.</summary>
+    public static readonly Counter<long> JobsFailed = Meter.CreateCounter<long>("faro.jobs.failed", "{job}", "Background jobs failed for good");
+
     /// <summary>Time a message waited in the outbox before being sent. / Tiempo que un mensaje esperó en el outbox.</summary>
     public static readonly Histogram<double> OutboxLatency = Meter.CreateHistogram<double>("faro.outbox.latency", "s", "Seconds between enqueue and send");
 }

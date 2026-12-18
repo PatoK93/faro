@@ -3,6 +3,8 @@
 secrets: { existingSecret: faro-env-secrets }
 images: { api: "ghcr.io/patok93/faro-api:0.21.41", billing: "ghcr.io/patok93/faro-billing:0.21.41", web: "ghcr.io/patok93/faro-web:0.21.41", ai: "ghcr.io/patok93/faro-ai:0.21.41", pullPolicy: IfNotPresent }
 deps: { enabled: true, acceptEula: "Y" }
+# The images pinned above predate the gateway (0.21.x): it stays off here until Argo CD pins a release that has it. / Las imágenes fijadas son anteriores al gateway: queda apagado hasta fijar un release que lo tenga.
+gateway: { enabled: false }
 ingress: { enabled: false }
 web: { nodePort: 0, replicas: 1 }
 api: { nodePort: 0, replicas: 1, hpa: { enabled: false, minReplicas: 1, maxReplicas: 1, targetCPUUtilizationPercentage: 70 }, pdb: { minAvailable: 0 } }

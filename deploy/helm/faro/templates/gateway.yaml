@@ -1,0 +1,64 @@
+{{- if and .Values.apps.enabled .Values.gateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: gateway }
+  template:
+    metadata:
+      labels: { app: gateway }
+    spec:
+      terminationGracePeriodSeconds: 40
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 64198, runAsGroup: 64198, fsGroup: 64198 }
+      containers:
+        - name: gateway
+          image: {{ .Values.images.gateway }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports: [{ name: http, containerPort: 5080 }]
+          env:
+            - { name: ReverseProxy__Clusters__api__Destinations__d1__Address, value: "http://api:5080/" }
+            {{- with .Values.telemetry.otlpEndpoint }}
+            - { name: Telemetry__OtlpEndpoint, value: {{ . | quote }} }
+            {{- end }}
+          # The gateway's own liveness never looks at the API; readiness is "the API answers" through it. / La liveness del gateway no mira a la API; la readiness es «la API responde» por él.
+          startupProbe: { httpGet: { path: /_gateway/live, port: http }, periodSeconds: 3, failureThreshold: 20 }
+          livenessProbe: { httpGet: { path: /_gateway/live, port: http }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, failureThreshold: 2 }
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+          resources: {{- toYaml .Values.gateway.resources | nindent 12 }}
+          {{- include "faro.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels: {{- include "faro.labels" . | nindent 4 }}
+spec:
+  selector: { app: gateway }
+  {{- if .Values.gateway.nodePort }}
+  type: NodePort
+  ports: [{ name: http, port: 5080, targetPort: http, nodePort: {{ .Values.gateway.nodePort }} }]
+  {{- else }}
+  ports: [{ name: http, port: 5080, targetPort: http }]
+  {{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+spec:
+  minAvailable: {{ if gt (int .Values.gateway.replicas) 1 }}1{{ else }}0{{ end }}
+  selector:
+    matchLabels: { app: gateway }
+{{- end }}

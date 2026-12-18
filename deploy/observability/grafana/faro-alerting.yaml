@@ -96,3 +96,25 @@ groups:
         annotations:
           summary: 'More than half of booking requests fail with 5xx, regardless of traffic volume or 429 floods'
           runbook: docs/ops/runbooks.md#api-failing
+      - uid: faro-job-failed
+        title: Background job failed for good (5m and 15m)
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'sum(increase(faro_jobs_failed_total[5m]))' }
+          - refId: B
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: B, instant: true, expr: 'sum(increase(faro_jobs_failed_total[15m]))' }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: math, expression: '$A > 0 && $B > 0', datasource: { type: __expr__, uid: __expr__ } }
+        noDataState: OK
+        execErrState: Error
+        for: 0m
+        labels: { severity: ticket, kind: jobs }
+        annotations:
+          summary: 'A Hangfire job failed after its last retry: see the API logs / Un trabajo de Hangfire falló tras su último reintento'
+          runbook: docs/ops/runbooks.md#job-failed
