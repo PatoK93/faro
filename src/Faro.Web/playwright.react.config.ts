@@ -31,7 +31,8 @@ export default defineConfig({
     { name: 'react', testDir: './e2e-react', dependencies: ['shared'], use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: [
-    ...webServers,
+    // Containers the Angular run left up (Keycloak, faro-ai) are reused, not an error. / Los contenedores que dejó la corrida de Angular (Keycloak, faro-ai) se reusan.
+    ...webServers.map((w) => ({ ...w, reuseExistingServer: true })),
     {
       command: 'npx vite --port 4300 --strictPort',
       cwd: '../../web-react',
