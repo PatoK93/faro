@@ -503,3 +503,4 @@ secrets.json
 /src/Faro.Web/playwright-report-react/
 /web-react/node_modules/
 /web-react/dist/
+.env.analytics

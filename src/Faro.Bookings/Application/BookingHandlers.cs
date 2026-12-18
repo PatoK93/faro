@@ -246,6 +246,7 @@ public sealed class CheckInBookingHandler(IBookingsDb db, TimeProvider clock) : 
         await db.EnsureTenantAsync(request.TenantId, cancellationToken).ConfigureAwait(false);
         var booking = await db.FindBookingAsync(request.BookingId, cancellationToken).ConfigureAwait(false);
         booking.CheckIn(clock.GetUtcNow());
+        await AnalyticsEvents.EnqueueAsync(db, booking, AnalyticsStatus.CheckedIn, clock, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return booking;
     }
@@ -253,7 +254,7 @@ public sealed class CheckInBookingHandler(IBookingsDb db, TimeProvider clock) : 
 
 public sealed record CancelBookingCommand(Guid TenantId, Guid BookingId, string Reason, CancelInitiator Initiator) : IRequest<Booking>;
 
-public sealed class CancelBookingHandler(IBookingsDb db, BookingScheduler scheduler, IAvailabilityCache cache, IPublisher events)
+public sealed class CancelBookingHandler(IBookingsDb db, BookingScheduler scheduler, IAvailabilityCache cache, IPublisher events, TimeProvider clock)
     : IRequestHandler<CancelBookingCommand, Booking>
 {
     public async Task<Booking> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
@@ -263,6 +264,7 @@ public sealed class CancelBookingHandler(IBookingsDb db, BookingScheduler schedu
         var booking = await db.FindBookingAsync(request.BookingId, cancellationToken).ConfigureAwait(false);
         var member = await db.FindMemberAsync(booking.MemberId.Value, cancellationToken).ConfigureAwait(false);
         scheduler.Cancel(tenant, member, booking, request.Reason, request.Initiator);
+        await AnalyticsEvents.EnqueueAsync(db, booking, AnalyticsStatus.Cancelled, clock, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await cache.InvalidateSpaceAsync(request.TenantId, booking.SpaceId.Value, cancellationToken).ConfigureAwait(false);
         await events.Publish(
@@ -306,6 +308,7 @@ public sealed class SweepOverdueHandler(IBookingsDb db, BookingScheduler schedul
         foreach (var b in overdue)
         {
             b.Expire(now);
+            await AnalyticsEvents.EnqueueAsync(db, b, AnalyticsStatus.Expired, clock, cancellationToken).ConfigureAwait(false);
         }
 
         var missed = await db.Bookings.IgnoreQueryFilters()
@@ -316,6 +319,7 @@ public sealed class SweepOverdueHandler(IBookingsDb db, BookingScheduler schedul
             var tenant = await db.Tenants.IgnoreQueryFilters().FirstAsync(t => t.Id == b.TenantId, cancellationToken).ConfigureAwait(false);
             var member = await db.Members.IgnoreQueryFilters().FirstAsync(m => m.Id == b.MemberId, cancellationToken).ConfigureAwait(false);
             scheduler.MarkNoShow(tenant, member, b);
+            await AnalyticsEvents.EnqueueAsync(db, b, AnalyticsStatus.NoShow, clock, cancellationToken).ConfigureAwait(false);
         }
 
         if (overdue.Count > 0 || missed.Count > 0)
