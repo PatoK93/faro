@@ -499,3 +499,7 @@ secrets.json
 
 # Step 20: the .NET E2E project is named Faro.E2E, which "*.e2e" (VS template) would ignore.
 !/tests/Faro.E2E/
+/src/Faro.Web/test-results-react/
+/src/Faro.Web/playwright-report-react/
+/web-react/node_modules/
+/web-react/dist/

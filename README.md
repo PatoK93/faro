@@ -13,6 +13,7 @@ Each tenant is an operating company (for example the fictional "Nido Cowork") wi
 |---|---|---|
 | v0.15.2 (steps 15, 15B, 15C) | Support assistant with RAG and citations, pgvector, Python service `faro-ai`, booking agent with human approval (LangGraph), MCP server in the API, tracing and cost per run / Asistente con RAG, servicio Python, agente con aprobación humana, MCP, trazas y costo | 40 labeled eval cases, 95% in the last real run, judge validated against human labels; a worse prompt breaks the build ([docs/ai.md](docs/ai.md), [ADR-016](docs/adr/ADR-016-ai-assistant.md) to [ADR-018](docs/adr/ADR-018-agent-evals-mcp.md)) |
 | v0.16 (step 16) | Second AI provider (Amazon Bedrock) behind the same interface, run locally / Segundo proveedor de IA detrás de la misma interfaz | [ADR-019](docs/adr/ADR-019-aws-local-sqs-terraform-bedrock.md), [docs/azure-vs-aws.md](docs/azure-vs-aws.md) |
+| v0.23 (step 23) | Front: TypeScript, modern Angular and React: second front `web-react/` over the same API, comparison note / Front: segundo front en React, nota de comparación | [ADR-021](docs/adr/ADR-021-react-second-front.md), [docs/front-angular-vs-react.md](docs/front-angular-vs-react.md) |
 | v0.22 (step 22) | DevOps and platform: Argo CD, Kustomize, error budget, runbooks, cost per tenant, Checkov and OPA / DevOps y plataforma | [ADR-020](docs/adr/ADR-020-gitops-platform.md), [docs/ops](docs/ops/README.md) |
 | Step 17 (docs) | AI assistant design for 1,000 concurrent customers, with monthly cost and degradation plan / Diseño del asistente para 1.000 clientes simultáneos | [docs/system-design-ai.md](docs/system-design-ai.md) |
 | Step 18 (docs + lab) | Client cases and a CSV/SFTP bridge with RAG over client documents / Casos de cliente y puente CSV/SFTP con RAG | [docs/client-cases/](docs/client-cases/README.md) |
@@ -30,7 +31,7 @@ In scope across all releases: tenants and locations, space catalog, availability
 
 Out of scope on purpose: real payments, real tax integrations, physical access control, a native mobile app, full accounting.
 
-## Current state: v0.22, roadmap step 22 closed / Estado actual
+## Current state: v0.23, roadmap step 23 closed / Estado actual
 
 **EN:** Faro is a modular monolith API (`Faro.Tenants`, `Faro.Bookings`, `Faro.Notifications`, plus the `Faro.Billing` library) with a separate Billing service (own process and database, saga with outbox and idempotency), an Angular 22 front end (`src/Faro.Web`) and a Python AI service (`services/ai`, `faro-ai`: RAG with citations, booking agent with human approval, MCP). It runs in containers (Compose, kind + Helm), is delivered by GitHub Actions to dev and prod, is observed with OpenTelemetry and a local Grafana stack, and has a second cloud written and run locally (AWS on Floci; Azure as Bicep, never deployed: no paid cloud). Use cases go through MediatR; modules talk through events; `Faro.Architecture.Tests` fails the build on a forbidden reference. Steps 17 to 19 are documents only; steps 20 to 22 add testing, applied security and DevOps (Argo CD, runbooks, policies as code; see [docs/ops](docs/ops/README.md)): [system design](docs/system-design.md), [client cases](docs/client-cases/README.md), [achievements](docs/achievements.md). What is left for the owner by hand: [docs/todo-patricio.md](docs/todo-patricio.md). Map of every document: [docs/INDEX.md](docs/INDEX.md); decisions: [docs/adr/](docs/adr/).
 **ES:** Monolito modular con servicio de Facturación aparte (saga con outbox e idempotencia), front Angular 22 y servicio Python de IA (`faro-ai`). Corre en contenedores (Compose, kind + Helm), se entrega con GitHub Actions a dev y prod, se observa con OpenTelemetry y Grafana local, y tiene una segunda nube escrita y corrida en local (AWS en Floci; Azure como Bicep, sin desplegar). Los pasos 17 a 19 son solo documentos. Lo que queda a mano del dueño: [docs/todo-patricio.md](docs/todo-patricio.md).
@@ -71,6 +72,7 @@ Run both locally (API with synthetic seed data, Scalar UI at `/scalar`):
 dotnet test
 dotnet run --project src/Faro.Api          # http://localhost:5080/scalar (API reference), /openapi/v1.json
 cd src/Faro.Web; npm install; npm start   # http://localhost:4200
+cd web-react; npm install; npm run dev   # http://localhost:4300 (second front, step 23 / segundo front)
 ```
 
 ### Step 9: payment saga and the failure it survives / Paso 9: saga de pago y la falla que sobrevive
@@ -155,7 +157,7 @@ Mandatory for every session, human or AI (full text in `AGENTS.md`): bilingual d
 
 ## Resumen en español
 
-Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: v0.22, paso 22 cerrado (ver arriba): monolito modular con Facturación como servicio (saga de pago con outbox, inbox e idempotencia), front Angular 22, asistente de IA con RAG y agente con aprobación humana (`docs/ai.md`), contenedores, CI/CD, observabilidad y segunda nube en local. Los pasos 17 a 19 son documentos (`docs/system-design.md`, `docs/client-cases/`, `docs/achievements.md`). Decisiones en `docs/adr/`, mapa de documentos en `docs/INDEX.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
+Faro es una plataforma SaaS multi-tenant para operadores de coworking, construida paso a paso sobre .NET 10 como proyecto de aprendizaje y portfolio. Estado actual: v0.23, paso 23 cerrado (ver arriba): monolito modular con Facturación como servicio (saga de pago con outbox, inbox e idempotencia), dos fronts (Angular 22 y React 19 en `web-react/`), asistente de IA con RAG y agente con aprobación humana (`docs/ai.md`), contenedores, CI/CD, observabilidad y segunda nube en local. Los pasos 17 a 19 son documentos (`docs/system-design.md`, `docs/client-cases/`, `docs/achievements.md`). Decisiones en `docs/adr/`, mapa de documentos en `docs/INDEX.md`. Para correr los tests: `dotnet test`; para levantarla: `dotnet run --project src/Faro.Api`.
 
 Premisas obligatorias para toda sesión (texto completo en `AGENTS.md`): documentación en inglés y español; spec y código consistentes; accesos por `access.local.md` (ignorado por git) y login de cada CLI; rama y pull request para cada cambio; el trabajo repetitivo se convierte en skills versionados (`.claude/skills/`, `docs/skills.md`); lo viejo se marca (`Status:`, `DEPRECATED`) y se indexa en `docs/INDEX.md`.
 

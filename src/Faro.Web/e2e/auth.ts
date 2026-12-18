@@ -12,7 +12,7 @@ export async function loginAs(page: Page, user: string, startUrl = '/espacios'):
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(DEMO_PASSWORD);
   await page.locator('#kc-login').click();
-  await page.waitForURL((u) => u.origin === 'http://localhost:4200');
+  await page.waitForURL((u) => u.origin === (process.env.FARO_E2E_ORIGIN ?? 'http://localhost:4200'));
   await page.getByTestId('whoami').waitFor();
 }
 

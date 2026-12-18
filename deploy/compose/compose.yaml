@@ -3,7 +3,7 @@
 #
 # Up / Levantar:   cd deploy/compose; cp .env.example .env  (fill it)  ;  docker compose up -d --build
 # Down and delete data / Bajar y borrar datos:   docker compose down -v
-# Web http://localhost:4200  API http://localhost:5080  Billing http://localhost:5090  faro-ai http://localhost:5100  Keycloak http://localhost:8180
+# Web http://localhost:4200  Web React http://localhost:4300  API http://localhost:5080  Billing http://localhost:5090  faro-ai http://localhost:5100  Keycloak http://localhost:8180
 # Same ports as the development setup, so the Web image works unchanged. Dev mode only: no TLS, no hardening. / Mismos puertos que en desarrollo, así la imagen Web funciona igual. Solo desarrollo.
 name: faro
 services:
@@ -102,6 +102,7 @@ services:
       Auth__RequireHttpsMetadata: "false"
       ServiceAuth__Key: ${SERVICE_KEY:?set SERVICE_KEY}
       Cors__AllowedOrigins__0: http://localhost:4200
+      Cors__AllowedOrigins__1: http://localhost:4300
       BillingService__BaseUrl: http://billing:5090/
       Messaging__ServiceBusConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
       Messaging__AdminEndpoints: "true"
@@ -170,5 +171,15 @@ services:
       - api
     ports:
       - "4200:8080"
+  web-react:
+    # Second front (step 23, UC-183 to UC-188): same API, same Keycloak client, same nginx and headers as the Angular one. / Segundo front (paso 23): misma API, mismo cliente de Keycloak, mismo nginx y cabeceras que el de Angular.
+    image: faro-web-react:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/WebReact.Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "4300:8080"
 volumes:
   sqldata:

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Front end-to-end run against the whole system in containers, ready to use: fresh stack, fake model (no Ollama), rate limit raised, random per-run secrets, brought down at the end.
 # Corrida e2e del front contra todo el sistema en contenedores, lista para usar: stack nuevo, modelo falso (sin Ollama), límite de tasa alto, secretos aleatorios por corrida, se baja al terminar.
-# Usage / Uso: tools/e2e-containers.sh   (Docker running, node 24 on PATH / Docker corriendo, node 24)
+# Usage / Uso: tools/e2e-containers.sh [angular|react]   (default angular; react runs the shared Angular specs and the React ones against web-react, step 23 / por defecto angular; react corre los specs compartidos y los propios contra web-react, paso 23). Docker running, node 24 on PATH / Docker corriendo, node 24.
+# The two fronts book the same slots, so each run needs its own fresh stack. / Los dos fronts reservan las mismas franjas: cada corrida necesita su stack nuevo.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/deploy/compose"
@@ -14,8 +15,11 @@ trap 'cd "$ROOT/deploy/compose" && { docker compose --env-file .env.e2e down -v 
 } > .env.e2e
 docker compose --env-file .env.e2e up -d --build
 for _ in $(seq 1 90); do
-  curl -sf http://localhost:5080/health/ready >/dev/null && curl -sf http://localhost:4200/healthz >/dev/null && curl -sf http://localhost:5100/health/ready >/dev/null && ready=1 && break
+  curl -sf http://localhost:5080/health/ready >/dev/null && curl -sf http://localhost:4200/healthz >/dev/null && curl -sf http://localhost:4300/healthz >/dev/null && curl -sf http://localhost:5100/health/ready >/dev/null && curl -sf http://localhost:8180/realms/faro/.well-known/openid-configuration >/dev/null && curl -sf http://localhost:5090/health/live >/dev/null && ready=1 && break
   sleep 5
 done
 [ "${ready:-}" = 1 ] || { docker compose --env-file .env.e2e logs --tail=50; exit 1; }
-cd "$ROOT/src/Faro.Web" && FARO_E2E_CONTAINERS=1 npm run e2e:node24
+case "${1:-angular}" in
+  react) cd "$ROOT/src/Faro.Web" && FARO_E2E_CONTAINERS=1 npm run e2e:react ;;
+  *) cd "$ROOT/src/Faro.Web" && FARO_E2E_CONTAINERS=1 npm run e2e:node24 ;;
+esac

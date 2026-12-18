@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { OAuthService } from 'angular-oauth2-oidc';
+import { Subject } from 'rxjs';
 import { AuthService, decodeClaims } from './auth.service';
 
 /** A JWT-shaped string with the given payload. The front never verifies the signature (the API does). / Un string con forma de JWT y el payload dado. El front nunca verifica la firma (la API sí). */
@@ -28,7 +29,7 @@ describe('AuthService (UC-70)', () => {
     setStorage: vi.fn(),
     loadDiscoveryDocumentAndTryLogin: vi.fn(() => Promise.resolve(true)),
     setupAutomaticSilentRefresh: vi.fn(),
-    events: { subscribe: vi.fn() },
+    events: new Subject<unknown>(),
     hasValidAccessToken: vi.fn(() => false),
     getAccessToken: vi.fn(() => ''),
     state: '',
@@ -105,6 +106,17 @@ describe('AuthService (UC-70)', () => {
     auth.logout();
     expect(auth.isLoggedIn()).toBe(false);
     expect(oauth.logOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('a token the library renews on its own shows up without any manual subscription', async () => {
+    const auth = create();
+    await auth.init();
+    expect(auth.isLoggedIn()).toBe(false);
+    oauth.hasValidAccessToken.mockReturnValue(true);
+    oauth.getAccessToken.mockReturnValue(jwt({ tenant_id: 't1', roles: ['Member'] }));
+    oauth.events.next({ type: 'token_received' });
+    expect(auth.isLoggedIn()).toBe(true);
+    expect(auth.tenantId()).toBe('t1');
   });
 
   it('a provider that is down leaves the app signed out instead of crashing the start', async () => {
