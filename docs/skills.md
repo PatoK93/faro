@@ -19,6 +19,10 @@ Status: current
 - `faro-security-scan`: ZAP, the 17 attack checks and the CSP proof on a local copy / ZAP, las 17 pruebas de ataque y la prueba de CSP sobre una copia local.
 - `faro-ops-checks`: step 22 platform checks (Helm, Kustomize, OPA, Checkov, costs, remote state and drift) / controles de plataforma del paso 22.
 
+## Step 23 / Paso 23
+
+- `faro-front-checks`: both fronts (Angular and React): clients up to date, unit tests, build and the end-to-end run of each on a fresh stack / los dos fronts: clientes al día, pruebas, build y e2e de cada uno en un stack nuevo.
+
 ## Candidates / Candidatos
 
 - Add a new business rule end to end (code + test + note) / Agregar una regla de negocio de punta a punta (código + test + nota).

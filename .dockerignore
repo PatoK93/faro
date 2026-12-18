@@ -17,3 +17,4 @@ access.local.md
 docs/
 deploy/helm/
 deploy/compose/
+web-react/dist/

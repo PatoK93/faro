@@ -1,4 +1,5 @@
-import { computed, inject, Service, signal } from '@angular/core';
+import { computed, inject, linkedSignal, Service } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { environment } from '../../environments/environment';
@@ -45,7 +46,13 @@ export function decodeClaims(token: string | null, names = environment.oidc.clai
 export class AuthService {
   private readonly oauth = inject(OAuthService);
   private readonly router = inject(Router);
-  private readonly accessToken = signal<string | null>(null);
+  // The library announces every change of its tokens as an event: events become a signal and the token is derived from it (linkedSignal), so there is no manual subscription to keep. A logout still sets it directly.
+  // La librería anuncia cada cambio de tokens como evento: los eventos pasan a ser una señal y el token se deriva de ella (linkedSignal), sin suscripción manual. El cierre de sesión igual lo fija directo.
+  private readonly authEvents = toSignal(this.oauth.events);
+  private readonly accessToken = linkedSignal<unknown, string | null>({
+    source: () => this.authEvents(),
+    computation: () => this.read(),
+  });
 
   readonly token = this.accessToken.asReadonly();
   readonly isLoggedIn = computed(() => this.accessToken() !== null);
@@ -80,7 +87,6 @@ export class AuthService {
     }
     this.sync();
     this.oauth.setupAutomaticSilentRefresh();
-    this.oauth.events.subscribe(() => this.sync());
     const back = this.oauth.state;
     if (this.isLoggedIn() && back) {
       await this.router.navigateByUrl(decodeURIComponent(back));
@@ -103,7 +109,11 @@ export class AuthService {
     this.sync();
   }
 
+  private read(): string | null {
+    return this.oauth.hasValidAccessToken() ? this.oauth.getAccessToken() : null;
+  }
+
   private sync(): void {
-    this.accessToken.set(this.oauth.hasValidAccessToken() ? this.oauth.getAccessToken() : null);
+    this.accessToken.set(this.read());
   }
 }
