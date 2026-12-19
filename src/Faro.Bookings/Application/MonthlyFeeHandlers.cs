@@ -35,6 +35,7 @@ public sealed class IssueMonthlyFeesHandler(IBookingsDb db, TimeProvider clock) 
             throw new RequestValidationException("Period must look like 2026-12.");
         }
 
+        db.UseCrossTenant();
         var tenants = await db.Tenants.IgnoreQueryFilters().Include(t => t.Plans).Where(t => t.Status == TenantStatus.Active).ToListAsync(cancellationToken).ConfigureAwait(false);
         var members = await db.Members.IgnoreQueryFilters().Where(m => m.PlanId != null).ToListAsync(cancellationToken).ConfigureAwait(false);
         var requested = 0;

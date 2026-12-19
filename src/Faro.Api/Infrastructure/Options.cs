@@ -88,6 +88,9 @@ internal sealed class DatabaseOptions
     public const string Section = "Database";
 
     public bool MigrateOnStartup { get; set; }
+
+    /// <summary>SQL commands slower than this are logged as warnings (UC-223). / Los comandos SQL más lentos que esto se registran como advertencia (UC-223).</summary>
+    public int SlowCommandMs { get; set; } = 500;
 }
 
 /// <summary>Where the Billing service listens (UC-63). / Dónde escucha el servicio de Facturación (UC-63).</summary>

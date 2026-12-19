@@ -52,9 +52,12 @@ builder.Services.AddOptions<DatabaseOptions>().BindConfiguration(DatabaseOptions
 // configuration (user-secrets or environment), never from code.
 // SQL Server con EF Core: un DbContext por request (scoped) es la unidad de trabajo. La cadena de conexión sale de la
 // configuración (user-secrets o entorno), nunca del código.
-builder.Services.AddDbContext<FaroDbContext>(o => o.UseSqlServer(
+builder.Services.AddDbContext<FaroDbContext>((sp, o) => o.UseSqlServer(
     builder.Configuration.GetConnectionString("Faro") ?? throw new InvalidOperationException("Set ConnectionStrings:Faro (dotnet user-secrets)."),
-    sql => sql.MigrationsAssembly(typeof(FaroDbContext).Assembly.FullName)));
+    sql => sql.MigrationsAssembly(typeof(FaroDbContext).Assembly.FullName))
+    .AddInterceptors(
+        new TenantSessionInterceptor(),
+        new SlowCommandInterceptor(sp.GetRequiredService<ILogger<SlowCommandInterceptor>>(), TimeSpan.FromMilliseconds(sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.SlowCommandMs))));
 
 // Redis is optional (Redis:Enabled): the choice is made when the cache is first resolved, so test and environment
 // overrides apply. Without it the availability cache is simply off.

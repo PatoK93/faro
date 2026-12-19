@@ -4,6 +4,8 @@
 -- consulta «reservas de este socio cerca de la fecha» de crear reserva debe recorrer toda la tabla. SOLO BASE LOCAL DE DESARROLLO. Deshacer: fault-restore.sql.
 -- Run: docker compose exec sql sh -c '/opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -d Faro -i /dev/stdin' < tools/sql/fault-missing-index.sql
 SET NOCOUNT ON;
+-- Operator run: row-level security (UC-222) hides every row from a session with no tenant, so declare cross-tenant work. / Corrida de operador: la seguridad por fila (UC-222) oculta todo a una sesión sin tenant; se declara trabajo entre tenants.
+EXEC sp_set_session_context N'CrossTenant', 1;
 -- IX_Bookings_Member alone is not enough: the optimizer falls back to IX_Bookings_Report (covering, TenantId + Start) and the query stays at ~20 ms.
 -- Dropping both leaves only the clustered primary key, so the query reads the whole table. / Borrar solo IX_Bookings_Member no alcanza: el optimizador usa IX_Bookings_Report (cubriente) y la consulta sigue en ~20 ms. Borrando las dos queda solo la clave primaria y se lee toda la tabla.
 DROP INDEX IF EXISTS IX_Bookings_Member ON bookings.Bookings;

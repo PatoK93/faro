@@ -27,6 +27,11 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public void UseTenant(Guid tenantId) => CurrentTenant = new TenantId(tenantId);
 
+    /// <summary>Billing has its own database without row-level security; nothing to mark. / Facturación tiene su propia base sin seguridad por fila; no hay nada que marcar.</summary>
+    public void UseCrossTenant()
+    {
+    }
+
     public async Task<string> NextInvoiceNumberAsync(string series, CancellationToken cancellationToken)
     {
         var tenant = CurrentTenant.Value;

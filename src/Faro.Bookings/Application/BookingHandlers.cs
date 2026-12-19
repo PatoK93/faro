@@ -305,6 +305,7 @@ public sealed class SweepOverdueHandler(IBookingsDb db, BookingScheduler schedul
     public async Task<SweepResult> Handle(SweepOverdueCommand request, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
+        db.UseCrossTenant();
         var overdue = await db.Bookings.IgnoreQueryFilters().Where(b => b.Status == BookingStatus.Pending && b.ExpiresAt <= now).ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var b in overdue)
         {
