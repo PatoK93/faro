@@ -141,6 +141,9 @@ public sealed record AvailabilityResponse(DateOnly Date, int DurationMinutes, IR
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
 
+/// <summary>Keyset slice: items and the cursor of the next one (null at the end). / Porción por cursor: ítems y cursor de la siguiente (null al final).</summary>
+public sealed record CursorPagedResult<T>(IReadOnlyList<T> Items, string? NextCursor);
+
 internal static class Mapping
 {
     public static TenantResponse ToResponse(this Tenant t) =>

@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, tap } from 'rxjs';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import {
   BookingResponse,
@@ -22,6 +22,9 @@ import {
   waitForPayment,
 } from '../../shared/payment';
 import { ProblemAlert } from '../../shared/problem-alert';
+
+/** FE-34: bookings per slice of the cursor listing. / FE-34: reservas por porción del listado por cursor. */
+const FEED_LIMIT = 20;
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
   [BookingStatus.Pending]: 'Pendiente',
@@ -127,6 +130,17 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
             }
           </tbody>
         </table>
+        @if (nextCursor()) {
+          <button
+            type="button"
+            class="secondary"
+            data-testid="load-more"
+            [disabled]="busy()"
+            (click)="loadMore()"
+          >
+            Cargar más reservas
+          </button>
+        }
       }
     }
 
@@ -189,18 +203,17 @@ export class MyBookingsPage {
   protected readonly bookings = rxResource({
     params: () => this.model(),
     stream: ({ params }) =>
-      this.api.listBookings(
-        this.session.tenantId,
-        this.session.memberId,
-        (params.status || undefined) as BookingStatus | undefined,
-        params.from ? new Date(`${params.from}T00:00:00`).toISOString() : undefined,
-        params.to ? new Date(`${params.to}T23:59:59`).toISOString() : undefined,
-        1,
-        100,
-        undefined,
+      this.feed(params, undefined).pipe(
+        tap((page) => {
+          this.more.set([]);
+          this.nextCursor.set(page.nextCursor ?? null);
+        }),
       ),
   });
-  protected readonly items = computed(() => this.bookings.value()?.items ?? []);
+  /** FE-34: slices appended by Cargar más, and the cursor of the next one (null at the end). / FE-34: porciones sumadas por Cargar más y cursor de la siguiente (null al final). */
+  private readonly more = signal<BookingResponse[]>([]);
+  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly items = computed(() => [...(this.bookings.value()?.items ?? []), ...this.more()]);
 
   protected readonly cancelling = signal<BookingResponse | null>(null);
   protected readonly refund = signal<RefundResponse | null>(null);
@@ -215,6 +228,38 @@ export class MyBookingsPage {
   protected readonly cancelForm = form(this.cancelModel, (p) => {
     required(p.reason, { message: 'Contanos el motivo de la cancelación' });
   });
+
+  private feed(f: { status: string; from: string; to: string }, cursor: string | undefined) {
+    return this.api.listBookingsFeed(
+      this.session.tenantId,
+      this.session.memberId,
+      (f.status || undefined) as BookingStatus | undefined,
+      f.from ? new Date(`${f.from}T00:00:00`).toISOString() : undefined,
+      f.to ? new Date(`${f.to}T23:59:59`).toISOString() : undefined,
+      cursor,
+      FEED_LIMIT,
+      undefined,
+    );
+  }
+
+  /** FE-34: the next slice, appended to the list already shown (no reload, so the slices stay). / FE-34: la siguiente porción, sumada a la lista ya mostrada (sin recargar, así las porciones se quedan). */
+  protected async loadMore(): Promise<void> {
+    const cursor = this.nextCursor();
+    if (!cursor) {
+      return;
+    }
+    this.error.set(null);
+    this.busy.set(true);
+    try {
+      const page = await firstValueFrom(this.feed(this.model(), cursor));
+      this.more.update((m) => [...m, ...page.items]);
+      this.nextCursor.set(page.nextCursor ?? null);
+    } catch (e) {
+      this.error.set(e);
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   protected label(s: BookingStatus | string): string {
     return STATUS_LABEL[s as BookingStatus] ?? s;
