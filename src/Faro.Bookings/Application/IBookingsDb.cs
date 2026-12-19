@@ -17,6 +17,9 @@ public interface IBookingsDb : ITenantsDb, IMessagingDb
 
     DbSet<IdempotencyRecord> IdempotencyRecords { get; }
 
+    /// <summary>Read model of the bookings feed (ADR-036). / Modelo de lectura del listado de reservas (ADR-036).</summary>
+    DbSet<BookingFeedRow> BookingFeed { get; }
+
     // Both ports declare it; one implementation answers both. / Ambos puertos lo declaran; una implementación responde a los dos.
     new Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

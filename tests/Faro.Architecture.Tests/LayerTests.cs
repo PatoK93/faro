@@ -14,7 +14,7 @@ public sealed class LayerTests
         ["Faro.SharedKernel", "Faro.Tenants.Domain", "Faro.Bookings.Domain", "Faro.Billing.Domain", "Faro.Notifications.Domain"];
 
     public static TheoryData<string> Forbidden =>
-        ["Faro.Api", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "StackExchange.Redis", "Microsoft.Data.SqlClient", "MediatR", "Faro.Messaging", "Azure.Messaging"];
+        ["Faro.Api", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "StackExchange.Redis", "Microsoft.Data.SqlClient", "MediatR", "Faro.Mediation", "Faro.Messaging", "Azure.Messaging"];
 
     [Theory]
     [MemberData(nameof(Forbidden))]

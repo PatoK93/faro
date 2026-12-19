@@ -66,6 +66,25 @@ internal sealed class BillingClient(HttpClient http)
         }
     }
 
+    public async Task<CreditNoteDto?> GetCreditNoteAsync(Guid tenantId, Guid bookingId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await http.GetAsync(new Uri($"api/v1/tenants/{tenantId}/credit-notes/by-booking/{bookingId}", UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<CreditNoteDto>(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutRejectedException or BrokenCircuitException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            throw new BillingUnavailableException("The billing service is not available right now.", ex);
+        }
+    }
+
     public async Task<InvoiceDto?> GetInvoiceAsync(Guid tenantId, Guid bookingId, CancellationToken cancellationToken)
     {
         try

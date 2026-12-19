@@ -58,3 +58,12 @@ public static class MonthlyFeeKeys
 
 /// <summary>Read model of an invoice, served by the Billing service over HTTP. / Modelo de lectura de una factura, servido por el servicio de Facturación por HTTP.</summary>
 public sealed record InvoiceDto(Guid Id, Guid BookingId, string? Number, string Status, decimal Net, decimal Vat, decimal Total, string Currency, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt);
+
+/// <summary>
+/// Bookings to Billing (BR-52): a booking was cancelled with a refund, so a credit note linked to its invoice is due for <paramref name="RefundAmount"/> (tax included).
+/// De Reservas a Facturación (BR-52): una reserva se canceló con reembolso, así que corresponde una nota de crédito vinculada a su factura por <paramref name="RefundAmount"/> (con impuesto).
+/// </summary>
+public sealed record CreditNoteRequested(Guid TenantId, Guid BookingId, decimal RefundAmount, string Reason);
+
+/// <summary>Read model of a credit note, served by the Billing service over HTTP (UC-227). / Modelo de lectura de una nota de crédito, servido por el servicio de Facturación por HTTP (UC-227).</summary>
+public sealed record CreditNoteDto(Guid Id, Guid InvoiceId, Guid BookingId, string Number, string InvoiceNumber, decimal Net, decimal Vat, decimal Total, string Currency, string Reason, DateTimeOffset IssuedAt);

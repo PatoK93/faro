@@ -1,5 +1,5 @@
 using Faro.Api.Infrastructure;
-using MediatR;
+using Faro.Mediation;
 using Microsoft.Extensions.Options;
 
 namespace Faro.Api.Services;

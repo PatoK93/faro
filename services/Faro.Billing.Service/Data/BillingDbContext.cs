@@ -19,6 +19,8 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
 
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+
     public DbSet<InvoiceCounter> InvoiceCounters => Set<InvoiceCounter>();
 
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
@@ -75,6 +77,18 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
             e.HasIndex(i => new { i.TenantId, i.MemberId, i.Period }).IsUnique().HasFilter("[Period] IS NOT NULL"); // BR-58: one fee per member and month / una cuota por miembro y mes
             e.HasIndex(i => new { i.TenantId, i.Number }).IsUnique().HasFilter("[Number] IS NOT NULL");
             e.HasQueryFilter(i => i.TenantId == CurrentTenant);
+        });
+        modelBuilder.Entity<CreditNote>(e =>
+        {
+            e.ToTable("CreditNotes", "billing");
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Id).ValueGeneratedNever();
+            e.Property(c => c.Number).HasMaxLength(30);
+            e.HasOne<Invoice>().WithMany().HasForeignKey(c => c.InvoiceId).OnDelete(DeleteBehavior.NoAction); // BR-52: linked to the original invoice / vinculada a la factura original
+            e.HasIndex(c => c.InvoiceId).IsUnique(); // one credit note per invoice: the repeat of a message cannot issue a second / una nota por factura: la repetición de un mensaje no puede emitir otra
+            e.HasIndex(c => new { c.TenantId, c.Number }).IsUnique();
+            e.HasIndex(c => new { c.TenantId, c.BookingId });
+            e.HasQueryFilter(c => c.TenantId == CurrentTenant);
         });
         modelBuilder.Entity<PaymentAttempt>(e =>
         {

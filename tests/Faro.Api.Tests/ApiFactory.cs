@@ -19,6 +19,7 @@ using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Respawn;
 using Shouldly;
 
 namespace Faro.Api.Tests;
@@ -135,6 +136,34 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         db.UseTenant(tenant);
         return await work(db);
     }
+
+    /// <summary>
+    /// Empties every table of the factory database with Respawn, keeping the schema and the migration history, so one running API serves many tests (step 7, gaps).
+    /// Row-level security (UC-222) hides rows from a raw connection, so the connection raises the cross-tenant mark first, the way a job does.
+    /// Vacía todas las tablas de la base de la factory con Respawn, conservando el esquema y el historial de migraciones, para que una API sirva a muchos tests (paso 7, gaps).
+    /// La seguridad por fila (UC-222) oculta filas a una conexión cruda, así que la conexión levanta antes la marca entre tenants, como hace un job.
+    /// </summary>
+    public async Task ResetAsync()
+    {
+        _ = Server; // makes sure the host and its migrations ran / asegura que el host y sus migraciones corrieron
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        _respawner ??= await Respawner.CreateAsync(connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.SqlServer,
+            TablesToIgnore = [new Respawn.Graph.Table("__EFMigrationsHistory")],
+            SchemasToExclude = ["security", "HangFire"],
+        });
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.CommandText = "EXEC sp_set_session_context NCrossTenant, 1";
+            await mark.ExecuteNonQueryAsync();
+        }
+
+        await _respawner.ResetAsync(connection);
+    }
+
+    private Respawner? _respawner;
 
     protected override void Dispose(bool disposing)
     {

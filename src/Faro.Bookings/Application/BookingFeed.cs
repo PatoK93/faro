@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using MediatR;
+using Faro.Mediation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Faro.Bookings.Application;
@@ -25,36 +25,41 @@ public sealed class ListBookingsFeedHandler(IBookingsDb db) : IRequestHandler<Li
         }
 
         await db.EnsureTenantAsync(request.TenantId, cancellationToken).ConfigureAwait(false);
-        var query = db.Bookings.AsNoTracking().Where(b =>
-            (request.MemberId == null || b.MemberId == new MemberId(request.MemberId.Value))
-            && (request.Status == null || b.Status == request.Status)
-            && (request.From == null || b.Interval.Start >= request.From)
-            && (request.To == null || b.Interval.Start < request.To)
-            && (request.NeedsRelocation == null || b.NeedsRelocation == request.NeedsRelocation));
-        // SQL Server cannot compare the booking id with > through EF's id converter, so the order is (start, id) done in two steps: SQL orders by start only, and the groups of
+        // Read side (ADR-036): the page of ids comes from the narrow read model; only then are those bookings loaded. / Lado de lectura (ADR-036): la página de ids sale del modelo angosto; recién después se cargan esas reservas.
+        var memberFilter = request.MemberId;
+        var query = db.BookingFeed.AsNoTracking().Where(r =>
+            (memberFilter == null || r.MemberId == memberFilter)
+            && (request.Status == null || r.Status == request.Status)
+            && (request.From == null || r.Start >= request.From)
+            && (request.To == null || r.Start < request.To)
+            && (request.NeedsRelocation == null || r.NeedsRelocation == request.NeedsRelocation));
+        // SQL Server orders uniqueidentifier in its own way (SqlGuid), not like Guid.CompareTo, so the order (start, id) is done in two steps: SQL orders by start only, and the groups of
         // bookings that share a start (at most one per space) are completed and ordered by id in memory. Rows of a truncated last group are never lost: the whole group is read.
-        // SQL Server no puede comparar el id de la reserva con > por el conversor de ids de EF, así que el orden (inicio, id) va en dos pasos: SQL ordena solo por inicio y los grupos
+        // SQL Server ordena uniqueidentifier a su manera (SqlGuid), no como Guid.CompareTo, así que el orden (inicio, id) va en dos pasos: SQL ordena solo por inicio y los grupos
         // de reservas con el mismo inicio (a lo sumo una por espacio) se completan y ordenan por id en memoria. Un último grupo truncado nunca pierde filas: se lee entero.
-        var rows = new List<Booking>();
+        var rows = new List<BookingFeedRow>();
         (DateTimeOffset Start, Guid Id)? after = request.Cursor is null ? null : BookingCursor.Decode(request.Cursor);
         if (after is { } c)
         {
-            rows.AddRange((await query.Where(b => b.Interval.Start == c.Start).ToListAsync(cancellationToken).ConfigureAwait(false))
-                .Where(b => SqlOrderKey.Of(b.Id.Value).CompareTo(SqlOrderKey.Of(c.Id)) > 0).OrderBy(b => SqlOrderKey.Of(b.Id.Value)));
-            query = query.Where(b => b.Interval.Start > c.Start);
+            rows.AddRange((await query.Where(r => r.Start == c.Start).ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Where(r => SqlOrderKey.Of(r.BookingId).CompareTo(SqlOrderKey.Of(c.Id)) > 0).OrderBy(r => SqlOrderKey.Of(r.BookingId)));
+            query = query.Where(r => r.Start > c.Start);
         }
 
-        var later = await query.OrderBy(b => b.Interval.Start).Take(request.Limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var later = await query.OrderBy(r => r.Start).Take(request.Limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (later.Count > request.Limit)
         {
-            var edge = later[^1].Interval.Start;
-            later = [.. later.Where(b => b.Interval.Start != edge), .. await query.Where(b => b.Interval.Start == edge).ToListAsync(cancellationToken).ConfigureAwait(false)];
+            var edge = later[^1].Start;
+            later = [.. later.Where(r => r.Start != edge), .. await query.Where(r => r.Start == edge).ToListAsync(cancellationToken).ConfigureAwait(false)];
         }
 
-        rows.AddRange(later.OrderBy(b => b.Interval.Start).ThenBy(b => SqlOrderKey.Of(b.Id.Value)));
+        rows.AddRange(later.OrderBy(r => r.Start).ThenBy(r => SqlOrderKey.Of(r.BookingId)));
         rows = rows.Count > request.Limit + 1 ? rows[..(request.Limit + 1)] : rows;
         var more = rows.Count > request.Limit;
-        var items = more ? rows[..request.Limit] : rows;
+        var page = more ? rows[..request.Limit] : rows;
+        var ids = page.Select(r => new BookingId(r.BookingId)).ToList();
+        var byId = (await db.Bookings.AsNoTracking().Where(b => ids.Contains(b.Id)).ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(b => b.Id.Value);
+        var items = page.Select(r => byId[r.BookingId]).ToList();
         return new CursorItems<Booking>(items, more ? BookingCursor.Encode(items[^1]) : null);
     }
 }

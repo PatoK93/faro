@@ -1,4 +1,4 @@
-using MediatR;
+using Faro.Mediation;
 
 namespace Faro.Bookings.Application;
 

@@ -4,7 +4,7 @@ using Faro.Api.Contracts;
 using Faro.Api.Infrastructure;
 using Faro.Api.Security;
 using Faro.Api.Services;
-using MediatR;
+using Faro.Mediation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Faro.Api.Endpoints;
@@ -232,6 +232,13 @@ internal static class FaroEndpoints
             var invoice = await billing.GetInvoiceAsync(tenantId, bookingId, ct).ConfigureAwait(false) ?? throw NotFoundException.For("Invoice", bookingId);
             return TypedResults.Ok(invoice);
         }).RequireAuthorization(FaroPolicies.Tenant).WithName("GetBookingInvoice").WithSummary("Invoice of a booking, read from the Billing service over HTTP / Factura de una reserva, leída del servicio de Facturación por HTTP");
+
+        bookings.MapGet("/{bookingId:guid}/credit-note", async (Guid tenantId, Guid bookingId, ISender mediator, BillingClient billing, CurrentUser user, CancellationToken ct) =>
+        {
+            await OwnBookingAsync(tenantId, bookingId, mediator, user, ct).ConfigureAwait(false); // 404 if it is not this member's booking in this tenant / 404 si no es una reserva de este miembro en este tenant
+            var note = await billing.GetCreditNoteAsync(tenantId, bookingId, ct).ConfigureAwait(false) ?? throw NotFoundException.For("CreditNote", bookingId);
+            return TypedResults.Ok(note);
+        }).RequireAuthorization(FaroPolicies.Tenant).WithName("GetBookingCreditNote").WithSummary("Credit note of a cancelled booking with a refund (BR-52), read from the Billing service / Nota de crédito de una reserva cancelada con reembolso (BR-52), leída del servicio de Facturación");
 
         bookings.MapPost("/{bookingId:guid}/check-in", async (Guid tenantId, Guid bookingId, ISender mediator, CancellationToken ct) =>
             TypedResults.Ok((await mediator.Send(new CheckInBookingCommand(tenantId, bookingId), ct).ConfigureAwait(false)).ToResponse())).RequireAuthorization(FaroPolicies.Staff).WithName("CheckInBooking");

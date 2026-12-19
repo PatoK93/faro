@@ -42,6 +42,9 @@ public enum DomainErrorCode
     PlanNotFound,
     PromoCodeInvalid,             // BR-24
     PromoCodeExhausted,           // BR-24
+
+    // Billing (BR-52) / Facturación (BR-52)
+    InvalidCreditNote,            // BR-52
 }
 
 /// <summary>

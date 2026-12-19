@@ -10,6 +10,8 @@ public interface IBillingDb : ITenantScope, IMessagingDb
 
     DbSet<PaymentAttempt> PaymentAttempts { get; }
 
+    DbSet<CreditNote> CreditNotes { get; }
+
     /// <summary>
     /// Next correlative number of the series for the current tenant, taken under a lock held until the transaction ends: two payments never get the same
     /// number and a rolled-back payment leaves no gap (BR-51).
@@ -65,4 +67,7 @@ public sealed class BillingOptions
     public int MaxChargeAttempts { get; set; } = 3;
 
     public string InvoiceSeries { get; set; } = "A";
+
+    /// <summary>Series of the credit notes (BR-52), numbered apart from the invoices. / Serie de las notas de crédito (BR-52), numeradas aparte de las facturas.</summary>
+    public string CreditNoteSeries { get; set; } = "NC";
 }

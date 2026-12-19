@@ -4,6 +4,6 @@
     <AssemblyName>Faro.Bookings.Contracts</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="MediatR.Contracts" />
+    <ProjectReference Include="..\Faro.Mediation\Faro.Mediation.csproj" />
   </ItemGroup>
 </Project>
