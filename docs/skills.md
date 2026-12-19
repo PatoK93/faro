@@ -28,6 +28,11 @@ Status: current
 - `faro-analytics-checks`: the whole analytics chain: Faro event tests, then `faro-analytics` lint, unit tests, dbt build with its quality tests, and `run.ps1` (with or without Faro) / la cadena de analytics completa: pruebas del evento en Faro y los controles de `faro-analytics`.
 - `faro-architecture-checks`: step 25 checks: gateway and Polly tests, Hangfire jobs, MCP agent, Aspire AppHost build, front end-to-end through the gateway and the `stage4-architecture` lab / controles del paso 25: gateway, Hangfire, agente MCP, AppHost de Aspire, e2e por el gateway y el lab.
 
+## Agents / Agentes
+
+- `faro-spec-reviewer` (read-only): spec, code, tests and docs consistency / consistencia entre spec, código, tests y docs.
+- `faro-premise-auditor` (read-only, **mandatory**, premise 25): PASS/FAIL of premises 1 to 25 and of skill use, after the last edit and before commit, PR, merge or step close; the hook `tools/hooks/premise-guard.mjs` blocks until it ran / auditor obligatorio de las premisas 1 a 25 y del uso de skills; el hook bloquea hasta que corra.
+
 ## Candidates / Candidatos
 
 - Add a new business rule end to end (code + test + note) / Agregar una regla de negocio de punta a punta (código + test + nota).

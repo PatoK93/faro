@@ -9,6 +9,8 @@ Status: current
 
 ## Específico de Claude Code / Claude Code specific
 
+- **Guardián de premisas obligatorio / Mandatory premise guard (premisa 25).** Hook `tools/hooks/premise-guard.mjs` (en `~/.claude/settings.json`) y agente `.claude/agents/faro-premise-auditor.md`: correr el auditor después de la última edición y antes de commit, PR, merge o cierre; invocar con Skill las skills que correspondan. Sin excepciones. / Run the auditor after the last edit and before commit, PR, merge or close; invoke the matching skills with the Skill tool. No exceptions.
+
 - Skills del proyecto / Project skills: `.claude/skills/` (lista / list: `docs/skills.md`).
 - Subagentes del proyecto / Project subagents: `.claude/agents/` (ej. / e.g. `faro-spec-reviewer`).
 - Si el estilo de salida lo permite, explicar el porqué de cada cambio (Patricio está aprendiendo el roadmap). / If the output style allows, explain the why of each change (Patricio is learning the roadmap).

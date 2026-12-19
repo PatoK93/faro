@@ -24,3 +24,7 @@ description: Bring up the whole Faro working environment on a new Claude account
 8. **Current state / Estado actual.** From `AGENTS.md` ("Paso actual") and `private/BOOTSTRAP.md`, say which roadmap step is current and the pending decisions. Then wait for Patricio's instruction. / Decir cuál es el paso actual y las decisiones pendientes; esperar la orden.
 
 If something in this list changed (new tool, new connector, new machine-level file), update this skill, `docs/bootstrap.md` and `private/BOOTSTRAP.md` in the same change. / Si algo cambió, actualizar esta skill, `docs/bootstrap.md` y `private/BOOTSTRAP.md` en el mismo cambio.
+
+## Premise guard (premise 25) / Guardián de premisas
+
+Copy the `hooks` block of `private/machine-config/claude-user-settings.json` into `~/.claude/settings.json` (fix the repo path), then run `node --test tools/hooks`. Without it a session is not allowed to work on this project. / Copiar el bloque `hooks` a la config de usuario y correr el test; sin eso no se trabaja en el proyecto.
