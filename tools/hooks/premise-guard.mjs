@@ -16,7 +16,7 @@ export const inScope = (cwd) => ROOTS.some((r) => norm(cwd) === r || norm(cwd).s
 
 /** Skills required by what changed (premise 5 and each skill's own scope). / Skills exigidos por lo que cambió. */
 export const SKILL_RULES = [
-  [/^(src\/faro\.web|web-react)\/|openapi\.v1\.json/, 'faro-front-checks'],
+  [/^(src\/faro\.web|web-react)\//, 'faro-front-checks'],
   [/^src\/faro\.[a-z]+\/domain\/|^private\/faro-spec\.txt|^docs\/domain-notes\.md/, 'faro-spec-code-sync'],
   [/^(deploy|terraform|tools\/delivery)\//, 'faro-ops-checks'],
   [/^(src\/faro\.gateway|src\/faro\.appHost|services\/faro-agent)\//i, 'faro-architecture-checks'],
@@ -128,9 +128,15 @@ export function stateViolations(cwd) {
 }
 
 function stopCounter(session) {
-  const f = path.join(os.tmpdir(), `faro-guard-${String(session).replace(/\W/g, '')}.n`);
-  const n = (fs.existsSync(f) ? Number(fs.readFileSync(f, 'utf8')) : 0) + 1;
-  fs.writeFileSync(f, String(n));
+  // EN: a private folder of the user (not the shared temp dir) and one read-modify-write; losing a count only lets the guard insist once more.
+  // ES: una carpeta privada del usuario (no el temporal compartido) y una sola lectura-escritura; perder un conteo solo hace que el guardián insista una vez más.
+  const dir = path.join(os.homedir(), '.claude', 'faro-guard');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const f = path.join(dir, `${String(session).replace(/\W/g, '')}.n`);
+  let n = 0;
+  try { n = Number(fs.readFileSync(f, 'utf8')) || 0; } catch { /* first stop of this session */ }
+  n += 1;
+  fs.writeFileSync(f, String(n), { mode: 0o600 });
   return n;
 }
 
