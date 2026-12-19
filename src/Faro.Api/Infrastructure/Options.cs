@@ -56,6 +56,12 @@ internal sealed class SeedOptions
     public const string Section = "Seed";
 
     public bool Enabled { get; set; }
+
+    /// <summary>Extra synthetic members from Bogus (0 = none, max 500). Needs Enabled. / Miembros sintéticos extra con Bogus (0 = ninguno, máx. 500). Requiere Enabled.</summary>
+    public int BulkMembers { get; set; }
+
+    /// <summary>Extra confirmed bookings for those members (max 1000). / Reservas confirmadas extra para esos miembros (máx. 1000).</summary>
+    public int BulkBookings { get; set; }
 }
 
 /// <summary>

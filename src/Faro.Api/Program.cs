@@ -282,6 +282,8 @@ using (var startup = app.Services.CreateScope())
     if (startup.ServiceProvider.GetRequiredService<IOptions<SeedOptions>>().Value.Enabled)
     {
         await DevSeeder.SeedAsync(db, CancellationToken.None).ConfigureAwait(false);
+        var seed = startup.ServiceProvider.GetRequiredService<IOptions<SeedOptions>>().Value;
+        await BulkSeeder.SeedAsync(db, startup.ServiceProvider.GetRequiredService<TimeProvider>(), seed.BulkMembers, seed.BulkBookings, CancellationToken.None).ConfigureAwait(false);
     }
 }
 
