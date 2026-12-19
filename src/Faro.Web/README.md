@@ -24,7 +24,7 @@ npm start                          # http://localhost:4200
 |---|---|
 | `npm test -- --watch=false` | Unit and component tests (Vitest): real generated client and interceptors over a fake network. / Unitarios y de componentes. |
 | `npm run e2e:headed` / `npm run e2e:ui` | Same tests with a visible browser, or Playwright's interactive panel. Needs `npx -y node@24 node_modules/@playwright/test/cli.js install chromium` once per PC (full Chromium, not only the headless one). Reuses a back or front already running on 5080 / 4200. / Con navegador visible o panel interactivo; instalar Chromium una vez por PC. |
-| `npm run e2e:node24` | Playwright end to end (starts the API and `ng serve` itself): flows, API errors, CORS, OpenAPI and axe accessibility. On Node 24 LTS (CI uses `npm run e2e`). On Node 26 the Playwright runner finds no tests: see ADR-001. / Punta a punta. |
+| `npm run e2e:node24` | Playwright end to end (starts the API and `ng serve` itself): flows, API errors, CORS, OpenAPI and axe accessibility. On Node 24 LTS (CI uses `npm run e2e`). Playwright 1.66.1 runs a probe test on Node 26; full suite unchecked (TD-75). / Punta a punta. |
 | `npm run build` | Production build (budgets enforced). / Build de producción. |
 | `npm run api:gen` | Regenerate `src/app/api/faro-api.generated.ts` from `openapi.v1.json` (NSwag, `dotnet tool restore` first). / Regenerar el cliente. |
 | `npm run format` | Prettier. |

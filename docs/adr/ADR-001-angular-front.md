@@ -23,8 +23,8 @@ Date / Fecha: 2026-12-09 · Step / Paso: 5B (v0.5.1)
 
 ## Consequences / Consecuencias
 
-- **EN:** Playwright's runner does not find tests on Node 26 (v26.13.1, checked with Playwright 1.65.2 and 1.66 alpha: even a one-line spec). CI uses Node 24 LTS; locally use `npm run e2e:node24`. Revisit when Playwright supports Node 26.
-- **ES:** El runner de Playwright no encuentra tests en Node 26 (v26.13.1, probado con Playwright 1.65.2 y 1.66 alpha: ni un spec de una línea). El CI usa Node 24 LTS; en local usar `npm run e2e:node24`. Revisar cuando Playwright soporte Node 26.
+- **EN:** Playwright's runner does not find tests on Node 26 (v26.13.1, checked with Playwright 1.65.2 and 1.66 alpha: even a one-line spec). CI uses Node 24 LTS; locally use `npm run e2e:node24`. Revisit when Playwright supports Node 26. **Update 2026-12-19 / Actualización:** with Playwright 1.66.1 a probe test runs on Node 26.13.1, full suite not yet checked (ADR-032, TD-75); the `e2e:node24` scripts stay because CI pins Node 24 LTS.
+- **ES:** El runner de Playwright no encuentra tests en Node 26 (v26.13.1, probado con Playwright 1.65.2 y 1.66 alpha: ni un spec de una línea). El CI usa Node 24 LTS; en local usar `npm run e2e:node24`. Revisar cuando Playwright soporte Node 26. **Actualización 2026-12-19:** con Playwright 1.66.1 una prueba de sonda corre en Node 26.13.1, suite completa sin verificar (ADR-032, TD-75); los scripts `e2e:node24` quedan porque el CI fija Node 24 LTS.
 - **EN:** Until login (step 10) `tenantId`/`memberId` are fixed in `src/environments`; the auth interceptor already sends a Bearer token when `AuthToken` has one.
 - **ES:** Hasta el login (paso 10) `tenantId`/`memberId` son fijos en `src/environments`; el interceptor ya envía el Bearer cuando `AuthToken` tiene token.
 - **EN:** `environment.ts` (production) still points to `http://localhost:5080`; step 12 sets the deployed API URL.

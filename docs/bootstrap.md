@@ -117,3 +117,6 @@ Status: current
 
 **EN (gaps steps 4 and 5):** `private/tools/build-gaps-pdf.mjs` now prefers Chrome and falls back to Edge: headless Edge printed nothing on this PC (no PDF, no error), Chrome works. No protection was changed.
 **ES (gaps pasos 4 y 5):** `private/tools/build-gaps-pdf.mjs` ahora prefiere Chrome y cae a Edge: Edge sin ventana no imprimía nada en esta PC (ni PDF ni error), Chrome anda. No se cambió ninguna protección.
+
+**EN (gaps step 5B, 2026-12-19):** Nothing to install on the PC: Bogus 35.6.5 is a NuGet package (restored) used by `src/Faro.Api` and by `dotnet-labs/step-5b-synthetic-data`. `@playwright/test` moves to 1.66.1 (`npm ci` installs it; run `npx playwright install chromium` again if the browser build changed). Node 26 runs a Playwright probe test (full suite unchecked, TD-75); Node 24 LTS stays the CI version. No protection was changed.
+**ES (gaps paso 5B, 2026-12-19):** Nada que instalar en la PC: Bogus 35.6.5 es un paquete NuGet (se restaura) que usan `src/Faro.Api` y `dotnet-labs/step-5b-synthetic-data`. `@playwright/test` pasa a 1.66.1 (`npm ci` lo instala; correr de nuevo `npx playwright install chromium` si cambió el navegador). Node 26 corre una prueba de sonda de Playwright (suite completa sin verificar, TD-75); el CI sigue en Node 24 LTS. No se cambió ninguna protección.
