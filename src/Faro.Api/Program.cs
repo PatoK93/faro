@@ -15,6 +15,7 @@ using Faro.Observability;
 using Faro.Notifications.Application;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -59,26 +60,29 @@ builder.Services.AddDbContext<FaroDbContext>(o => o.UseSqlServer(
 // overrides apply. Without it the availability cache is simply off.
 // Redis es opcional (Redis:Enabled): la elección se hace al resolver la caché por primera vez, así que valen los
 // overrides de tests y de entorno. Sin Redis la caché de disponibilidad queda apagada.
+builder.Services.AddSingleton<RedisConnection>();
 builder.Services.AddSingleton<IAvailabilityCache>(sp =>
 {
-    var redis = sp.GetRequiredService<IOptions<RedisOptions>>().Value;
     IAvailabilityCache inner;
-    if (!redis.Enabled || string.IsNullOrWhiteSpace(redis.ConnectionString))
+    if (sp.GetRequiredService<RedisConnection>().Multiplexer is not { } mux)
     {
         inner = new NoAvailabilityCache();
     }
     else
     {
-        var options = ConfigurationOptions.Parse(redis.ConnectionString);
-        options.AbortOnConnectFail = false; // start even if Redis is down; the cache fails open
-        options.SyncTimeout = 700;
-        options.AsyncTimeout = 700;
-        inner = new RedisAvailabilityCache(ConnectionMultiplexer.Connect(options), sp.GetRequiredService<ILogger<RedisAvailabilityCache>>(), RedisAvailabilityCache.CreatePipeline(sp.GetRequiredService<TimeProvider>()));
+        inner = new RedisAvailabilityCache(mux, sp.GetRequiredService<ILogger<RedisAvailabilityCache>>(), RedisAvailabilityCache.CreatePipeline(sp.GetRequiredService<TimeProvider>()));
     }
 
     // The "availability-cache" feature flag turns the cache on and off without a redeploy (UC-93). / El feature flag "availability-cache" enciende y apaga la caché sin redesplegar (UC-93).
     return new FlaggedAvailabilityCache(inner, sp.GetRequiredService<IFeatureManager>());
 });
+
+// Output caching of the tenant catalog reads (UC-220): Redis store when Redis is on (shared by every pod, fails open), the in-memory store otherwise.
+// Output caching de las lecturas del catálogo del tenant (UC-220): store Redis si Redis está prendido (compartido por todos los pods, falla abierto), en memoria si no.
+builder.Services.AddOutputCache(o => o.AddPolicy(TenantCatalogPolicy.Name, new TenantCatalogPolicy()));
+builder.Services.AddSingleton<IOutputCacheStore>(sp => sp.GetRequiredService<RedisConnection>().Multiplexer is { } mux
+    ? new RedisOutputCacheStore(mux, sp.GetRequiredService<ILogger<RedisOutputCacheStore>>(), RedisAvailabilityCache.CreatePipeline(sp.GetRequiredService<TimeProvider>()))
+    : new InMemoryOutputCacheStore(sp.GetRequiredService<TimeProvider>()));
 
 // CORS: the browser blocks cross-origin calls unless the API says the origin is allowed (Postman has no such check).
 // CORS: el navegador bloquea llamadas entre orígenes salvo que la API autorice el origen (Postman no tiene ese chequeo).
@@ -247,6 +251,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
+app.UseOutputCache(); // after authorization: a caller who may not read the tenant never reaches the cache / después de autorizar: quien no puede leer el tenant nunca llega a la caché
 
 app.MapFaroHealth();
 // Deployed version for the post-deploy smoke test and rollbacks (UC-104). Operational, not part of the OpenAPI contract. / Versión desplegada para la prueba de humo y los rollbacks (UC-104). Operativo, fuera del contrato OpenAPI.

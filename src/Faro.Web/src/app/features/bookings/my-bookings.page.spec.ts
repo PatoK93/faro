@@ -7,7 +7,7 @@ import { MyBookingsPage } from './my-bookings.page';
 describe('MyBookingsPage (UC-23)', () => {
   let ctrl: HttpTestingController;
   const list = (items: object[]) => ({
-    'GET /bookings?': { items, page: 1, pageSize: 100, total: items.length },
+    'GET /bookings/feed?': { items, page: 1, pageSize: 100, total: items.length },
   });
   const refund = { rate: 0.5, amount: 3025, rule: 'BR-30', explanation: 'Partial refund tier.' };
 
@@ -43,7 +43,7 @@ describe('MyBookingsPage (UC-23)', () => {
     f.detectChanges();
     await tick();
     const req = ctrl.expectOne(
-      (r) => r.urlWithParams.includes('/bookings?') && r.urlWithParams.includes('status=Confirmed'),
+      (r) => r.urlWithParams.includes('/bookings/feed?') && r.urlWithParams.includes('status=Confirmed'),
     );
     expect(req.request.urlWithParams).toContain('memberId=');
     req.flush(asBlob({ items: [], page: 1, pageSize: 100, total: 0 }));
@@ -69,7 +69,7 @@ describe('MyBookingsPage (UC-23)', () => {
     button(f, 'Confirmar cancelación').click();
     await settle(f, ctrl, {
       'POST /cancel': booking({ status: 'Cancelled', refund }),
-      'GET /bookings?': {
+      'GET /bookings/feed?': {
         items: [booking({ status: 'Cancelled', refund })],
         page: 1,
         pageSize: 100,
@@ -88,7 +88,7 @@ describe('MyBookingsPage (UC-23)', () => {
     await settle(f, ctrl, {
       'POST /confirm': booking({ paymentStatus: 'AwaitingPayment' }),
       'GET /bookings/b1': booking({ status: 'Confirmed', paymentStatus: 'Paid' }),
-      'GET /bookings?': {
+      'GET /bookings/feed?': {
         items: [booking({ status: 'Confirmed', paymentStatus: 'Paid', invoiceNumber: 'A-0001' })],
         page: 1,
         pageSize: 100,
@@ -98,6 +98,41 @@ describe('MyBookingsPage (UC-23)', () => {
     expect(el(f).querySelector('[data-testid="notice"]')?.textContent).toContain(
       'Reserva confirmada',
     );
+  });
+
+  it('FE-34: shows Cargar más only with a next slice, appends it and keeps what was shown', async () => {
+    const f = await open([booking()], {
+      'GET /bookings/feed?': { items: [booking()], nextCursor: 'c1' },
+    });
+    expect(el(f).querySelectorAll('[data-testid="booking-row"]').length).toBe(1);
+
+    el(f).querySelector<HTMLButtonElement>('[data-testid="load-more"]')!.click();
+    await settle(f, ctrl, {
+      'GET cursor=c1': { items: [booking({ id: 'b2', status: 'Confirmed' })] },
+    });
+
+    expect(el(f).querySelectorAll('[data-testid="booking-row"]').length).toBe(2);
+    expect(el(f).querySelector('[data-testid="load-more"]')).toBeNull();
+  });
+
+  it('FE-34: a changed filter starts over from the first slice', async () => {
+    const f = await open([booking()], {
+      'GET /bookings/feed?': { items: [booking()], nextCursor: 'c1' },
+    });
+    el(f).querySelector<HTMLButtonElement>('[data-testid="load-more"]')!.click();
+    await settle(f, ctrl, { 'GET cursor=c1': { items: [booking({ id: 'b2' })] } });
+    expect(el(f).querySelectorAll('[data-testid="booking-row"]').length).toBe(2);
+
+    const select = el(f).querySelector('select') as HTMLSelectElement;
+    select.value = 'Cancelled';
+    select.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    await settle(f, ctrl, {
+      'GET status=Cancelled': { items: [booking({ id: 'b3', status: 'Cancelled' })] },
+    });
+
+    expect(el(f).querySelectorAll('[data-testid="booking-row"]').length).toBe(1);
+    expect(el(f).querySelector('[data-testid="load-more"]')).toBeNull();
   });
 
   it('FE-31: a booking marked for relocation explains it, and an unmarked one does not', async () => {

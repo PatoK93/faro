@@ -99,6 +99,16 @@ POST {{host}}/api/v1/tenants/{{tenantId}}/bookings/{{bookingId}}/confirm
 ### 8. List, paginated and filtered
 GET {{host}}/api/v1/tenants/{{tenantId}}/bookings?status=Confirmed&page=1&pageSize=20
 
+### 8b. List by cursor (UC-218): read nextCursor from the answer and send it as cursor; it ends when nextCursor is null
+GET {{host}}/api/v1/tenants/{{tenantId}}/bookings/feed?limit=2
+
+### 8c. Idempotency-Key must be 1 to 200 visible ASCII characters (UC-219): this one is 400
+POST {{host}}/api/v1/tenants/{{tenantId}}/bookings
+Idempotency-Key: has a space
+Content-Type: application/json
+
+{}
+
 ### 9. Cancel
 POST {{host}}/api/v1/tenants/{{tenantId}}/bookings/{{bookingId}}/cancel
 Content-Type: application/json

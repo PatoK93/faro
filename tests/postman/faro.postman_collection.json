@@ -70,6 +70,43 @@
       ]
     },
     {
+      "name": "List my bookings by cursor (UC-218)",
+      "request": {
+        "method": "GET",
+        "url": "{{api}}/api/v1/tenants/{{tenant}}/bookings/feed?limit=5"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('a slice of at most 5 and a cursor field', () => { const b = pm.response.json(); pm.expect(b.items.length).to.be.at.most(5); pm.expect(b).to.have.property('nextCursor'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A forged cursor is a 400 (UC-218)",
+      "request": {
+        "method": "GET",
+        "url": "{{api}}/api/v1/tenants/{{tenant}}/bookings/feed?cursor=not-a-cursor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "A member cannot list the monthly fees (staff only)",
       "request": {
         "method": "GET",

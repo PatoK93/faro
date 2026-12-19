@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   BookingStatus,
   OperatorReason,
@@ -14,6 +14,9 @@ import { useAsync } from '../../core/hooks';
 import { formatDateTime, formatMoney } from '../../shared/format';
 import { PAYMENT_LABEL, waitForPayment } from '../../shared/payment';
 import { ProblemAlert } from '../../shared/ProblemAlert';
+
+/** FE-34: bookings per slice of the cursor listing. / FE-34: reservas por porción del listado por cursor. */
+const FEED_LIMIT = 20;
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
   [BookingStatus.Pending]: 'Pendiente',
@@ -40,21 +43,43 @@ export function MyBookingsPage() {
   const [status, setStatus] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const bookings = useAsync(
-    () =>
-      api.listBookings(
-        tenantId,
-        auth.memberId ?? undefined,
-        (status || undefined) as BookingStatus | undefined,
-        from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
-        to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
-        1,
-        100,
-        undefined,
-      ),
-    [api, tenantId, auth.memberId, status, from, to],
-  );
-  const items = bookings.data?.items ?? [];
+  const feed = (cursor: string | undefined) =>
+    api.listBookingsFeed(
+      tenantId,
+      auth.memberId ?? undefined,
+      (status || undefined) as BookingStatus | undefined,
+      from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
+      to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
+      cursor,
+      FEED_LIMIT,
+      undefined,
+    );
+  const bookings = useAsync(() => feed(undefined), [api, tenantId, auth.memberId, status, from, to]);
+  // FE-34: slices appended by Cargar más and the cursor of the next one; a new first slice (filters, reload) starts over. / FE-34: porciones sumadas por Cargar más y cursor de la siguiente; una primera porción nueva (filtros, recarga) empieza de cero.
+  const [more, setMore] = useState<BookingResponse[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  useEffect(() => {
+    setMore([]);
+    setNextCursor(bookings.data?.nextCursor ?? null);
+  }, [bookings.data]);
+  const items = [...(bookings.data?.items ?? []), ...more];
+
+  async function loadMore() {
+    if (!nextCursor) {
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const page = await feed(nextCursor);
+      setMore((m) => [...m, ...page.items]);
+      setNextCursor(page.nextCursor ?? null);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const [cancelling, setCancelling] = useState<BookingResponse | null>(null);
   const [refund, setRefund] = useState<RefundResponse | null>(null);
@@ -240,6 +265,11 @@ export function MyBookingsPage() {
           </table>
         )
       ) : null}
+      {nextCursor && (
+        <button type="button" className="secondary" data-testid="load-more" disabled={busy} onClick={() => void loadMore()}>
+          Cargar más reservas
+        </button>
+      )}
 
       {cancelling && (
         <section className="card" aria-label="Cancelar reserva" data-testid="cancel-panel">

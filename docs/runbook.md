@@ -141,3 +141,13 @@ Exit code 137 = 128 + 9 (SIGKILL). 143 = 128 + 15 (SIGTERM: the kubelet stopped 
 | Job registered / Job registrado | Hangfire dashboard `/hangfire` → Recurring → `issue-monthly-fees`; failed runs raise the failed-jobs alert (TD-68). |
 | Run it by hand / Correrlo a mano | Dashboard → Trigger; safe to repeat. / seguro de repetir. |
 | Cache after maintenance / Caché | Availability keys of the space are invalidated on start, end and relocate (`FlagBookingsOnMaintenance`, `RelocateBookingHandler`); proven in `RelocationAndMonthlyFeeTests`. |
+
+## 10. Catalog output cache and Idempotency-Key / Caché de salida del catálogo e Idempotency-Key (gaps step 5, UC-219, UC-220)
+
+**EN:** Locations, spaces, plans and the cancellation policy are read through a 60 s output cache (`faro:oc:*` keys and `faro:oc:tag:catalog:{tenantId}` sets in Redis; in memory when `Redis:Enabled=false`). Every API write to the catalog evicts that tenant. If a catalog read looks stale: (1) did the change come through the API? A direct SQL edit is not seen for up to 60 s; (2) is Redis down? Reads then go to SQL, so staleness cannot come from Redis; (3) clear one tenant with `redis-cli --scan --pattern 'faro:oc:*'` and `DEL` of the keys, or wait 60 s. `POST /bookings` answers 400 for an `Idempotency-Key` that is empty, longer than 200 characters, not visible ASCII, or sent twice.
+**ES:** Sedes, espacios, planes y la política de cancelación se leen por una caché de salida de 60 s (claves `faro:oc:*` y sets `faro:oc:tag:catalog:{tenantId}` en Redis; en memoria con `Redis:Enabled=false`). Toda escritura del catálogo por la API borra ese tenant. Si una lectura parece vieja: (1) ¿el cambio pasó por la API? Un cambio directo en SQL tarda hasta 60 s; (2) ¿Redis caído? Entonces las lecturas van a SQL, así que lo viejo no viene de Redis; (3) limpiar un tenant con `redis-cli --scan --pattern 'faro:oc:*'` y `DEL`, o esperar 60 s. `POST /bookings` da 400 con un `Idempotency-Key` vacío, de más de 200 caracteres, que no sea ASCII visible o enviado dos veces.
+
+| Check / Chequeo | How / Cómo |
+|---|---|
+| What is cached / Qué está en caché | `docker compose exec redis redis-cli --scan --pattern 'faro:oc:*'` |
+| Cursor listing / Listado por cursor | `GET /api/v1/tenants/{id}/bookings/feed?limit=2`, then `&cursor=` with `nextCursor`; ends when `nextCursor` is null. / hasta que `nextCursor` sea null. |
