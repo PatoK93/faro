@@ -3,7 +3,7 @@
 // Run / Correr:  docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=20 -e DURATION=90s grafana/k6 run - < perf/load.js
 import http from 'k6/http';
 import encoding from 'k6/encoding';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 
 const API = __ENV.API || 'http://localhost:5080';
 const KC = __ENV.KC || 'http://localhost:8180';
@@ -39,4 +39,6 @@ export default function (d) {
     check(r, { [`${path} 200`]: (x) => x.status === 200 });
     if (r.status !== 200 && __ITER < 3) console.log(path, r.status, r.body);
   }
+  // Pacing: the catalog is now served from the output cache (v0.26), so without a pause 20 VUs make 100k+ requests a minute and hit the 100000 rate limit (429). / Ritmo: el catálogo sale de la caché de salida (v0.26); sin pausa, 20 VUs hacen más de 100k requests por minuto y pegan contra el límite de 100000 (429).
+  sleep(0.05);
 }
