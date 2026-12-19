@@ -114,7 +114,7 @@ describe('MyBookingsPage: load more (FE-34)', () => {
     renderScreen(<MyBookingsPage />, { api: { listBookingsFeed } });
     expect(await screen.findAllByTestId('booking-row')).toHaveLength(1);
 
-    await userEvent.click(screen.getByTestId('load-more'));
+    await userEvent.click(await screen.findByTestId('load-more')); // the button shows one render after the rows (state set in an effect) / el botón aparece un render después de las filas
 
     expect(await screen.findAllByTestId('booking-row')).toHaveLength(2);
     expect(listBookingsFeed).toHaveBeenLastCalledWith('T1', 'M1', undefined, undefined, undefined, 'c1', 20, undefined);
@@ -129,7 +129,7 @@ describe('MyBookingsPage: load more (FE-34)', () => {
       .mockResolvedValueOnce({ items: [row('B3', BookingStatus.Cancelled, PaymentStatus.None)], nextCursor: undefined });
     renderScreen(<MyBookingsPage />, { api: { listBookingsFeed } });
     await screen.findAllByTestId('booking-row');
-    await userEvent.click(screen.getByTestId('load-more'));
+    await userEvent.click(await screen.findByTestId('load-more')); // the button shows one render after the rows (state set in an effect) / el botón aparece un render después de las filas
     expect(await screen.findAllByTestId('booking-row')).toHaveLength(2);
 
     await userEvent.selectOptions(screen.getByLabelText('Estado'), 'Cancelled');
