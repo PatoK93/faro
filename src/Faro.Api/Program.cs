@@ -13,7 +13,7 @@ using Faro.Billing.Contracts;
 using Faro.Messaging;
 using Faro.Observability;
 using Faro.Notifications.Application;
-using MediatR;
+using Faro.Mediation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
@@ -139,14 +139,9 @@ builder.Services.AddScoped<IBookingsDb>(sp => sp.GetRequiredService<FaroDbContex
 builder.Services.AddScoped<IMessagingDb>(sp => sp.GetRequiredService<FaroDbContext>());
 builder.Services.AddScoped<INotificationsDb>(sp => sp.GetRequiredService<FaroDbContext>());
 
-// MediatR (ADR-004): one request, one handler; handlers and event listeners are found in each module's assembly.
-// MediatR (ADR-004): una solicitud, un manejador; manejadores y oyentes de eventos se buscan en el ensamblado de cada módulo.
-builder.Services.AddMediatR(c =>
-{
-    c.LicenseKey = builder.Configuration["MediatR:LicenseKey"];
-    c.RegisterServicesFromAssemblies(
-        typeof(ITenantsDb).Assembly, typeof(IBookingsDb).Assembly, typeof(INotificationsDb).Assembly);
-});
+// Own mediator (ADR-034, replaced MediatR of ADR-004): one request, one handler; handlers and listeners are found in each module's assembly.
+// Mediador propio (ADR-034, reemplazó a MediatR del ADR-004): una solicitud, un manejador; manejadores y oyentes se buscan en el ensamblado de cada módulo.
+builder.Services.AddFaroMediator(typeof(ITenantsDb).Assembly, typeof(IBookingsDb).Assembly, typeof(INotificationsDb).Assembly);
 // Background jobs (ADR-024): Hangfire replaced the PendingBookingSweeper hosted service. / Trabajos en segundo plano (ADR-024): Hangfire reemplazó al servicio PendingBookingSweeper.
 builder.Services.AddFaroJobs();
 

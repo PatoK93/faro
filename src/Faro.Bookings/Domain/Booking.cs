@@ -17,6 +17,13 @@ public sealed class Booking
     public static readonly TimeSpan CheckInClosesAfter = TimeSpan.FromMinutes(30);       // BR-11
 
     private readonly List<StatusChange> _history = [];
+    private readonly List<IDomainEvent> _domainEvents = [];
+
+    /// <summary>Events raised by this aggregate and not yet dispatched (ADR-035). / Eventos levantados por este agregado y aún no despachados (ADR-035).</summary>
+    public IReadOnlyList<IDomainEvent> DomainEvents => _domainEvents;
+
+    /// <summary>Called by the application layer once the events were dispatched. / Lo llama la capa de aplicación cuando los eventos ya se despacharon.</summary>
+    public void ClearDomainEvents() => _domainEvents.Clear();
 
     // Parameterless constructor for the persistence layer (EF Core materializes through it). / Constructor sin parámetros para la capa de persistencia (EF Core materializa por él).
     private Booking() => Price = null!;
@@ -122,6 +129,7 @@ public sealed class Booking
     {
         EnsureCanConfirm(now);
         Move(BookingStatus.Confirmed, now);
+        _domainEvents.Add(new BookingWasConfirmed(TenantId, Id, MemberId, Price.Total, Price.Currency.ToString()));
     }
 
     /// <summary>
@@ -225,6 +233,7 @@ public sealed class Booking
         CancellationReason = reason;
         Refund = refund;
         Move(BookingStatus.Cancelled, now);
+        _domainEvents.Add(new BookingWasCancelled(TenantId, Id, MemberId, reason, refund?.Amount ?? 0m));
     }
 
     /// <summary>

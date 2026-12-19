@@ -193,3 +193,71 @@ public sealed class InvoiceCounter
 
     public long Last { get; set; }
 }
+
+/// <summary>
+/// BR-52: the document that gives back, in accounting terms, part or all of a paid invoice. An invoice is never edited or deleted (BR-51): it is offset by a credit note
+/// linked to it, with its own gapless number (series NC).
+/// BR-52: el documento que devuelve, en términos contables, parte o todo de una factura pagada. Una factura nunca se edita ni se borra (BR-51): se compensa con una nota de
+/// crédito vinculada a ella, con su propio número sin saltos (serie NC).
+/// </summary>
+public sealed class CreditNote
+{
+    public Guid Id { get; private set; }
+
+    public TenantId TenantId { get; private set; }
+
+    /// <summary>The original invoice (BR-52). / La factura original (BR-52).</summary>
+    public Guid InvoiceId { get; private set; }
+
+    public Guid BookingId { get; private set; }
+
+    public string Number { get; private set; } = "";
+
+    public decimal Net { get; private set; }
+
+    public decimal Vat { get; private set; }
+
+    public decimal Total { get; private set; }
+
+    public Currency Currency { get; private set; }
+
+    public string Reason { get; private set; } = "";
+
+    public DateTimeOffset IssuedAt { get; private set; }
+
+    /// <summary>
+    /// Issues a credit note of <paramref name="refundTotal"/> (tax included) against a paid invoice. Net and tax keep the proportion of the invoice; the cents that rounding leaves go to the tax so net + tax is exactly the total.
+    /// Emite una nota de crédito de <paramref name="refundTotal"/> (con impuesto) contra una factura pagada. Neto e impuesto conservan la proporción de la factura; los centavos que deja el redondeo van al impuesto para que neto + impuesto sea justo el total.
+    /// </summary>
+    public static CreditNote Issue(Invoice invoice, decimal refundTotal, string number, string reason, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentException.ThrowIfNullOrWhiteSpace(number);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (invoice.Status is not (InvoiceStatus.Paid or InvoiceStatus.Refunded) || invoice.Number is null)
+        {
+            throw new DomainException(DomainErrorCode.InvalidStateTransition, "BR-52", "A credit note needs an issued (paid) invoice.");
+        }
+
+        if (refundTotal <= 0 || refundTotal > invoice.Total)
+        {
+            throw new DomainException(DomainErrorCode.InvalidCreditNote, "BR-52", "The credit note must be more than zero and at most the invoice total.");
+        }
+
+        var net = Math.Round(invoice.Net * refundTotal / invoice.Total, 2, MidpointRounding.AwayFromZero);
+        return new CreditNote
+        {
+            Id = Guid.NewGuid(),
+            TenantId = invoice.TenantId,
+            InvoiceId = invoice.Id,
+            BookingId = invoice.BookingId ?? Guid.Empty,
+            Number = number,
+            Net = net,
+            Vat = refundTotal - net,
+            Total = refundTotal,
+            Currency = invoice.Currency,
+            Reason = reason,
+            IssuedAt = now,
+        };
+    }
+}

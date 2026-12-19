@@ -1,6 +1,6 @@
 # ADR-004: Use cases through MediatR / Casos de uso con MediatR
 
-Status: current
+Status: superseded → docs/adr/ADR-034-own-mediator.md (since gaps step 8, 2026-12-19)
 
 Date / Fecha: 2026-12-10 · Step / Paso: 8 (v0.8) · Spec: UC-51
 

@@ -23,6 +23,36 @@ namespace Faro.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Faro.Bookings.Application.BookingFeedRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("Start")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("NeedsRelocation")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("TenantId", "Start", "BookingId");
+
+                    b.HasIndex("TenantId", "MemberId", "Start")
+                        .HasDatabaseName("IX_BookingFeed_Member");
+
+                    b.ToTable("BookingFeed", "bookings");
+                });
+
             modelBuilder.Entity("Faro.Bookings.Application.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("TenantId")

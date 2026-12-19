@@ -6,14 +6,9 @@ public sealed class BookingLifecycleTests
 {
     private readonly Scenario _s = new();
 
-    private Booking PendingBooking() => _s.Book(_s.Room, Scenario.Tuesday(10, 0, 11, 0));
+    private Booking PendingBooking() => new BookingBuilder(_s).Build();
 
-    private Booking ConfirmedBooking()
-    {
-        var booking = PendingBooking();
-        _s.Scheduler.Confirm(_s.Tenant, _s.Member, booking, [booking]);
-        return booking;
-    }
+    private Booking ConfirmedBooking() => new BookingBuilder(_s).Confirmed().Build();
 
     private static DateTimeOffset Start(Booking b) => b.Interval.Start;
 

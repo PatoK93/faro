@@ -1,7 +1,7 @@
 using System.Globalization;
 using Faro.Billing.Contracts;
 using Faro.Messaging;
-using MediatR;
+using Faro.Mediation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Faro.Bookings.Application;

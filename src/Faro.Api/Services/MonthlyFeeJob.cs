@@ -1,5 +1,5 @@
 using Hangfire;
-using MediatR;
+using Faro.Mediation;
 
 namespace Faro.Api.Services;
 

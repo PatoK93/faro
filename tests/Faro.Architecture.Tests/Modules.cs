@@ -9,6 +9,7 @@ namespace Faro.Architecture.Tests;
 internal static class Modules
 {
     public static readonly Assembly SharedKernel = typeof(Faro.SharedKernel.DomainException).Assembly;
+    public static readonly Assembly Mediation = typeof(Faro.Mediation.IMediator).Assembly;
     public static readonly Assembly Tenants = typeof(Faro.Tenants.Domain.Tenant).Assembly;
     public static readonly Assembly Bookings = typeof(Faro.Bookings.Domain.Booking).Assembly;
     public static readonly Assembly BookingsContracts = typeof(Faro.Bookings.Contracts.BookingConfirmed).Assembly;
@@ -20,7 +21,7 @@ internal static class Modules
     public static readonly Assembly BillingService = Assembly.Load("Faro.Billing.Service");
 
     /// <summary>Every production assembly. / Todos los ensamblados de producción.</summary>
-    public static readonly Assembly[] All = [SharedKernel, Messaging, Tenants, Bookings, BookingsContracts, BillingContracts, Billing, Notifications, Api, BillingService];
+    public static readonly Assembly[] All = [SharedKernel, Mediation, Messaging, Tenants, Bookings, BookingsContracts, BillingContracts, Billing, Notifications, Api, BillingService];
 
     /// <summary>
     /// For each module, the Faro assemblies it is allowed to reference (UC-53). Tenants is upstream of Bookings; Billing and
@@ -31,12 +32,13 @@ internal static class Modules
     public static readonly IReadOnlyDictionary<Assembly, string[]> Allowed = new Dictionary<Assembly, string[]>
     {
         [SharedKernel] = [],
+        [Mediation] = [],
         [Messaging] = ["Faro.SharedKernel"],
         [BillingContracts] = [],
-        [Tenants] = ["Faro.SharedKernel"],
-        [BookingsContracts] = [],
-        [Bookings] = ["Faro.SharedKernel", "Faro.Tenants", "Faro.Bookings.Contracts", "Faro.Billing.Contracts", "Faro.Messaging"],
+        [Tenants] = ["Faro.SharedKernel", "Faro.Mediation"],
+        [BookingsContracts] = ["Faro.Mediation"],
+        [Bookings] = ["Faro.SharedKernel", "Faro.Mediation", "Faro.Tenants", "Faro.Bookings.Contracts", "Faro.Billing.Contracts", "Faro.Messaging"],
         [Billing] = ["Faro.SharedKernel", "Faro.Billing.Contracts", "Faro.Messaging"],
-        [Notifications] = ["Faro.SharedKernel", "Faro.Bookings.Contracts"],
+        [Notifications] = ["Faro.SharedKernel", "Faro.Mediation", "Faro.Bookings.Contracts"],
     };
 }

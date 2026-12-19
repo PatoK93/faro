@@ -1,7 +1,7 @@
 using Faro.Billing.Contracts;
 using Faro.Bookings.Contracts;
 using Faro.Messaging;
-using MediatR;
+using Faro.Mediation;
 
 namespace Faro.Bookings.Application;
 
@@ -41,7 +41,7 @@ public sealed class PaymentApprovedHandler(IBookingsDb db, BookingScheduler sche
             booking.RecordPaid(message.InvoiceNumber);
             await AnalyticsEvents.EnqueueAsync(db, booking, AnalyticsStatus.Confirmed, clock, cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await events.Publish(new BookingConfirmed(message.TenantId, booking.Id.Value, booking.MemberId.Value, booking.Price.Total, booking.Price.Currency.ToString()), cancellationToken).ConfigureAwait(false);
+            await DomainEventDispatcher.DispatchAsync(booking, events, cancellationToken).ConfigureAwait(false);
         }
         catch (DomainException ex)
         {
@@ -114,7 +114,7 @@ internal static class PaymentFailure
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         if (wasPending)
         {
-            await events.Publish(new BookingCancelled(tenantId, bookingId, booking.MemberId.Value, reason, 0m), cancellationToken).ConfigureAwait(false);
+            await DomainEventDispatcher.DispatchAsync(booking, events, cancellationToken).ConfigureAwait(false);
         }
 
         await cache.InvalidateSpaceAsync(tenantId, booking.SpaceId.Value, cancellationToken).ConfigureAwait(false);

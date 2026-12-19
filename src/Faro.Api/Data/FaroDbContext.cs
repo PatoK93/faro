@@ -43,6 +43,8 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
+    public DbSet<BookingFeedRow> BookingFeed => Set<BookingFeedRow>();
+
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
@@ -200,6 +202,7 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
             e.Property<List<StatusChange>>("_history").HasColumnName("History")
                 .HasConversion(JsonConverter<List<StatusChange>>(), JsonComparer<List<StatusChange>>()).HasMaxLength(-1);
             e.Ignore(b => b.History);
+            e.Ignore(b => b.DomainEvents); // raised in memory, never stored (ADR-035) / se levantan en memoria, nunca se guardan (ADR-035)
 
             // Persisted computed columns over the JSON price: reports and indexes read them without parsing JSON per row.
             // Columnas calculadas persistidas sobre el precio en JSON: informes e índices las leen sin parsear JSON por fila.
@@ -215,6 +218,16 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
             e.HasIndex(b => new { b.MemberId, b.Status }).HasDatabaseName("IX_Bookings_Member");
             e.HasIndex(b => new { b.Status, b.ExpiresAt }).HasDatabaseName("IX_Bookings_Status");
             e.HasQueryFilter(b => b.TenantId == CurrentTenant);
+        });
+
+        // Read model of the bookings feed (ADR-036): the clustered key is the feed order, so a page is one range seek.
+        // Modelo de lectura del listado (ADR-036): la clave agrupada es el orden del listado, así una página es una búsqueda por rango.
+        m.Entity<BookingFeedRow>(e =>
+        {
+            e.ToTable("BookingFeed", "bookings");
+            e.HasKey(r => new { r.TenantId, r.Start, r.BookingId });
+            e.HasIndex(r => new { r.TenantId, r.MemberId, r.Start }).HasDatabaseName("IX_BookingFeed_Member");
+            e.HasQueryFilter(r => r.TenantId == CurrentTenant);
         });
 
         m.Entity<IdempotencyRecord>(e =>
@@ -253,6 +266,42 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
         await Database
             .SqlQuery<int>($"SELECT 1 AS [Value] FROM tenants.Members WITH (UPDLOCK, HOLDLOCK) WHERE Id = {memberId.Value} AND TenantId = {tenant}")
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Saves the change and projects the bookings feed read model in the same transaction (ADR-036): the read side is never behind the write side.
+    /// Guarda el cambio y proyecta el modelo de lectura del listado en la misma transacción (ADR-036): el lado de lectura nunca va atrasado.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var changes = ChangeTracker.Entries<Booking>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .Select(e => (e.Entity, e.State == EntityState.Added)).ToList();
+        if (changes.Count == 0)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Inside a caller transaction (the serializable ones) the projection joins it; otherwise it opens its own. / Dentro de una transacción de quien llama (las serializables) la proyección se une; si no, abre la suya.
+        var own = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false) : null;
+        try
+        {
+            await BookingFeedProjection.ProjectAsync(BookingFeed, changes, cancellationToken).ConfigureAwait(false);
+            var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+            if (own is not null)
+            {
+                await own.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return saved;
+        }
+        finally
+        {
+            if (own is not null)
+            {
+                await own.DisposeAsync().ConfigureAwait(false);
+            }
+        }
     }
 
     public bool IsDeadlock(Exception exception) =>

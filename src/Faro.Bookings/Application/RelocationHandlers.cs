@@ -1,5 +1,5 @@
 using System.Data;
-using MediatR;
+using Faro.Mediation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

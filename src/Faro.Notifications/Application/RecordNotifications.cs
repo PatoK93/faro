@@ -1,6 +1,6 @@
 using System.Globalization;
 using Faro.Bookings.Contracts;
-using MediatR;
+using Faro.Mediation;
 
 namespace Faro.Notifications.Application;
 

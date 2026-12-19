@@ -4,7 +4,7 @@ using Faro.Ai;
 using Faro.Bookings.Application;
 using Faro.Tenants.Application;
 using Faro.Tenants.Domain;
-using MediatR;
+using Faro.Mediation;
 
 namespace Faro.Api.Services;
 

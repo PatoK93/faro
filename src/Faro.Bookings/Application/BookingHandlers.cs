@@ -3,7 +3,7 @@ using System.Text.Json;
 using Faro.Billing.Contracts;
 using Faro.Bookings.Contracts;
 using Faro.Messaging;
-using MediatR;
+using Faro.Mediation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -265,12 +265,16 @@ public sealed class CancelBookingHandler(IBookingsDb db, BookingScheduler schedu
         var booking = await db.FindBookingAsync(request.BookingId, cancellationToken).ConfigureAwait(false);
         var member = await db.FindMemberAsync(booking.MemberId.Value, cancellationToken).ConfigureAwait(false);
         scheduler.Cancel(tenant, member, booking, request.Reason, request.Initiator);
+        if (booking.PaymentStatus == PaymentStatus.Paid && booking.Refund is { Amount: > 0 } refund)
+        {
+            // BR-52: a cancellation with a refund asks Billing for a credit note linked to the invoice; it travels with the cancellation (same save). / BR-52: una cancelación con reembolso le pide a Facturación una nota de crédito vinculada a la factura; viaja con la cancelación (mismo guardado).
+            Outbox.Enqueue(db, Queues.BillingCommands, new CreditNoteRequested(request.TenantId, booking.Id.Value, refund.Amount, request.Reason), request.TenantId, clock);
+        }
+
         await AnalyticsEvents.EnqueueAsync(db, booking, AnalyticsStatus.Cancelled, clock, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await cache.InvalidateSpaceAsync(request.TenantId, booking.SpaceId.Value, cancellationToken).ConfigureAwait(false);
-        await events.Publish(
-            new BookingCancelled(request.TenantId, booking.Id.Value, booking.MemberId.Value, request.Reason, booking.Refund?.Amount ?? 0m),
-            cancellationToken).ConfigureAwait(false);
+        await DomainEventDispatcher.DispatchAsync(booking, events, cancellationToken).ConfigureAwait(false);
         return booking;
     }
 }

@@ -7,18 +7,22 @@ namespace Faro.Api.Tests;
 
 // Booking price over HTTP: UC-01 (priced Pending booking), UC-02, BR-22 to BR-28.
 // Precio de la reserva por HTTP: UC-01 (reserva Pendiente con precio), UC-02, BR-22 a BR-28.
-public sealed class PricingApiTests : IDisposable
+public sealed class PricingApiTests : IClassFixture<SharedApi>, IAsyncLifetime
 {
-    private readonly ApiFactory _factory = new();
+    private readonly ApiFactory _factory;
     private readonly HttpClient _http;
 
-    public PricingApiTests() => _http = _factory.CreateClient();
-
-    public void Dispose()
+    // One API for the whole class; Respawn empties the data before each test (step 7, gaps). / Una API para toda la clase; Respawn vacía los datos antes de cada test.
+    public PricingApiTests(SharedApi api)
     {
-        _http.Dispose();
-        _factory.Dispose();
+        ArgumentNullException.ThrowIfNull(api);
+        _factory = api.Factory;
+        _http = api.Http;
     }
+
+    public ValueTask InitializeAsync() => new(_factory.ResetAsync());
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Created_booking_carries_its_price_with_every_step()

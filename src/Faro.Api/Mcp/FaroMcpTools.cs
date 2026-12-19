@@ -3,7 +3,7 @@ using Faro.Api.Contracts;
 using Faro.Api.Security;
 using Faro.Bookings.Application;
 using Faro.Tenants.Domain;
-using MediatR;
+using Faro.Mediation;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 

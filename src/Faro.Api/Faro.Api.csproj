@@ -15,7 +15,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="StackExchange.Redis" />
-    <PackageReference Include="MediatR" />
+    <ProjectReference Include="..\Faro.Mediation\Faro.Mediation.csproj" />
     <PackageReference Include="Hangfire.AspNetCore" />
     <PackageReference Include="Hangfire.SqlServer" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />

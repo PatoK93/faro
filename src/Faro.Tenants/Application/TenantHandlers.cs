@@ -1,4 +1,4 @@
-using MediatR;
+using Faro.Mediation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Faro.Tenants.Application;

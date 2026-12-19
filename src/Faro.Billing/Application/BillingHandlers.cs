@@ -235,6 +235,45 @@ public sealed class VoidInvoiceHandler(IBillingDb db, IPaymentProvider provider,
     }
 }
 
+/// <summary>
+/// UC-227 (BR-52): issues the credit note of a cancelled booking that had a refund. Idempotent: a repeated request for the same booking answers with the note already issued and takes no number.
+/// UC-227 (BR-52): emite la nota de crédito de una reserva cancelada con reembolso. Idempotente: un pedido repetido de la misma reserva responde con la nota ya emitida y no toma número.
+/// </summary>
+public sealed class IssueCreditNoteHandler(IBillingDb db, IOptions<BillingOptions> options, TimeProvider clock) : IMessageHandler<CreditNoteRequested>
+{
+    public async Task HandleAsync(CreditNoteRequested message, MessageContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(context);
+        var invoice = await db.Invoices.FirstOrDefaultAsync(i => i.BookingId == message.BookingId, cancellationToken).ConfigureAwait(false);
+        if (invoice is null || await db.CreditNotes.AnyAsync(c => c.InvoiceId == invoice.Id, cancellationToken).ConfigureAwait(false))
+        {
+            return; // nothing to offset, or already offset: a repeated message changes nothing / nada que compensar, o ya compensada: un mensaje repetido no cambia nada
+        }
+
+        var number = await db.NextInvoiceNumberAsync(options.Value.CreditNoteSeries, cancellationToken).ConfigureAwait(false);
+        db.CreditNotes.Add(CreditNote.Issue(invoice, message.RefundAmount, number, message.Reason, clock.GetUtcNow()));
+    }
+}
+
+/// <summary>UC-227: read the credit note of a booking (HTTP, synchronous). / UC-227: leer la nota de crédito de una reserva (HTTP, sincrónico).</summary>
+public static class CreditNoteQueries
+{
+    public static async Task<CreditNoteDto?> FindByBookingAsync(IBillingDb db, Guid tenantId, Guid bookingId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        db.UseTenant(tenantId);
+        var c = await db.CreditNotes.AsNoTracking().FirstOrDefaultAsync(x => x.BookingId == bookingId, cancellationToken).ConfigureAwait(false);
+        if (c is null)
+        {
+            return null;
+        }
+
+        var invoice = await db.Invoices.AsNoTracking().FirstAsync(i => i.Id == c.InvoiceId, cancellationToken).ConfigureAwait(false);
+        return new CreditNoteDto(c.Id, c.InvoiceId, c.BookingId, c.Number, invoice.Number ?? "", c.Net, c.Vat, c.Total, c.Currency.ToString(), c.Reason, c.IssuedAt);
+    }
+}
+
 /// <summary>UC-63: read the invoice of a booking (HTTP, synchronous). / UC-63: leer la factura de una reserva (HTTP, sincrónico).</summary>
 public static class InvoiceQueries
 {
