@@ -1,6 +1,8 @@
 -- The five report queries of UC-33. Run with `-I`. Prints logical reads and times per query.
 -- Las cinco consultas de informe de UC-33. Correr con `-I`. Imprime lecturas lógicas y tiempos por consulta.
 SET NOCOUNT ON;
+-- Operator run: row-level security (UC-222) hides every row from a session with no tenant, so declare cross-tenant work. / Corrida de operador: la seguridad por fila (UC-222) oculta todo a una sesión sin tenant; se declara trabajo entre tenants.
+EXEC sp_set_session_context N'CrossTenant', 1;
 SET STATISTICS IO ON;
 SET STATISTICS TIME ON;
 DECLARE @t uniqueidentifier = '33333333-3333-4333-8333-333333333333';

@@ -2,6 +2,8 @@
 -- Datos sintéticos de benchmark para docs/queries.md (ficticios, reproducibles). Correr sobre una base vacía creada por las migraciones.
 -- Usage / Uso: sqlcmd -S localhost -E -C -I -d FaroBench -i tools/sql/bench-seed.sql
 SET NOCOUNT ON;
+-- Operator run: row-level security (UC-222) hides every row from a session with no tenant, so declare cross-tenant work. / Corrida de operador: la seguridad por fila (UC-222) oculta todo a una sesión sin tenant; se declara trabajo entre tenants.
+EXEC sp_set_session_context N'CrossTenant', 1;
 DECLARE @t uniqueidentifier = '33333333-3333-4333-8333-333333333333';
 INSERT tenants.Tenants (Id, Name, Currency, VatRate, CleaningBuffer, Status, CancellationPolicy)
 VALUES (@t, 'Bench Cowork', 'Ars', 0.21, 6000000000, 'Active', '{"fullRefundBeyond":"1.00:00:00","partialRefundFrom":"02:00:00","partialRate":0.5}');

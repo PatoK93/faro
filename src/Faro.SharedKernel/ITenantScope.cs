@@ -11,4 +11,7 @@ public interface ITenantScope
     TenantId CurrentTenant { get; }
 
     void UseTenant(Guid tenantId);
+
+    /// <summary>Marks cross-tenant work (jobs), so the row-level security policy lets every tenant through (UC-222). / Marca trabajo entre tenants (jobs): la política de seguridad por fila deja pasar a todos (UC-222).</summary>
+    void UseCrossTenant();
 }

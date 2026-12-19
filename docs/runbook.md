@@ -151,3 +151,9 @@ Exit code 137 = 128 + 9 (SIGKILL). 143 = 128 + 15 (SIGTERM: the kubelet stopped 
 |---|---|
 | What is cached / Qué está en caché | `docker compose exec redis redis-cli --scan --pattern 'faro:oc:*'` |
 | Cursor listing / Listado por cursor | `GET /api/v1/tenants/{id}/bookings/feed?limit=2`, then `&cursor=` with `nextCursor`; ends when `nextCursor` is null. / hasta que `nextCursor` sea null. |
+
+## 11. Row-level security (gaps step 6, UC-222, UC-223) / Seguridad por fila
+
+**EN:** If a query run by hand returns no rows, the session has no tenant: `EXEC sp_set_session_context N'TenantId', '<tenant guid>';` for one tenant or `N'CrossTenant', 1` for an operator view of all (never in application code except the jobs). Check the policy: `SELECT name, is_enabled FROM sys.security_policies;` (`TenantPolicy`, enabled). Error 33504 means a write for another tenant was refused: look for a handler that forgot `UseTenant`. Slow commands: search the API log for `Slow SQL command`; the threshold is `Database__SlowCommandMs`.
+**ES:** Si una consulta a mano no devuelve filas, la sesión no tiene tenant: `EXEC sp_set_session_context N'TenantId', '<guid>';` para un tenant o `N'CrossTenant', 1` para ver todo como operador (nunca en código de la aplicación salvo los jobs). Ver la política: `SELECT name, is_enabled FROM sys.security_policies;`. El error 33504 es una escritura rechazada a nombre de otro tenant: buscar un manejador que olvidó `UseTenant`. Comandos lentos: buscar `Slow SQL command` en el log; el umbral es `Database__SlowCommandMs`.
+

@@ -84,7 +84,7 @@ public sealed class ConcurrencyTests : IDisposable
         }
 
         var counter = new CommandCounter();
-        var options = new DbContextOptionsBuilder<Data.FaroDbContext>().UseSqlServer(_factory.ConnectionString).AddInterceptors(counter).Options;
+        var options = new DbContextOptionsBuilder<Data.FaroDbContext>().UseSqlServer(_factory.ConnectionString).AddInterceptors(counter, new Data.TenantSessionInterceptor()).Options;
         await using var db = new Data.FaroDbContext(options);
         db.UseTenant(s.Tenant);
 
@@ -123,6 +123,13 @@ public sealed class ConcurrencyTests : IDisposable
     {
         using var conn = new SqlConnection(_factory.ConnectionString);
         conn.Open();
+        // Raw SQL has no tenant: say it is cross-tenant work so row-level security (UC-222) lets the rows through. / SQL crudo no tiene tenant: se declara trabajo entre tenants para que RLS (UC-222) deje pasar las filas.
+        using (var setup = conn.CreateCommand())
+        {
+            setup.CommandText = "EXEC sp_set_session_context N'CrossTenant', 1";
+            setup.ExecuteNonQuery();
+        }
+
         using var tx = conn.BeginTransaction();
         try
         {

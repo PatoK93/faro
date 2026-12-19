@@ -24,6 +24,9 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
     public TenantId CurrentTenant { get; private set; }
 
+    /// <summary>True while the context does cross-tenant work (jobs); RLS lets every row through (UC-222). / Verdadero mientras el contexto hace trabajo entre tenants (jobs); RLS deja pasar todas las filas (UC-222).</summary>
+    public bool CrossTenant { get; private set; }
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
     public DbSet<Location> Locations => Set<Location>();
@@ -48,6 +51,9 @@ internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : D
 
     /// <summary>Scopes this context to one tenant; filters read it per query. / Acota este contexto a un tenant; los filtros lo leen en cada consulta.</summary>
     public void UseTenant(Guid tenantId) => CurrentTenant = new TenantId(tenantId);
+
+    /// <summary>Marks the context as cross-tenant (sweeper, monthly fees). Pair it with IgnoreQueryFilters. / Marca el contexto como entre-tenants (barredor, cuotas). Va junto con IgnoreQueryFilters.</summary>
+    public void UseCrossTenant() => CrossTenant = true;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
