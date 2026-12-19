@@ -50,12 +50,27 @@ internal static partial class TestTokens
         return new JwtSecurityTokenHandler { SetDefaultTimesOnTokenCreation = false }.WriteToken(jwt);
     }
 
+    /// <summary>A platform operator token: PlatformAdmin and no tenant at all, as the identity provider issues it (BR-63). / Un token de operador de plataforma: PlatformAdmin y ningún tenant, como lo emite el proveedor de identidad (BR-63).</summary>
+    public static string IssuePlatform(string? subject = null)
+    {
+        var now = DateTime.UtcNow;
+        var jwt = new JwtSecurityToken(Issuer, Audience, [new Claim("sub", subject ?? "user-platform"), new Claim("roles", Roles.PlatformAdmin)], now.AddMinutes(-1), now.AddMinutes(10), new SigningCredentials(Key, SecurityAlgorithms.RsaSha256));
+        return new JwtSecurityTokenHandler { SetDefaultTimesOnTokenCreation = false }.WriteToken(jwt);
+    }
+
     /// <summary>Handler that signs every request with a token chosen from the URL tenant. / Manejador que firma cada pedido con un token elegido según el tenant de la URL.</summary>
     internal sealed partial class AutoAuth(string role, Guid? member, Guid? fallbackTenant = null) : DelegatingHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var match = TenantInPath().Match(request.RequestUri?.AbsolutePath ?? string.Empty);
+            if (!match.Success && fallbackTenant is null && role == Roles.TenantAdmin)
+            {
+                // A call with no tenant in the route (POST /tenants, platform surface) is the platform operator's, not a tenant admin's (BR-63). / Un pedido sin tenant en la ruta (POST /tenants, superficie de plataforma) es del operador de plataforma, no de un admin de tenant (BR-63).
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", IssuePlatform());
+                return base.SendAsync(request, cancellationToken);
+            }
+
             var tenant = match.Success ? Guid.Parse(match.Groups[1].Value) : fallbackTenant ?? Guid.NewGuid();
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Issue(tenant, role, member));
             return base.SendAsync(request, cancellationToken);
@@ -72,4 +87,5 @@ internal static class Roles
     public const string Member = "Member";
     public const string Operator = "Operator";
     public const string TenantAdmin = "TenantAdmin";
+    public const string PlatformAdmin = "PlatformAdmin";
 }

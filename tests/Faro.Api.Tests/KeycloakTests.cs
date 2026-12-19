@@ -69,6 +69,19 @@ public sealed class KeycloakTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_platform_admin_of_the_real_provider_has_no_tenant_creates_tenants_and_reads_no_tenant_data()
+    {
+        using var paula = Api(await TokenAsync("paula"));
+        using var tomas = Api(await TokenAsync("tomas"));
+        var body = new { name = "Cowork de Keycloak", currency = "Ars" };
+
+        (await tomas.PostAsJsonAsync("/api/v1/tenants", body, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Forbidden); // a TenantAdmin of tenant A is not the platform (BR-63) / un TenantAdmin del tenant A no es la plataforma (BR-63)
+        (await paula.PostAsJsonAsync("/api/v1/tenants", body, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await paula.GetAsync("/api/v1/platform/tenants")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await paula.GetAsync($"/api/v1/tenants/{TenantA}/spaces")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task A_token_for_another_audience_or_no_token_is_refused_by_the_real_provider_setup()
     {
         using var anonymous = _factory!.CreateAnonymousClient();

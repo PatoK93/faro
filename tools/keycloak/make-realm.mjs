@@ -15,7 +15,8 @@ const user = (username, role, tenant, member) => ({
   lastName: 'Prueba',
   enabled: true,
   emailVerified: true,
-  attributes: { tenant_id: [tenant], ...(member ? { member_id: [member] } : {}) },
+  // A platform operator belongs to no tenant: no tenant_id attribute, so the token carries none (BR-63). / Un operador de plataforma no pertenece a ningún tenant: sin atributo tenant_id, así que el token no lleva ninguno (BR-63).
+  attributes: { ...(tenant ? { tenant_id: [tenant] } : {}), ...(member ? { member_id: [member] } : {}) },
   credentials: [{ type: 'password', value: DEMO_PASSWORD, temporary: false }],
   realmRoles: [role],
 });
@@ -48,7 +49,7 @@ const realm = {
   bruteForceProtected: true,
   accessTokenLifespan: 300,
   ssoSessionIdleTimeout: 1800,
-  roles: { realm: ['Member', 'Operator', 'TenantAdmin'].map((name) => ({ name })) },
+  roles: { realm: ['Member', 'Operator', 'TenantAdmin', 'PlatformAdmin'].map((name) => ({ name })) },
   // A realm import with its own clientScopes does not get Keycloak's built-in ones: "basic" (sub) and "profile" are declared here.
   // Un import de realm con clientScopes propios no recibe los de Keycloak: "basic" (sub) y "profile" se declaran acá.
   clientScopes: [{
@@ -111,6 +112,7 @@ const realm = {
     user('olga', 'Operator', TENANT_A),
     user('tomas', 'TenantAdmin', TENANT_A),
     user('beto', 'Member', TENANT_B, MEMBER_B),
+    user('paula', 'PlatformAdmin', null),
   ],
 };
 

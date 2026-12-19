@@ -17,6 +17,9 @@
       },
       {
         "name": "TenantAdmin"
+      },
+      {
+        "name": "PlatformAdmin"
       }
     ]
   },
@@ -141,21 +144,15 @@
       "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://localhost:4200/*",
-        "http://127.0.0.1:4200/*",
-        "http://localhost:4210/*",
-        "http://localhost:4220/*",
-        "http://localhost:4300/*"
+        "http://127.0.0.1:4200/*"
       ],
       "webOrigins": [
         "http://localhost:4200",
-        "http://127.0.0.1:4200",
-        "http://localhost:4210",
-        "http://localhost:4220",
-        "http://localhost:4300"
+        "http://127.0.0.1:4200"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:4200/*##http://127.0.0.1:4200/*##http://localhost:4210/*##http://localhost:4220/*##http://localhost:4300/*"
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://127.0.0.1:4200/*"
       },
       "defaultClientScopes": [
         "basic",
@@ -287,6 +284,25 @@
       ],
       "realmRoles": [
         "Member"
+      ]
+    },
+    {
+      "username": "paula",
+      "email": "paula@example.test",
+      "firstName": "paula",
+      "lastName": "Prueba",
+      "enabled": true,
+      "emailVerified": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Faro-demo-2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PlatformAdmin"
       ]
     }
   ]

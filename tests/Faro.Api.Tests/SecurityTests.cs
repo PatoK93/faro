@@ -107,26 +107,90 @@ public sealed partial class SecurityTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_a_tenant_admin_creates_tenants()
+    public async Task Only_a_platform_admin_creates_tenants_and_a_tenant_admin_of_any_tenant_cannot()
     {
         using var member = _factory.CreateMemberClient(Guid.NewGuid());
         using var op = _factory.CreateOperatorClient();
+        using var tenantAdmin = _factory.CreateClientWithToken(TestTokens.Issue(Guid.NewGuid(), Roles.TenantAdmin));
+        using var platform = _factory.CreateClientWithToken(TestTokens.IssuePlatform());
         var body = new { name = "Otro Cowork", currency = "Ars" };
 
         (await member.PostAsJsonAsync("/api/v1/tenants", body, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await op.PostAsJsonAsync("/api/v1/tenants", body, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await _admin.PostAsJsonAsync("/api/v1/tenants", body, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await tenantAdmin.PostAsJsonAsync("/api/v1/tenants", body, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Forbidden); // the old shortcut is closed (BR-63) / el atajo viejo está cerrado (BR-63)
+        (await platform.PostAsJsonAsync("/api/v1/tenants", body, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
     [Fact]
-    public async Task Dead_letter_administration_needs_a_tenant_admin()
+    public async Task Dead_letter_administration_needs_a_platform_admin()
     {
         using var member = _factory.CreateMemberClient(Guid.NewGuid());
         using var anonymous = _factory.CreateAnonymousClient();
+        using var tenantAdmin = _factory.CreateClientWithToken(TestTokens.Issue(Guid.NewGuid(), Roles.TenantAdmin));
+        using var platform = _factory.CreateClientWithToken(TestTokens.IssuePlatform());
 
         (await anonymous.GetAsync("/admin/dead-letters/bookings.replies")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await member.GetAsync("/admin/dead-letters/bookings.replies")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await _admin.GetAsync("/admin/dead-letters/bookings.replies")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await tenantAdmin.GetAsync("/admin/dead-letters/bookings.replies")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await platform.GetAsync("/admin/dead-letters/bookings.replies")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    // ---- BR-63, UC-228, UC-229: platform operator / operador de plataforma ----
+
+    [Fact]
+    public async Task The_platform_list_shows_every_tenant_with_counts_only_and_to_the_platform_admin_only()
+    {
+        var a = await _factory.SeedAsync(_admin);
+        var b = await _factory.SeedAsync(_admin);
+        using var platform = _factory.CreateClientWithToken(TestTokens.IssuePlatform("platform-sub-1"));
+        using var tenantAdmin = _factory.CreateClientWithToken(TestTokens.Issue(a.Tenant, Roles.TenantAdmin));
+        using var anonymous = _factory.CreateAnonymousClient();
+
+        (await anonymous.GetAsync("/api/v1/platform/tenants")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await tenantAdmin.GetAsync("/api/v1/platform/tenants")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        var response = await platform.GetAsync("/api/v1/platform/tenants?pageSize=100");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var items = json.GetProperty("items").EnumerateArray().ToList();
+        items.Select(i => i.GetProperty("id").GetGuid()).ShouldContain(a.Tenant);
+        items.Select(i => i.GetProperty("id").GetGuid()).ShouldContain(b.Tenant);
+        var line = items.First(i => i.GetProperty("id").GetGuid() == a.Tenant);
+        line.GetProperty("members").GetInt32().ShouldBeGreaterThan(0);
+        line.EnumerateObject().Select(p => p.Name).ShouldBe(["id", "name", "status", "currency", "locations", "spaces", "members"], ignoreOrder: true); // counts, never bookings or people / conteos, nunca reservas ni personas
+        json.GetProperty("total").GetInt32().ShouldBeGreaterThanOrEqualTo(2);
+    }
+
+    [Fact]
+    public async Task A_platform_admin_is_not_a_tenant_admin_and_reads_no_tenant_data()
+    {
+        var s = await _factory.SeedAsync(_admin);
+        using var platform = _factory.CreateClientWithToken(TestTokens.IssuePlatform());
+
+        foreach (var url in new[] { s.Url, $"{s.Url}/bookings", $"{s.Url}/spaces" })
+        {
+            (await platform.GetAsync(url)).StatusCode.ShouldBe(HttpStatusCode.Forbidden, url);
+        }
+
+        (await platform.PostAsJsonAsync($"{s.Url}/plans", new { }, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Every_platform_call_leaves_an_audit_line_with_the_caller_and_never_the_token()
+    {
+        using var platform = _factory.CreateClientWithToken(TestTokens.IssuePlatform("platform-sub-audit"));
+        var token = TestTokens.IssuePlatform("platform-sub-audit");
+
+        (await platform.GetAsync("/api/v1/platform/tenants")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await platform.PostAsJsonAsync("/api/v1/tenants", new { name = "Auditado", currency = "Ars" }, ApiFactory.Json)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await platform.GetAsync("/admin/dead-letters/bookings.replies")).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var lines = _factory.PlatformLog.Lines;
+        lines.ShouldContain(l => l.Contains("GET /api/v1/platform/tenants by platform-sub-audit", StringComparison.Ordinal));
+        lines.ShouldContain(l => l.Contains("POST /api/v1/tenants by platform-sub-audit", StringComparison.Ordinal));
+        lines.ShouldContain(l => l.Contains("GET /admin/dead-letters/bookings.replies by platform-sub-audit", StringComparison.Ordinal));
+        var tokenStart = token.Substring(0, 30);
+        lines.ShouldNotContain(l => l.Contains(tokenStart, StringComparison.Ordinal));
     }
 
     // ---- UC-73, NFR-25, NFR-26: every endpoint, one by one / cada endpoint, uno por uno ----

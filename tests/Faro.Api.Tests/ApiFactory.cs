@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Logging;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -57,6 +58,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         ["Messaging:OutboxPollMilliseconds"] = "20",
         ["Messaging:MaxDeliveryCount"] = "5",
         ["Messaging:AdminEndpoints"] = "true",
+        ["Logging:LogLevel:Faro.Api.Security.PlatformAuditFilter"] = "Information", // the audit trail is read by a test / el rastro de auditoría lo lee un test
         ["Logging:LogLevel:Default"] = "Warning", // EF logs every SQL command at Information: megabytes per test run. / EF registra cada comando SQL en Information: megabytes por corrida.
     };
 
@@ -219,6 +221,9 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     /// </summary>
     internal static readonly Lock HostBuild = new();
 
+    /// <summary>Messages the API logged about platform access (BR-63), so a test can read the audit trail. / Mensajes que la API registró sobre el acceso de plataforma (BR-63), para que un test lea el rastro de auditoría.</summary>
+    internal PlatformLogProvider PlatformLog { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         _settings["ConnectionStrings:Faro"] = ConnectionString;
@@ -230,6 +235,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(_settings));
         builder.ConfigureTestServices(s =>
         {
+            s.AddSingleton<ILoggerProvider>(PlatformLog); // registered after Program's ClearProviders so it is not cleared / registrado después del ClearProviders de Program para que no se borre
             // Trust the test key instead of fetching the provider's keys (no network, no Keycloak). / Confiar en la clave de prueba en lugar de pedir las del proveedor (sin red, sin Keycloak).
             s.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
             {
@@ -357,4 +363,34 @@ internal sealed record IdOnly(Guid Id);
 internal sealed record Seed(Guid Tenant, Guid Room, Guid Booth, Guid Member, Guid Member2)
 {
     public string Url => $"/api/v1/tenants/{Tenant}";
+}
+
+/// <summary>Keeps the "Platform access" log lines in memory. / Guarda en memoria las líneas de log "Platform access".</summary>
+internal sealed class PlatformLogProvider : ILoggerProvider
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _lines = new();
+
+    public IReadOnlyList<string> Lines => [.. _lines];
+
+    public ILogger CreateLogger(string categoryName) => new Capture(_lines);
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class Capture(System.Collections.Concurrent.ConcurrentQueue<string> lines) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var text = formatter(state, exception);
+            if (text.StartsWith("Platform access:", StringComparison.Ordinal))
+            {
+                lines.Enqueue(text);
+            }
+        }
+    }
 }

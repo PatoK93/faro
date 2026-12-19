@@ -337,3 +337,34 @@ public sealed class UnblockMemberHandler(ITenantsDb db, TimeProvider clock) : IR
         return member;
     }
 }
+
+/// <summary>One line per tenant for the platform operator: no bookings, no members' names, only counts. / Una línea por tenant para el operador de plataforma: sin reservas ni nombres de miembros, solo conteos.</summary>
+public sealed record TenantSummary(Guid Id, string Name, TenantStatus Status, Currency Currency, int Locations, int Spaces, int Members);
+
+public sealed record ListTenantsQuery(int Page, int PageSize) : IRequest<(IReadOnlyList<TenantSummary> Items, int Total)>;
+
+/// <summary>
+/// The platform operator's read-only view across tenants (BR-63, UC-228). It is the one tenant query that crosses tenants on purpose,
+/// so it marks the context with UseCrossTenant (the row-level policy of the database lets it through, ADR-033) and returns counts only.
+/// Vista de solo lectura del operador de plataforma entre tenants (BR-63, UC-228). Es la única consulta de tenant que cruza tenants a propósito,
+/// así que marca el contexto con UseCrossTenant (la política por fila de la base la deja pasar, ADR-033) y devuelve solo conteos.
+/// </summary>
+public sealed class ListTenantsHandler(ITenantsDb db) : IRequestHandler<ListTenantsQuery, (IReadOnlyList<TenantSummary> Items, int Total)>
+{
+    public async Task<(IReadOnlyList<TenantSummary> Items, int Total)> Handle(ListTenantsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        db.UseCrossTenant();
+        var all = db.Tenants.IgnoreQueryFilters();
+        var total = await all.CountAsync(cancellationToken).ConfigureAwait(false);
+        var items = await all
+            .OrderBy(t => t.Name).ThenBy(t => t.Id)
+            .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
+            .Select(t => new TenantSummary(
+                t.Id.Value, t.Name, t.Status, t.Currency,
+                t.Locations.Count, t.Spaces.Count,
+                db.Members.IgnoreQueryFilters().Count(m => m.TenantId == t.Id)))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return (items, total);
+    }
+}
