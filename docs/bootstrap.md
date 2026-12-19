@@ -17,6 +17,7 @@ Status: current
 | Connectors (artifacts, Docs, Chrome, scheduled tasks) / Conectores | Claude account | Reconnect by hand / Reconectar a mano |
 | Front tools / Herramientas del front: Node 24 LTS, npm packages (`package-lock.json`), Playwright Chromium, NSwag (`dotnet-tools.json`), Angular CLI MCP (`src/Faro.Web/.mcp.json`) | Repo + each PC / cada PC | `npm ci`, `npx playwright install chromium`, `dotnet tool restore` |
 | Claude Code hooks / Hooks de Claude Code: `.claude/settings.json` + `tools/hooks/block-python.mjs` (blocks Python from Claude tools / bloquea Python en las herramientas de Claude; needs Node) | Repo | `git clone` |
+| Premise guard / Guardián de premisas (premise 25): `tools/hooks/premise-guard.mjs` + agent `.claude/agents/faro-premise-auditor.md`; hooks `SessionStart`, `UserPromptSubmit`, `PreToolUse` (Bash, PowerShell, Write, Edit) and `Stop` wired in `~/.claude/settings.json` with absolute paths (template: `private/machine-config/claude-user-settings.json`, copy its `hooks` block; adjust the drive if the repo is not on D:). Test: `node --test tools/hooks`. / Se conectan en la config de usuario con rutas absolutas; plantilla en `private/machine-config/`. | Repo + user settings | `git clone` + copy the `hooks` block |
 | GitHub login | `gh auth login` on each PC / en cada PC | Per machine / Por máquina |
 | Local models and MCP configs / Modelos y configs MCP | PC (`~/.lmstudio`, `~/.continue`, VS Code, Ollama) | Copies in `private/machine-config/`; see `docs/local-llm.md` / Copias en `private/machine-config/` |
 
