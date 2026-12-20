@@ -4,7 +4,7 @@ version = "0.15.2"
 description = "Faro support assistant: RAG over tenant policies, pgvector, swappable model provider. / Asistente de soporte de Faro."
 requires-python = ">=3.15"
 dependencies = [
-    "fastapi==0.168.1",
+    "fastapi==0.168.2",
     "uvicorn==0.57.0",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
