@@ -26,3 +26,5 @@ Status: current
 
 **EN:** Where the services differ in a way that matters: SQS has no sub-queue or peek (dead-letter is another queue and a read is "receive, look, give back"); SQS visibility timeout replaces the Service Bus message lock (a message not deleted comes back when it ends, 30 s here); queue names allow no dots; there is no "managed identity with no secret at all" for the Floci client, only for real AWS.
 **ES:** Donde difieren de verdad: SQS no tiene subcola ni peek; el tiempo de visibilidad reemplaza al bloqueo de Service Bus; los nombres no admiten puntos.
+
+**Gaps step 16 (2026-12-20):** Lambda, API Gateway, SNS, CloudWatch alarm and Cognito, which Faro does not use, are built as Terraform and run on Floci in `dotnet-labs/step-16-aws-floci` (create, test, destroy). EKS stays a document: kind + Helm cover the concepts and the real control plane bills even idle (premise 17). / Lambda, API Gateway, SNS, alarma y Cognito están en el lab `step-16-aws-floci`; EKS solo documentado.
