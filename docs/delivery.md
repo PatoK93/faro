@@ -33,6 +33,22 @@ Step / Paso: 13 (v0.13). Spec: UC-100 to UC-107, NFR-44 to NFR-50, FE-19, FE-20.
 - **ES:** `prod` exige un reviewer en el environment de GitHub. El login al registro usa el token del workflow. Los Secrets del clúster son aleatorios y viven solo en el clúster. En Azure Pipelines el acceso a Azure es por federación de identidad (OIDC).
 - **EN:** Deploy is separate from release with the `availability-cache` feature flag (step 12): the code ships off or on without a new deploy. The web image is the same in dev and prod: its API URL and identity provider come from `/config.json` at runtime (FE-19), and the footer shows its version (FE-20).
 - **ES:** El despliegue se separa del lanzamiento con el flag `availability-cache`. La imagen Web es la misma en dev y prod: su configuración sale de `/config.json` y el pie muestra la versión.
+- **EN:** Gradual rollout per tenant (gaps step 13, UC-231): the flag is evaluated with a targeting context whose user and group are the tenant id, so a `Microsoft.Targeting` filter can turn it on for listed tenants and a percentage of the rest; a tenant always gets the same answer (the percentage spreads tenants, not requests). A plain `true`/`false` keeps working. Example in App Configuration or `appsettings`:
+- **ES:** Lanzamiento gradual por tenant: el flag se evalúa con el tenant como usuario y grupo de targeting; un filtro `Microsoft.Targeting` lo prende para algunos tenants y un porcentaje del resto, y cada tenant recibe siempre la misma respuesta. Un `true`/`false` simple sigue andando.
+
+```json
+"FeatureManagement": { "availability-cache": { "EnabledFor": [ { "Name": "Microsoft.Targeting", "Parameters": { "Audience": {
+  "Groups": [ { "Name": "<tenant id>", "RolloutPercentage": 100 } ], "DefaultRolloutPercentage": 20 } } } ] } }
+```
+
+## Quality gate and dependencies / Gate de calidad y dependencias (gaps step 13)
+
+- **EN:** Quality gate with SonarQube, local and free (UC-232, NFR-124): `powershell -File tools/quality/sonar.ps1` starts SonarQube Community in a throwaway container, analyzes the solution with the SonarScanner for .NET plus the domain test coverage, prints the gate and the measures and removes the container. No account, no CI, no stored secret (random admin password and token, alive only during the run). `-Keep` leaves it at http://localhost:9000 to browse. First run (2026-12-20): gate OK, 5 bugs, 24 vulnerabilities, 43 smells, 0% duplication, 12.4k lines (review pending, TD-81). SonarCloud is free for this public repo but needs an account and a token: not used. The CI gate that already blocks a merge is domain coverage at 80% (NFR-03).
+- **ES:** Gate de calidad con SonarQube local y gratis: el script levanta SonarQube Community en un contenedor descartable, analiza la solución con la cobertura de dominio, muestra el gate y borra el contenedor. Sin cuenta, sin CI y sin secreto guardado. Primera corrida: gate OK, 5 bugs, 24 vulnerabilidades (revisión pendiente, TD-81). SonarCloud no se usa (pide cuenta y token). El gate que ya bloquea el merge es la cobertura de dominio al 80%.
+- **EN:** Dependencies: NuGet audit on every restore (`NuGetAudit`, mode `all` = direct and transitive, level `moderate`, in `Directory.Build.props`): with warnings as errors a vulnerable package fails the local build, not only the weekly `security.yml` scan. Dependabot watches NuGet, both fronts' npm, the Python assistant's uv lock, GitHub Actions and the Dockerfiles' base images.
+- **ES:** Dependencias: auditoría de NuGet en cada restore (directos y transitivos, desde moderada): un paquete vulnerable rompe el build local. Dependabot vigila NuGet, npm de los dos fronts, el lock de uv del asistente, las Actions y las imágenes base.
+- **EN:** Canary and blue-green: still not in Faro (ADR-014, decision 7; TD-13); practiced for real with Argo Rollouts in `dotnet-labs/step-13-delivery` (canary with automatic analysis, a forced failing release aborted and rolled back on its own, blue-green with manual promotion and rollback).
+- **ES:** Canary y blue-green: siguen fuera de Faro; se practicaron con Argo Rollouts en el lab (análisis automático, falla forzada con vuelta atrás sola, blue-green con promoción manual).
 
 ## Rollback
 

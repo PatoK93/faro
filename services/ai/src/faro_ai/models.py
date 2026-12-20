@@ -63,6 +63,8 @@ class Retrieved:
     ordinal: int
     text: str
     similarity: float
+    # True when the full-text search also matched it (gaps step 15, UC-234): a keyword hit passes the gate even with a low cosine. / True si también lo encontró la búsqueda de texto completo.
+    keyword: bool = False
 
     @property
     def id(self) -> str:

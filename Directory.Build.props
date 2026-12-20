@@ -8,5 +8,10 @@
     <AnalysisLevel>latest-all</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
+    <!-- Gaps step 13: NuGet audit on every restore, direct and transitive packages, from moderate up; with warnings as errors a vulnerable package breaks the local build, not only the weekly scan. -->
+    <!-- Gaps paso 13: auditoría de NuGet en cada restore, paquetes directos y transitivos, desde moderada; con warnings como errores un paquete vulnerable rompe el build local, no solo el escaneo semanal. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>moderate</NuGetAuditLevel>
   </PropertyGroup>
 </Project>

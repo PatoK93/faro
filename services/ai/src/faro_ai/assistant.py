@@ -15,6 +15,7 @@ from faro_ai.chat import MODEL_ERRORS, ChatModel, Message, Tool
 from faro_ai.config import Settings
 from faro_ai.embeddings import Embedder
 from faro_ai.models import AskResponse, Citation, InvalidQuestionError, PolicyDocument, Retrieved, UnavailableError
+from faro_ai.rerank import LlmReranker, NoReranker, Reranker
 from faro_ai.safety import looks_like_injection
 from faro_ai.store import PolicyStore
 from faro_ai.tools import TOOL_SOURCE
@@ -69,6 +70,19 @@ class Assistant:
         self._store = store
         self._s = settings
         self._provider = provider
+        self._reranker: Reranker = LlmReranker(chat) if settings.rerank == "llm" else NoReranker()
+
+    async def retrieve(self, tenant_id: str, vector: list[float], question: str) -> list[Retrieved]:
+        """Hybrid search, re-ranking, similarity gate and quarantine (UC-121, UC-139, UC-234). / Búsqueda híbrida, re-ranking, piso de similitud y cuarentena."""
+        text = question if self._s.hybrid_search else ""
+        pool = self._s.top_k * 2 if self._s.rerank != "none" else self._s.top_k
+        found = await self._store.search(tenant_id, vector, pool, text)
+        gated = [
+            c
+            for c in found
+            if (c.similarity >= self._s.min_similarity or (c.keyword and c.similarity >= self._s.keyword_min_similarity)) and not looks_like_injection(c.text)
+        ]  # quarantine of fragments that give orders (UC-139) / cuarentena de fragmentos que dan órdenes
+        return await self._reranker.rerank(question, gated, self._s.top_k)
 
     def sanitize(self, question: str) -> str:
         if not question.strip():
@@ -117,10 +131,7 @@ class Assistant:
     async def _ask(self, tenant_id: str, question: str, today: date, docs: list[PolicyDocument], tool: Tool | None) -> AskResponse:
         await self.ensure_indexed(tenant_id, docs)
         vector = (await self._embedder.embed([question]))[0]
-        found = await self._store.search(tenant_id, vector, self._s.top_k)
-        relevant = [
-            c for c in found if c.similarity >= self._s.min_similarity and not looks_like_injection(c.text)
-        ]  # quarantine of fragments that give orders (UC-139) / cuarentena de fragmentos que dan órdenes
+        relevant = await self.retrieve(tenant_id, vector, question)
 
         tools = [tool] if tool else []
         messages = [

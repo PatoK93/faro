@@ -64,6 +64,8 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+# SonarScanner for .NET work folder (tools/quality/sonar.ps1) / carpeta de trabajo del scanner
+.sonarqube/
 
 # Tye
 .tye/

@@ -73,6 +73,60 @@ public sealed class AzureIntegrationTests
         Assert.Equal(0, inner.Gets);
     }
 
+    // UC-231: the flag targets tenants. Tenant A is in the audience, tenant B is not; a percentage spreads whole tenants, so the same tenant always gets the same answer.
+    // UC-231: el flag apunta a tenants. El tenant A está en la audiencia, el B no; un porcentaje reparte tenants enteros, así el mismo tenant siempre recibe la misma respuesta.
+    private static (FlaggedAvailabilityCache Cache, RecordingCache Inner) CreateTargetedCache(Guid inAudience, int defaultPercentage)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["FeatureManagement:availability-cache:EnabledFor:0:Name"] = "Microsoft.Targeting",
+            ["FeatureManagement:availability-cache:EnabledFor:0:Parameters:Audience:Groups:0:Name"] = inAudience.ToString(),
+            ["FeatureManagement:availability-cache:EnabledFor:0:Parameters:Audience:Groups:0:RolloutPercentage"] = "100",
+            ["FeatureManagement:availability-cache:EnabledFor:0:Parameters:Audience:DefaultRolloutPercentage"] = defaultPercentage.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+        services.AddFeatureManagement();
+        var inner = new RecordingCache();
+        return (new FlaggedAvailabilityCache(inner, services.BuildServiceProvider().GetRequiredService<IFeatureManager>()), inner);
+    }
+
+    [Fact]
+    public async Task Targeting_turns_the_cache_on_only_for_the_tenants_in_the_audience()
+    {
+        var other = Guid.NewGuid();
+        var (cache, inner) = CreateTargetedCache(Tenant, defaultPercentage: 0);
+
+        await cache.SetAsync(Tenant, Space, Day, 60, Value, TestContext.Current.CancellationToken);
+        await cache.SetAsync(other, Space, Day, 60, Value, TestContext.Current.CancellationToken);
+
+        Assert.Same(Value, await cache.GetAsync(Tenant, Space, Day, 60, TestContext.Current.CancellationToken));
+        Assert.Null(await cache.GetAsync(other, Space, Day, 60, TestContext.Current.CancellationToken));
+        Assert.Equal(1, inner.Sets);
+        Assert.Equal(1, inner.Gets);
+    }
+
+    [Fact]
+    public async Task A_percentage_rollout_gives_each_tenant_a_stable_answer()
+    {
+        var (cache, inner) = CreateTargetedCache(Guid.NewGuid(), defaultPercentage: 50);
+        var tenants = Enumerable.Range(0, 200).Select(_ => Guid.NewGuid()).ToList();
+
+        foreach (var t in tenants)
+        {
+            await cache.GetAsync(t, Space, Day, 60, TestContext.Current.CancellationToken);
+        }
+
+        var firstPass = inner.Gets;
+        foreach (var t in tenants)
+        {
+            await cache.GetAsync(t, Space, Day, 60, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(firstPass * 2, inner.Gets); // the same tenants hit the cache again / los mismos tenants vuelven a pasar por la caché
+        Assert.InRange(firstPass, 60, 140); // about half of 200 tenants / cerca de la mitad de 200 tenants
+    }
+
     [Fact]
     public async Task The_flag_flips_without_restarting_and_invalidation_always_runs()
     {

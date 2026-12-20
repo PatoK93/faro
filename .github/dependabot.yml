@@ -14,3 +14,14 @@ updates:
   - package-ecosystem: docker
     directory: /tools/keycloak
     schedule: { interval: weekly }
+  # Gaps step 13: the React front, the Python assistant (uv lock file) and the base images of every Dockerfile were not watched.
+  # Gaps paso 13: el front React, el asistente Python (lock de uv) y las imágenes base de cada Dockerfile no se vigilaban.
+  - package-ecosystem: npm
+    directory: /web-react
+    schedule: { interval: weekly }
+  - package-ecosystem: uv
+    directory: /services/ai
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /deploy/docker
+    schedule: { interval: weekly }

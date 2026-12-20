@@ -9,7 +9,7 @@ const RUNBOOK = { 'faro-slo1-fast-burn': 'slo-1-fast-burn', 'faro-slo1-slow-burn
 // A background job that failed after its last retry (TD-68): any increase in 5 min and in 15 min. / Un trabajo que falló tras su último reintento.
 const JOBS = (w) => `sum(increase(faro_jobs_failed_total[${w}]))`;
 const rule = (uid, title, short, long, exprShort, exprLong, math, forM, labels, summary) => `      - uid: ${uid}
-        title: ${title}
+        title: '${title.replace(/'/g, "''")}'
         condition: C
         data:
           - refId: A

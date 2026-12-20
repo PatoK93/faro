@@ -8,7 +8,8 @@ Status: current
 ## Run it / Correrlo
 
 ```
-cd deploy/compose; docker compose up -d --build      # includes the "otel" service (grafana/otel-lgtm)
+cd deploy/compose; docker compose up -d --build      # includes "otel" (grafana/otel-lgtm) and "collector" (tail sampling, gaps step 14)
+node deploy/observability/check-sampling.js -exemplars   # proves tail sampling and exemplars (ADR-040) / prueba muestreo por cola y exemplars
 # Grafana http://localhost:3000 (admin / admin), dashboard "Faro · overview and SLOs", folder Faro for the alerts
 docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.docker.internal:8180 -e VUS=10 -e DURATION=60s grafana/k6 run - < perf/booking.js
 ```
@@ -30,9 +31,9 @@ docker run --rm -i -e API=http://host.docker.internal:5080 -e KC=http://host.doc
 ## Cardinality and cost / Cardinalidad y costo
 
 - **EN:** Metric tags are bounded: route template, method, status code, queue, consumer, outcome, payment result. **Never** tenant, member or booking id as a tag (one series per value would explode Prometheus and a SaaS bill); those go in trace attributes (`faro.tenant_id`) and logs.
-- **EN:** Sampling: `Telemetry:SamplingRatio` (0 to 1, default 1) is a parent-based ratio sampler. In production keep 100% of errors and slow requests with a tail-sampling collector; head sampling cannot see the outcome. Not implemented here: one local collector.
+- **EN:** Sampling (ADR-040, UC-233): the apps keep `Telemetry:SamplingRatio` at 1 (a parent-based ratio sampler, still configurable) and send everything to the `collector`, which decides when the trace is complete: every error, every trace over 500 ms and 10% of the rest. Head sampling cannot do this: it decides at the first span. Metrics are never sampled, so SLOs and alerts do not move. **Exemplars:** histogram points carry the trace id (`ExemplarFilterType.TraceBased`); the p50/p95/p99 panel shows them and each opens its trace in Tempo.
 - **EN:** SQL text (`db.query.text`) is in spans; EF Core parameterizes it, so values do not appear. Health endpoints are excluded from traces.
-- **ES:** Etiquetas de métricas acotadas; nunca tenant, socio o reserva. Muestreo por proporción configurable; el muestreo por cola (tail) queda como mejora (necesita un collector). El texto SQL va parametrizado. Los health checks no generan trazas.
+- **ES:** Etiquetas de métricas acotadas; nunca tenant, socio o reserva. Muestreo por cola en el `collector` (ADR-040): toda traza con error, toda de más de 500 ms y el 10% del resto; las apps siguen al 100%. Las métricas no se muestrean. Exemplars: los puntos del histograma llevan el trace id y abren la traza en Tempo. El texto SQL va parametrizado. Los health checks no generan trazas.
 
 ## SLOs and alerts / SLOs y alertas
 
@@ -73,5 +74,6 @@ dependencies | where type == "SQL" | top 10 by duration desc | project timestamp
 
 ## Roadmap content not applied / Contenido del roadmap no aplicado
 
-- **EN:** "Application Insights dashboard" is not built or run (premise 17); only the exporter and the KQL above. "Diagnóstico en vivo" (`dotnet-counters`, `dotnet-trace`, dumps) is covered by the traces and runtime metrics here; a live dump was not taken.
+- **EN:** "Application Insights dashboard" is not built or run (premise 17); only the exporter and the KQL above. "Diagnóstico en vivo": `dotnet-counters` and dumps are practiced in `dotnet-labs/step-4-memory-leak`, and since gaps step 14 (2026-12-20) `dotnet-trace` too (a CPU sampling trace of the leaking app, read as top frames); here the traces and runtime metrics cover the rest.
 - **EN:** The OpenTelemetry web packages are mixed versions on purpose: the stable SDK (2.12) declares `@opentelemetry/api` below 1.10 while the instrumentations (0.302) need 1.10; `package.json` pins `api` 1.10 with an override. Revisit when the SDK 3.0 is stable.
+- **ES:** El tablero de Application Insights no se arma (premisa 17), solo el exportador y la KQL. Diagnóstico en vivo: `dotnet-counters` y dumps en `dotnet-labs/step-4-memory-leak`, y desde el paso 14 de gaps también `dotnet-trace`. Los paquetes web de OpenTelemetry van en versiones mezcladas a propósito (override de `@opentelemetry/api` 1.10) hasta que el SDK 3.0 sea estable.
