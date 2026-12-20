@@ -36,9 +36,9 @@
         "body": {
           "content": {
             "bookingId": "22222222-2222-2222-2222-222222222222",
-            "createdAt": "2026-12-20T17:33:16.8340961+00:00",
+            "createdAt": "2026-12-19T20:25:02.352289+00:00",
             "currency": "Ars",
-            "id": "5071f424-578e-4c8e-b7bd-88fb0d00080b",
+            "id": "685b63df-38cb-484f-a7cb-e67c2832c5dd",
             "net": 100,
             "status": "Draft",
             "total": 121,
