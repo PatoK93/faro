@@ -86,9 +86,39 @@ export function stripQuoted(cmd) {
     .replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '""');
 }
 
+const CHDIR = 'cd|chdir|pushd|sl|Set-Location|Push-Location';
+
+/**
+ * EN: every repository folder a command may act on, conservatively: the folder of a leading `cd <dir>` (else the session folder) plus every other folder named by `cd`, `pushd`, `Set-Location`, `Push-Location`, `sl`, `chdir` or `git -C` anywhere in it (quoted or not, relative ones against the base). A folder that cannot be resolved adds the session folder. Git Bash /d/x becomes D:/x.
+ * ES: todas las carpetas de repo sobre las que puede actuar un comando, de forma conservadora: la de un `cd <dir>` inicial (si no, la de la sesión) más toda otra carpeta que nombren `cd`, `pushd`, `Set-Location`, `Push-Location`, `sl`, `chdir` o `git -C` en cualquier parte (con o sin comillas; las relativas contra la base). Una carpeta que no se resuelve suma la de la sesión. /d/x pasa a D:/x.
+ */
+export function commandRepos(cmd, cwd) {
+  const raw = String(cmd).replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, ' ');
+  const unq = (x) => x.replace(/^["']|["']$/g, '');
+  const resolve = (base, x) => {
+    const drive = /^\/([a-zA-Z])(\/.*)?$/.exec(x);
+    const dir = path.resolve(base, drive ? `${drive[1].toUpperCase()}:${drive[2] ?? '/'}` : x);
+    return fs.existsSync(dir) ? dir : null;
+  };
+  const arg = '("[^"]+"|\'[^\']+\'|[^\\s;&|()`]+)';
+  const lead = new RegExp(`^\\s*(?:${CHDIR})\\s+${arg}`, 'i').exec(raw);
+  const base = (lead && resolve(cwd, unq(lead[1]))) || cwd;
+  const dirs = new Set([base]);
+  const rest = lead ? raw.slice(lead[0].length) : raw;
+  for (const m of rest.matchAll(new RegExp(`(?:\\b(?:${CHDIR})\\s+|\\bgit\\s+-C\\s+)${arg}`, 'gi'))) dirs.add(resolve(base, unq(m[1])) ?? cwd);
+  return [...dirs];
+}
+
+/** EN: the branch the premise 4 rules see: main if any of the repos is on main or master. / ES: la rama que ven las reglas de la premisa 4: main si alguno de los repos está en main o master. */
+export function effectiveBranch(repos, branchOf) {
+  const branches = repos.map(branchOf);
+  return branches.find((x) => /^(main|master)$/.test(x)) ?? branches[0] ?? '';
+}
+
 export function commandViolation(cmd, branch) {
   const c = stripQuoted(cmd).replace(/\s+/g, ' ');
-  const cmdPos = '(^|[;&|(`]|\\$\\()\\s*';
+  // EN: a command starts after a separator, optionally behind env, assignments (A=1), command, time or & (PowerShell). / ES: un comando empieza tras un separador, con env, asignaciones, command, time o & opcionales delante.
+  const cmdPos = '(^|[;&|(`]|\\$\\()\\s*(?:(?:env|command|time|&)\\s+|\\w+=\\S*\\s+)*';
   const m = (re) => new RegExp(cmdPos + re, 'i').test(c);
   if (/--no-verify|--no-gpg-sign|commit\.gpgsign=false/.test(c)) return 'hooks/signing may not be skipped (Bash guidance, CLAUDE.md) / no se saltean hooks ni firma';
   if (m('git (-C \\S+ )?commit\\b') && /^(main|master)$/.test(branch)) return 'premise 4: nothing straight to main; create a feature/ fix/ bug/ chore/ docs/ branch first / premisa 4: nada directo a main; crear rama';
@@ -158,19 +188,21 @@ function main(mode, p) {
       return 0;
     }
     const cmd = p.tool_input?.command ?? '';
-    const branch = git(cwd, 'branch', '--show-current');
-    const why = commandViolation(cmd, branch);
+    // EN: the branch rules see main if any repo the command may touch is on main, so only a leading cd into a repo on a branch relaxes them.
+    // ES: las reglas de rama ven main si cualquier repo que el comando puede tocar está en main: solo un cd inicial a un repo en rama las relaja.
+    const repos = commandRepos(cmd, cwd);
+    const why = commandViolation(cmd, effectiveBranch(repos, (r) => git(r, 'branch', '--show-current')));
     if (why) return block(why);
     const bare = stripQuoted(cmd);
     const gate = /(^|[;&|(`]|\$\()\s*(git (-C \S+ )?commit\b|gh pr (create|merge)\b)/i.test(bare);
     if (!gate) return 0;
-    const reasons = stateViolations(cwd);
+    const reasons = repos.flatMap((r) => stateViolations(r));
     if (!auditorFresh(uses)) reasons.push(`premise 25: run the agent ${AUDITOR} after your last edit and fix what it reports before commit/PR/merge / correr el agente ${AUDITOR} después de la última edición`);
-    const skills = missingSkills(changedFiles(cwd), uses);
+    const skills = missingSkills(repos.flatMap((r) => changedFiles(r)), uses);
     if (skills.length) reasons.push(`premise 5: invoke the skill(s) ${skills.join(', ')} for what you changed / invocar la(s) skill(s) ${skills.join(', ')}`);
     if (/gh pr merge/.test(bare)) {
       const num = /gh pr merge\s+(\d+)/.exec(bare)?.[1];
-      const r = spawnSync('gh', ['pr', 'checks', ...(num ? [num] : [])], { cwd, encoding: 'utf8' });
+      const r = spawnSync('gh', ['pr', 'checks', ...(num ? [num] : [])], { cwd: repos[0], encoding: 'utf8' });
       if (r.status !== 0) reasons.push(`premise 4: CI is not green yet (gh pr checks exit ${r.status}) / CI todavía no está verde`);
     }
     return reasons.length ? block(reasons.join('\n')) : 0;

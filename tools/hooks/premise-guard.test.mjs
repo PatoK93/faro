@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { auditorFresh, commandViolation, inScope, missingSkills } from './premise-guard.mjs';
+import { auditorFresh, commandViolation, inScope, commandRepos, effectiveBranch, missingSkills } from './premise-guard.mjs';
 
 const guard = path.join(import.meta.dirname, 'premise-guard.mjs');
 const run = (mode, payload) => spawnSync('node', [guard, mode], { input: JSON.stringify(payload), encoding: 'utf8' });
@@ -76,4 +76,28 @@ test('text that is only written (heredoc, quotes) is not a command', async () =>
   assert.doesNotMatch(stripQuoted("cat > f <<'EOF'\n`gh pr merge` and git commit\nEOF"), /gh pr merge/);
   assert.doesNotMatch(stripQuoted('echo "git commit -m x"'), /git commit/);
   assert.match(stripQuoted('git commit -m "msg"'), /git commit/);
+});
+
+test('premise 4 sees main when any repo the command may touch is on main / ve main si algún repo que toca el comando está en main', () => {
+  const here = process.cwd();
+  const other = path.dirname(here);
+  const rel = path.relative(other, here);
+  assert.deepEqual(commandRepos('git commit -m x', here), [here]);
+  assert.deepEqual(commandRepos(`cd ${other}; git commit -m x`, here), [other]);
+  assert.deepEqual(commandRepos(`Set-Location "${other}"; git push`, here), [other]);
+  assert.deepEqual(commandRepos(`git -C ${other} status && git commit -m x`, here), [here, other]);
+  assert.deepEqual(commandRepos(`cd ${other}; cd ${here}; git commit -m x`, here), [other, here]);
+  assert.deepEqual(commandRepos(`cd ${other}; cd ${rel}; git commit`, here), [other, here]);
+  assert.deepEqual(commandRepos(`cd ${other} && pushd "${here}" && git push`, here), [other, here]);
+  assert.deepEqual(commandRepos('cd /no/such/dir && git commit', here), [here]);
+  assert.deepEqual(commandRepos(`cd ${other}; git -C /no/such/dir commit`, here), [other, here]);
+  const branchOf = (r) => (r === here ? 'main' : 'feature/x');
+  assert.equal(effectiveBranch([other], branchOf), 'feature/x');
+  assert.equal(effectiveBranch([other, here], branchOf), 'main');
+  for (const c of ['(git commit -m x)', '$(git commit -m x)', 'true & git push', 'env A=1 git push', `git -C ${other} log; git push`]) {
+    assert.match(commandViolation(c, effectiveBranch(commandRepos(c, here), branchOf)), /premise 4/, c);
+  }
+  assert.equal(commandViolation(`cd ${other}; git commit -m x`, effectiveBranch(commandRepos(`cd ${other}; git commit -m x`, here), branchOf)), '');
+  const drive = /^([A-Za-z]):[\\/](.*)$/.exec(other);
+  if (drive) assert.equal(commandRepos(`cd /${drive[1].toLowerCase()}/${drive[2].replace(/\\/g, '/')} && git commit`, here)[0].toLowerCase(), other.toLowerCase());
 });
