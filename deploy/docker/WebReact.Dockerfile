@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Faro Web React image (step 23, UC-183 to UC-188, NFR-97). Build from the repo root: docker build -f deploy/docker/WebReact.Dockerfile -t faro-web-react:dev .
 # Imagen del segundo front (paso 23, NFR-97). Vite compila en una etapa y el mismo nginx sin privilegios, con las mismas cabeceras y CSP que la imagen de Angular, sirve los archivos estáticos.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /web
 COPY web-react/package.json web-react/package-lock.json ./
 # Optional extra root CA (deploy/docker/extra-ca/README.md); build stage only. / CA raíz extra opcional; solo la etapa de build.
