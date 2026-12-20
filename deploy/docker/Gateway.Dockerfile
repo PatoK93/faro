@@ -3,7 +3,7 @@
 # Imagen del gateway de Faro (paso 25, ADR-023). Construir desde la raíz del repo.
 # Multi-stage: the SDK stage builds, the runtime stage only carries the published output on a minimal "chiseled" base (no shell, no package manager, non-root user).
 # Multi-stage: la etapa del SDK compila; la de ejecución solo lleva lo publicado sobre una base mínima «chiseled» (sin shell, sin gestor de paquetes, usuario sin root).
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 # Optional extra root CA for build machines behind an HTTPS-inspecting antivirus or proxy (deploy/docker/extra-ca/README.md). Build stage only.
 # CA raíz extra opcional para máquinas con antivirus o proxy que inspecciona HTTPS. Solo la etapa de build.
