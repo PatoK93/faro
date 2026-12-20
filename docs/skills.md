@@ -26,6 +26,7 @@ Status: current
 ## Step 24 / Paso 24
 
 - `faro-analytics-checks`: the whole analytics chain: Faro event tests, then `faro-analytics` lint, unit tests, dbt build with its quality tests, and `run.ps1` (with or without Faro) / la cadena de analytics completa: pruebas del evento en Faro y los controles de `faro-analytics`.
+- `faro-analyzer-checks`: step 26 checks: FARO001 analyzer tests, JSON source-generator equivalence, solution build with the rule on, and the step-26 lab with Native AOT in Docker / controles del paso 26: analizador FARO001, JSON generado, build con la regla activa y el lab con Native AOT en Docker.
 - `faro-architecture-checks`: step 25 checks: gateway and Polly tests, Hangfire jobs, MCP agent, Aspire AppHost build, front end-to-end through the gateway and the `stage4-architecture` lab / controles del paso 25: gateway, Hangfire, agente MCP, AppHost de Aspire, e2e por el gateway y el lab.
 
 ## Gaps 13 to 15 tools / Herramientas de gaps 13 a 15

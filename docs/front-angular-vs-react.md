@@ -45,8 +45,8 @@ Status: current
 
 ## 5. What did not carry over / Lo que no se portó
 
-**EN:** Browser telemetry (TD-58), Helm and CD for React (TD-57) and Next.js (TD-59, only a lab). RxJS and NgRx are concept only (nobody asks for them in the job postings of the roadmap); the only RxJS left in Angular is the generated client, the interceptors and the library event stream, which `toSignal` now turns into a signal.
-**ES:** No se portaron la telemetría del navegador, Helm/CD de React y Next.js (solo lab). RxJS y NgRx quedan como concepto.
+**EN:** Next.js (TD-59, only a lab). Browser telemetry (TD-58) and Helm and CD for React (TD-57) were ported on 2026-12-20 (gaps step 23, v0.33). RxJS and NgRx are concept only (nobody asks for them in the job postings of the roadmap); the only RxJS left in Angular is the generated client, the interceptors and the library event stream, which `toSignal` now turns into a signal.
+**ES:** No se portó Next.js (solo lab). La telemetría del navegador (TD-58) y Helm/CD de React (TD-57) se portaron el 2026-12-20 (gaps paso 23, v0.33). RxJS y NgRx quedan como concepto.
 
 ## 6. Angular modernization audit / Auditoría de modernización de Angular (UC-189)
 

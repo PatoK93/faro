@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $script:Root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $script:ClusterName = 'faro-delivery'
-$script:Ports = @{ dev = @{ web = 4210; api = 5110 }; prod = @{ web = 4220; api = 5120 } }
+$script:Ports = @{ dev = @{ web = 4210; webReact = 4211; api = 5110 }; prod = @{ web = 4220; webReact = 4221; api = 5120 } }
 
 function Invoke-Native {
     # Runs a native command and fails on a non-zero exit code. / Corre un comando nativo y falla si el código de salida no es 0.

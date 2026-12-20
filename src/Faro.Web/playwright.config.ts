@@ -21,5 +21,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: webServers,
+  // With FARO_E2E_CONTAINERS=1 the whole system already runs in containers (tools/e2e-containers.sh): Playwright must not start its own copies. If one of them was not answering at that instant, Playwright launched a rival process (ng serve, dotnet run, a second Keycloak) that fought the container for its port and dropped connections: the random first-test failures (TD-86).
+  // Con FARO_E2E_CONTAINERS=1 todo el sistema ya corre en contenedores: Playwright no debe levantar copias propias. Si una no respondía en ese instante, lanzaba un proceso rival que peleaba el puerto con el contenedor y cortaba conexiones: las fallas al azar de los primeros tests (TD-86).
+  webServer: process.env['FARO_E2E_CONTAINERS'] ? undefined : webServers,
 });

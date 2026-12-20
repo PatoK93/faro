@@ -3,6 +3,7 @@ import { loadRuntimeConfig, type Environment } from './env';
 const base = (): Environment => ({
   version: 'dev',
   apiBaseUrl: 'http://localhost:5080',
+  telemetry: { otlpEndpoint: '' },
   oidc: { issuer: 'http://kc/realms/faro', clientId: 'faro-web', scope: 'openid', requireHttps: false, claims: { tenant: 't', member: 'm' } },
 });
 const file = (body: unknown, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;

@@ -507,3 +507,4 @@ secrets.json
 /web-react/dist/
 .env.analytics
 src/Faro.AppHost/aspire.config.json
+e2e-failure-logs.txt

@@ -6,6 +6,7 @@ images:
   billing: faro-billing:dev
   ai: faro-ai:dev
   web: faro-web:dev
+  webReact: faro-web-react:dev
   pullPolicy: IfNotPresent
 
 # Step 13 (UC-102/103): version shown by the front and the API; apps/deps can be released apart (deps = what a managed service is in the cloud); migrations run in the pipeline.
@@ -31,6 +32,7 @@ deps:
 public:
   webOrigin: http://localhost:4200
   issuer: http://localhost:8180/realms/faro
+  webReactOrigin: http://localhost:4300
   apiOrigin: http://localhost:5080
 
 # OTLP collector for traces, metrics and logs (step 14, UC-113). Empty = telemetry is created but not exported. The stack itself runs only in Compose.
@@ -85,6 +87,15 @@ billing:
 web:
   replicas: 2
   nodePort: 30200
+  resources:
+    requests: { cpu: 5m, memory: 16Mi }
+    limits: { memory: 64Mi }
+
+# React front (step 23, TD-57): the second client of the same API; static files like web. / Front React: segundo cliente de la misma API; estáticos como web.
+webReact:
+  enabled: true
+  replicas: 1
+  nodePort: 30300
   resources:
     requests: { cpu: 5m, memory: 16Mi }
     limits: { memory: 64Mi }

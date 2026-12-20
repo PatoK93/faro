@@ -19,7 +19,7 @@ $kc = if ($env:KC_ADMIN_PASSWORD) { $env:KC_ADMIN_PASSWORD } else { New-Secret }
 
 kind create cluster --config "$PSScriptRoot/kind-config.yaml"
 # Load local images into the node (kind cannot see the host's image store). Third-party ones are pulled by the node if this fails. / Cargar las imágenes locales al nodo.
-foreach ($i in 'faro-api:dev', 'faro-gateway:dev', 'faro-billing:dev', 'faro-web:dev', 'faro-ai:dev') { kind load docker-image $i --name faro }
+foreach ($i in 'faro-api:dev', 'faro-gateway:dev', 'faro-billing:dev', 'faro-web:dev', 'faro-web-react:dev', 'faro-ai:dev') { kind load docker-image $i --name faro }
 
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
 # kind's kubelet has a self-signed certificate: metrics-server must accept it (local only). / El kubelet de kind tiene certificado autofirmado.
@@ -36,4 +36,4 @@ kubectl label namespace faro pod-security.kubernetes.io/enforce=baseline --overw
 kubectl -n faro create configmap keycloak-realm --from-file=realm-faro.json="$root/tools/keycloak/realm-faro.json"
 kubectl -n faro create configmap servicebus-config --from-file=Config.json="$root/tools/servicebus/Config.json"
 helm upgrade --install faro "$PSScriptRoot/../helm/faro" -n faro --set api.rateLimitPermit=$RateLimit --set secrets.sqlPassword=$sql --set secrets.serviceKey=$key --set secrets.keycloakAdminPassword=$kc --set deps.acceptEula=Y --wait --timeout 8m
-'Web http://localhost:4200  API http://localhost:5080  Keycloak http://localhost:8180'
+'Web http://localhost:4200  Web React http://localhost:4300  API http://localhost:5080  Keycloak http://localhost:8180'

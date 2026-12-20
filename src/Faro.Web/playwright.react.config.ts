@@ -24,13 +24,15 @@ export default defineConfig({
     {
       name: 'shared',
       testDir: './e2e',
-      testMatch: ['booking-flow.spec.ts', 'a11y.spec.ts', 'assistant.spec.ts'],
+      testMatch: ['booking-flow.spec.ts', 'a11y.spec.ts', 'assistant.spec.ts', 'web-vitals.spec.ts'],
       use: { ...devices['Desktop Chrome'] },
     },
     // Runs after "shared" so there are bookings to compare (FE-27). / Corre después de "shared" para que haya reservas que comparar (FE-27).
     { name: 'react', testDir: './e2e-react', dependencies: ['shared'], use: { ...devices['Desktop Chrome'] } },
   ],
-  webServer: [
+  // With FARO_E2E_CONTAINERS=1 the whole system already runs in containers (tools/e2e-containers.sh): Playwright must not start its own copies. If one of them was not answering at that instant, Playwright launched a rival process (ng serve, dotnet run, a second Keycloak) that fought the container for its port and dropped connections: the random first-test failures (TD-86).
+  // Con FARO_E2E_CONTAINERS=1 todo el sistema ya corre en contenedores: Playwright no debe levantar copias propias. Si una no respondía en ese instante, lanzaba un proceso rival que peleaba el puerto con el contenedor y cortaba conexiones: las fallas al azar de los primeros tests (TD-86).
+  webServer: process.env['FARO_E2E_CONTAINERS'] ? undefined : [
     // Containers the Angular run left up (Keycloak, faro-ai) are reused, not an error. / Los contenedores que dejó la corrida de Angular (Keycloak, faro-ai) se reusan.
     ...webServers.map((w) => ({ ...w, reuseExistingServer: true })),
     {

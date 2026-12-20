@@ -42,7 +42,7 @@ public sealed class MessagingOptions
 }
 
 /// <summary>Sends what the transactional outbox holds. At least once: a crash after sending and before marking resends, and the receiving inbox absorbs the copy. / Envía lo que guarda el outbox transaccional. Al menos una vez: una caída tras enviar y antes de marcar reenvía, y el inbox receptor absorbe la copia.</summary>
-public sealed partial class OutboxPublisher(IServiceScopeFactory scopes, IMessageTransport transport, IOptions<MessagingOptions> options, ILogger<OutboxPublisher> logger) : BackgroundService
+public sealed partial class OutboxPublisher(IServiceScopeFactory scopes, IMessageTransport transport, IOptions<MessagingOptions> options, TimeProvider clock, ILogger<OutboxPublisher> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -89,7 +89,7 @@ public sealed partial class OutboxPublisher(IServiceScopeFactory scopes, IMessag
                 activity?.SetTag("faro.tenant_id", message.TenantId);
                 var envelope = new MessageEnvelope(message.Id, message.Type, message.Version, message.TenantId, message.CorrelationId, message.Payload, message.CreatedAt, activity?.Id ?? message.TraceParent);
                 await transport.SendAsync(message.Queue, envelope, cancellationToken).ConfigureAwait(false);
-                message.PublishedAt = DateTimeOffset.UtcNow;
+                message.PublishedAt = clock.GetUtcNow();
                 FaroTelemetry.MessagesSent.Add(1, new KeyValuePair<string, object?>("queue", message.Queue));
                 FaroTelemetry.OutboxLatency.Record((message.PublishedAt.Value - message.CreatedAt).TotalSeconds);
                 sent++;
@@ -176,7 +176,7 @@ public static class MessagingServiceCollectionExtensions
             var o = sp.GetRequiredService<IOptions<MessagingOptions>>().Value;
             if (string.Equals(o.Transport, "InMemory", StringComparison.OrdinalIgnoreCase))
             {
-                return new InMemoryTransport();
+                return new InMemoryTransport(sp.GetRequiredService<TimeProvider>());
             }
 
             if (string.Equals(o.Transport, "Sqs", StringComparison.OrdinalIgnoreCase))

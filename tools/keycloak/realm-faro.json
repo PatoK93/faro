@@ -147,6 +147,8 @@
         "http://127.0.0.1:4200/*",
         "http://localhost:4210/*",
         "http://localhost:4220/*",
+        "http://localhost:4211/*",
+        "http://localhost:4221/*",
         "http://localhost:4300/*"
       ],
       "webOrigins": [
@@ -154,11 +156,13 @@
         "http://127.0.0.1:4200",
         "http://localhost:4210",
         "http://localhost:4220",
+        "http://localhost:4211",
+        "http://localhost:4221",
         "http://localhost:4300"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:4200/*##http://127.0.0.1:4200/*##http://localhost:4210/*##http://localhost:4220/*##http://localhost:4300/*"
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://127.0.0.1:4200/*##http://localhost:4210/*##http://localhost:4220/*##http://localhost:4211/*##http://localhost:4221/*##http://localhost:4300/*"
       },
       "defaultClientScopes": [
         "basic",

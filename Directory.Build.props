@@ -14,4 +14,9 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>moderate</NuGetAuditLevel>
   </PropertyGroup>
+  <!-- Gaps step 26 (ADR-043): Faro's own analyzer (FARO001, time only through TimeProvider) checks the code that ships, not the tests nor itself. -->
+  <!-- Gaps paso 26 (ADR-043): el analizador propio de Faro (FARO001, el tiempo solo por TimeProvider) revisa el código que se entrega, no los tests ni a sí mismo. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Faro.Analyzers' And !$(MSBuildProjectName.EndsWith('.Tests')) And '$(MSBuildProjectName)' != 'Faro.E2E'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src\Faro.Analyzers\Faro.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
 </Project>

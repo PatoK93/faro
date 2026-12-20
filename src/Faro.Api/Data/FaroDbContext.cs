@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Faro.Messaging;
 using Faro.Notifications.Application;
 using Faro.Notifications.Domain;
@@ -20,7 +21,12 @@ namespace Faro.Api.Data;
 /// </summary>
 internal sealed class FaroDbContext(DbContextOptions<FaroDbContext> options) : DbContext(options), IBookingsDb, INotificationsDb
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+    // Source-generated metadata first, reflection as the fallback (ADR-043). / Primero los metadatos generados, la reflexión como respaldo.
+    internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+        TypeInfoResolver = JsonTypeInfoResolver.Combine(FaroJsonContext.Default, new DefaultJsonTypeInfoResolver()),
+    };
 
     public TenantId CurrentTenant { get; private set; }
 

@@ -10,9 +10,13 @@ public sealed class InMemoryTransport : IMessageTransport
 {
     private static readonly TimeSpan Retry = TimeSpan.FromMilliseconds(20);
 
+    private readonly TimeProvider _clock;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, List<Entry>> _queues = [];
     private readonly Dictionary<string, List<DeadLetter>> _dead = [];
+
+    /// <summary>Creates the broker; the clock drives retry visibility (default: the system clock). / Crea el broker; el reloj maneja cuándo vuelve a verse un mensaje (por defecto, el del sistema).</summary>
+    public InMemoryTransport(TimeProvider? clock = null) => _clock = clock ?? TimeProvider.System;
 
     /// <summary>Messages waiting or in flight in <paramref name="queue"/>. / Mensajes esperando o en proceso en <paramref name="queue"/>.</summary>
     public int Pending(string queue)
@@ -73,7 +77,7 @@ public sealed class InMemoryTransport : IMessageTransport
     {
         lock (_gate)
         {
-            var now = DateTimeOffset.UtcNow;
+            var now = _clock.GetUtcNow();
             var next = QueueOf(queue).FirstOrDefault(e => !e.InFlight && e.VisibleAt <= now);
             if (next is null)
             {
@@ -99,7 +103,7 @@ public sealed class InMemoryTransport : IMessageTransport
         lock (_gate)
         {
             entry.InFlight = false;
-            entry.VisibleAt = DateTimeOffset.UtcNow + Retry;
+            entry.VisibleAt = _clock.GetUtcNow() + Retry;
         }
     }
 
