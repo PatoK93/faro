@@ -1,5 +1,6 @@
 """The contract of faro-ai (UC-129) through the real ASGI app with the deterministic provider; the .NET API is replaced by a mock transport. / El contrato por la app ASGI real con el proveedor determinista; la API .NET se reemplaza por un transporte simulado."""
 
+import json
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -158,3 +159,43 @@ async def test_the_agent_is_in_the_contract() -> None:
     doc = openapi_json()
     assert '"operationId": "startAgent"' in doc
     assert '"operationId": "decideAgent"' in doc
+
+
+def parse_sse(text: str) -> list[tuple[str, dict[str, Any]]]:
+    frames = []
+    for block in text.strip().split("\n\n"):
+        lines = dict(line.split(": ", 1) for line in block.splitlines())
+        frames.append((lines["event"], json.loads(lines["data"])))
+    return frames
+
+
+REFUND = "¿Cuánto me reembolsan si cancelo con más de 24 horas de anticipación?"
+
+
+async def test_stream_sends_tokens_then_citations_then_done(client: httpx.AsyncClient) -> None:
+    plain = await client.post(f"/v1/tenants/{NIDO}/assistant/ask", json=body(REFUND), headers=headers())
+    r = await client.post(f"/v1/tenants/{NIDO}/assistant/ask/stream", json=body(REFUND), headers=headers())
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/event-stream")
+    frames = parse_sse(r.text)
+    names = [n for n, _ in frames]
+    assert names[-2:] == ["citations", "done"]
+    assert set(names[:-2]) == {"token"}
+    assert len(names) > 3
+    assert "".join(d["text"] for n, d in frames if n == "token") == plain.json()["answer"]
+    assert frames[-2][1]["citations"] == plain.json()["citations"]
+    assert frames[-1][1]["grounded"] is True
+
+
+async def test_stream_without_evidence_says_so_and_cites_nothing(client: httpx.AsyncClient) -> None:
+    r = await client.post(f"/v1/tenants/{BRUJULA}/assistant/ask/stream", json=body("¿Cuál es la capital de Francia?", BRUJULA), headers=headers())
+    frames = parse_sse(r.text)
+    assert frames[-1] == ("done", {"grounded": False})
+    assert frames[-2][1]["citations"] == []
+
+
+async def test_stream_errors_come_before_the_stream(client: httpx.AsyncClient) -> None:
+    empty = await client.post(f"/v1/tenants/{NIDO}/assistant/ask/stream", json=body("  "), headers=headers())
+    assert empty.status_code == 400
+    assert empty.headers["content-type"].startswith("application/problem+json")
+    assert (await client.post(f"/v1/tenants/{NIDO}/assistant/ask/stream", json=body(REFUND))).status_code == 401

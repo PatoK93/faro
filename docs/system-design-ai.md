@@ -93,3 +93,5 @@ Separate vector database (pgvector is enough at this size), fine-tuning (policie
 ## 8. Open points / Puntos abiertos
 
 Verify prices and quotas in the official list; measure real token counts with a real model; decide the router rule with an eval set; no load test was run (cannot be done without a real model).
+
+**See also / Ver también:** `docs/system-design-llm-drills.md` (drills 5 and 6 with interviewer questions), `docs/leadership/estimation.md` (how the numbers above are derived). / simulacros 5 y 6 y cómo se derivan los números.

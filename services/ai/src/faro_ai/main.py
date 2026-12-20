@@ -13,7 +13,7 @@ from uuid import UUID
 import anthropic
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
@@ -42,6 +42,23 @@ from faro_ai.store import InMemoryStore, PgVectorStore, PolicyStore
 from faro_ai.tools import availability_tool
 
 SERVICE_KEY_HEADER = "X-Faro-Service-Key"
+STREAM_CHUNK_WORDS = 3
+
+
+def sse(event: str, data: dict[str, Any]) -> str:
+    """One Server-Sent Event frame. / Un cuadro de Server-Sent Events."""
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+async def stream_answer(result: AskResponse) -> AsyncIterator[str]:
+    """Streams an ALREADY validated answer: token frames, then citations, then done (UC-235). The model answers one JSON, so the text cannot be cut before its sources are checked; nothing unchecked is ever sent.
+    Emite una respuesta YA validada: tokens, citas y fin. El modelo responde un JSON, así que no se envía nada sin validar."""
+    words = result.answer.split(" ")
+    for i in range(0, len(words), STREAM_CHUNK_WORDS):
+        last = i + STREAM_CHUNK_WORDS >= len(words)
+        yield sse("token", {"text": " ".join(words[i : i + STREAM_CHUNK_WORDS]) + ("" if last else " ")})
+    yield sse("citations", {"citations": [c.model_dump() for c in result.citations]})
+    yield sse("done", {"grounded": result.grounded})
 
 
 @dataclass
@@ -190,6 +207,27 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         tenant = str(tenant_id)
         tool = availability_tool(s.api, tenant, authorization or None)
         return await s.assistant.ask(tenant, body.question, body.today, body.policies, tool)
+
+    @app.post(
+        "/v1/tenants/{tenant_id}/assistant/ask/stream",
+        operation_id="askAssistantStream",
+        response_class=StreamingResponse,
+        responses={200: {"content": {"text/event-stream": {}}}, 400: {"model": Problem}, 401: {"model": Problem}, 503: {"model": Problem}},
+        dependencies=[Depends(require_service_key)],
+        summary="Ask and receive the validated answer as Server-Sent Events / Preguntar y recibir la respuesta validada como Server-Sent Events",
+    )
+    async def ask_stream(
+        tenant_id: UUID,
+        body: AskRequest,
+        request: Request,
+        authorization: Annotated[str, Header(description="The user's own bearer token / El token del usuario")] = "",
+    ) -> StreamingResponse:
+        s = svc(request)
+        tenant = str(tenant_id)
+        tool = availability_tool(s.api, tenant, authorization or None)
+        # Errors become problem+json before the first byte is sent. / Los errores salen como problem+json antes del primer byte.
+        result = await s.assistant.ask(tenant, body.question, body.today, body.policies, tool)
+        return StreamingResponse(stream_answer(result), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     agent_errors: dict[int | str, dict[str, Any]] = {
         400: {"model": Problem},

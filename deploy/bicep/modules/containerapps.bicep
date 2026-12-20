@@ -1,4 +1,4 @@
-// Container Apps: one environment (consumption plan, so idle apps cost close to nothing) with the API, Billing and Redis as a container.
+// Container Apps: one environment (consumption plan, so idle apps cost close to nothing) with the API, Billing, faro-ai and Redis as a container.
 // Every secret lives in Key Vault and is read with the managed identity (UC-91, UC-92); nothing sensitive is in this template.
 // Container Apps: un entorno (plan de consumo, las apps ociosas casi no cuestan) con la API, Facturación y Redis como contenedor.
 // Los secretos viven en Key Vault y se leen con la identidad administrada; esta plantilla no lleva nada sensible.
@@ -17,6 +17,9 @@ param appConfigEndpoint string
 param corsOrigin string
 param entraAuthority string
 param entraAudience string
+// faro-ai (step 15B, TD-25): PostgreSQL + pgvector is not created here (a managed server is not free); its DSN and the service key are Key Vault secrets `faro-ai-vector-dsn` and `faro-ai-service-key`.
+// faro-ai: PostgreSQL con pgvector no se crea acá (un servidor administrado no es gratis); su DSN y la clave de servicio son secretos de Key Vault.
+param aiProvider string = 'Bedrock'
 
 resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = {
   name: workspaceName
@@ -121,6 +124,47 @@ resource billing 'Microsoft.App/containerApps@2025-01-01' = {
   }
 }
 
+// faro-ai: internal only (the API is its only caller, with the shared service key). It reads its secrets from Key Vault with the managed identity; the model is called through IAM/Entra, never with a key in the template. One replica at least: the agent keeps run state in PostgreSQL, but a cold start costs seconds of model wiring.
+// faro-ai: solo interno (la API es su único cliente, con la clave de servicio). Lee sus secretos de Key Vault con la identidad administrada; una réplica mínima.
+resource ai 'Microsoft.App/containerApps@2025-01-01' = {
+  name: 'faro-ai'
+  location: location
+  tags: tags
+  identity: identityBlock
+  properties: {
+    managedEnvironmentId: environment.id
+    configuration: {
+      registries: registries
+      ingress: { external: false, targetPort: 5100, transport: 'http' }
+      secrets: [
+        { name: 'service-key', keyVaultUrl: '${keyVaultUri}secrets/faro-ai-service-key', identity: identityId }
+        { name: 'vector-dsn', keyVaultUrl: '${keyVaultUri}secrets/faro-ai-vector-dsn', identity: identityId }
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'ai'
+          image: '${registryServer}/faro-ai:${imageTag}'
+          resources: { cpu: json('0.5'), memory: '1Gi' }
+          env: [
+            { name: 'AZURE_CLIENT_ID', value: identityClientId }
+            { name: 'FARO_AI_PROVIDER', value: aiProvider }
+            { name: 'FARO_AI_SERVICE_KEY', secretRef: 'service-key' }
+            { name: 'FARO_AI_VECTOR_DSN', secretRef: 'vector-dsn' }
+            { name: 'FARO_AI_API_BASE_URL', value: 'http://faro-api' }
+          ]
+          probes: [
+            { type: 'Liveness', httpGet: { path: '/health/live', port: 5100 } }
+            { type: 'Readiness', httpGet: { path: '/health/ready', port: 5100 } }
+          ]
+        }
+      ]
+      scale: { minReplicas: 1, maxReplicas: 2 }
+    }
+  }
+}
+
 resource api 'Microsoft.App/containerApps@2025-01-01' = {
   name: 'faro-api'
   location: location
@@ -148,6 +192,8 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'Auth__Audience', value: entraAudience }
             { name: 'Cors__AllowedOrigins__0', value: corsOrigin }
             { name: 'BillingService__BaseUrl', value: 'http://${billing.name}/' }
+            { name: 'Ai__Enabled', value: 'true' }
+            { name: 'Ai__ServiceUrl', value: 'http://${ai.name}' }
           ])
           probes: [
             { type: 'Liveness', httpGet: { path: '/health/live', port: 5080 } }

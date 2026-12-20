@@ -44,3 +44,5 @@ Skill: `.claude/skills/faro-client-case/SKILL.md` (UC-158).
 
 **EN:** a 30-min discovery in English where the client-AI summarizes correctly what will and will not be delivered, and the case-2 prototype delivered in 3 days. Both are Patricio's practice; this folder gives the material.
 **ES:** discovery de 30 min en inglés donde el cliente-IA resume bien qué se entrega y qué no, y prototipo del caso 2 en 3 días: práctica de Patricio con este material.
+
+**Gaps step 18 (v0.32):** `technical-discovery.md`, `postmortem-client-language.md`, `confidentiality.md` and the RFC template `docs/rfc/rfc-template.md`. / Discovery técnico, post-mortem en lenguaje del cliente, confidencialidad y plantilla de RFC.

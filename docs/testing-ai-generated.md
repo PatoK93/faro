@@ -19,3 +19,5 @@ Status: current
 | Mutant `IncludedHoursRemaining > 0` to `>= 0` | Not testable | Equivalent mutant: zero slots covered either way |
 
 Result / Resultado: Stryker 70,75 % → 82,25 % with 12 tests (`docs/testing-strategy.md`).
+
+**See also / Ver también:** `docs/ai-review-checklist.md` and `docs/ai-review-exercises/` (review of AI-written code, weekly hidden-bug exercise; gaps step 15B). / lista de revisión de código escrito por IA y ejercicios de bug escondido.

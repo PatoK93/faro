@@ -1,0 +1,21 @@
+# ADR-042: Streaming the validated answer, and how far the gaps labs go / Streaming de la respuesta validada y hasta dónde llegan los labs
+
+Status: current
+
+Date / Fecha: 2026-12-20 · Gaps steps 15B to 19 · Spec: UC-235, UC-236, NFR-127 · Extends / Amplía: ADR-017, ADR-018, ADR-019
+
+**Context / Contexto.** EN: TD-27 asked for SSE in faro-ai. The assistant asks the model for one JSON, `{"answer": ..., "sources": [...]}`, and the answer is only trustworthy after every source is checked against what was retrieved (ADR-016, UC-124). Streaming the model's tokens as they arrive would send text to the user before that check.
+ES: TD-27 pedía SSE en faro-ai. El asistente le pide al modelo un JSON con la respuesta y sus fuentes, y la respuesta solo es confiable después de comprobar cada fuente contra lo recuperado. Emitir los tokens del modelo apenas llegan mandaría texto al usuario antes de esa comprobación.
+
+**Decision / Decisión.**
+1. **EN:** `POST /v1/tenants/{tenantId}/assistant/ask/stream` runs the same `Assistant.ask` (same defenses, budget and tenant rule) and then sends the **validated** answer as Server-Sent Events: `token` frames of 3 words, one `citations` frame, one `done` frame with `grounded`. Errors are raised before the response starts, so they are the same problem+json as `/ask`.
+   **ES:** El endpoint corre el mismo `Assistant.ask` y después envía la respuesta **ya validada** como SSE: cuadros `token` de 3 palabras, uno `citations` y uno `done`. Los errores salen antes de empezar la respuesta, igual que en `/ask`.
+2. **EN:** What it buys: the same wire format a token-by-token stream would use, so a front can be built against it; what it does not buy: lower time to first byte (the whole model call finishes first). We say so instead of selling it as latency. **ES:** Da el mismo formato de cables que un stream real, pero no baja el tiempo hasta el primer byte.
+3. **EN:** True token streaming (free text, cancellation when the client leaves, the receiving parser) is shown in `dotnet-labs/step-15b-python-ai`, and from .NET in `step-15-ai-dotnet`. It would fit Faro if the model answered the text first and the sources in a second call, or in a structured stream with sources first; that is a bigger change to the evaluation set (ADR-018) and nobody asked for it. **ES:** El streaming real está en los labs.
+4. **EN:** Not built: provider-native streaming for Anthropic and Bedrock (no real account, premises 16 and 17); the public endpoint in `Faro.Api` and the front consumption (TD-84). The NSwag client was regenerated from the new contract and its new method is unused. **ES:** No se hizo: streaming nativo de proveedores, el endpoint público y el consumo del front (TD-84).
+5. **EN:** `faro-ai` joins `containerapps.bicep` (UC-236): internal ingress, user-assigned identity, secrets by Key Vault reference, never in the template; compiled and linted, never deployed (premise 17). PostgreSQL with pgvector is not in the template (TD-85). **ES:** faro-ai entra al Bicep como app interna con secretos por referencia a Key Vault; solo se valida.
+
+**Labs scope / Alcance de los labs.** EN: The gaps of 15B, 15C and 16 that Faro does not need go to labs, Docker only: Ragas (non-LLM metrics; the judged ones wait for Patricio's labels), prompt caching (break-even simulated; Faro's prompt is short, so Faro does not use it), LoRA (mechanics, not quality), notebooks, and Terraform on Floci for Lambda, API Gateway, SNS, a CloudWatch alarm and Cognito (EKS stays a document: kind covers the concepts and the real control plane bills). Faro's own evaluation kit is not replaced by Ragas.
+ES: Lo que Faro no necesita va a labs solo con Docker. El kit de evaluación propio no se reemplaza por Ragas.
+
+**Consequences / Consecuencias.** EN: One more operation in the faro-ai contract (the public API is unchanged); tests prove the concatenated tokens equal the `/ask` answer and that no evidence ends in `grounded=false` with no citations. The weekly hidden-bug exercise and the review checklist are docs, not code. Steps 17 and 18 add docs only; step 19 changes nothing. ES: Una operación más en el contrato de faro-ai; las pruebas demuestran que lo concatenado es la respuesta de `/ask`. Los pasos 17 y 18 suman solo docs; el 19 no cambia.
