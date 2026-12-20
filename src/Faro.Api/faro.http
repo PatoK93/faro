@@ -6,6 +6,7 @@
 
 ### Step 10: every call needs a token. Get one from the local Keycloak (user tomas = TenantAdmin; password in tools/keycloak/make-realm.mjs), then add "Authorization: Bearer {{token}}" to each request.
 ### Paso 10: toda llamada necesita token. Pedirlo al Keycloak local (usuario tomas = TenantAdmin) y agregar el header Authorization a cada pedido.
+### Platform operator / Operador de plataforma (BR-63): POST /tenants, GET /api/v1/platform/tenants, /hangfire and /admin/dead-letters need user paula (PlatformAdmin, no tenant); tomas gets 403. / piden el usuario paula (PlatformAdmin, sin tenant); tomas recibe 403.
 # @name login
 POST http://localhost:8180/realms/faro/protocol/openid-connect/token
 Content-Type: application/x-www-form-urlencoded

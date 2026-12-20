@@ -8,6 +8,7 @@ const TENANT_B = '33333333-3333-4333-8333-333333333333'; // Brújula Hub (anothe
 const MEMBER_B = '44444444-4444-4444-8444-444444444444';
 const DEMO_PASSWORD = 'Faro-demo-2026!'; // synthetic, dev realm only / sintética, solo realm de desarrollo
 
+const FRONT_ORIGINS = ['http://localhost:4200', 'http://127.0.0.1:4200', 'http://localhost:4210', 'http://localhost:4220', 'http://localhost:4300'];
 const user = (username, role, tenant, member) => ({
   username,
   email: `${username}@example.test`,
@@ -15,7 +16,8 @@ const user = (username, role, tenant, member) => ({
   lastName: 'Prueba',
   enabled: true,
   emailVerified: true,
-  attributes: { tenant_id: [tenant], ...(member ? { member_id: [member] } : {}) },
+  // A platform operator belongs to no tenant: no tenant_id attribute, so the token carries none (BR-63). / Un operador de plataforma no pertenece a ningún tenant: sin atributo tenant_id, así que el token no lleva ninguno (BR-63).
+  attributes: { ...(tenant ? { tenant_id: [tenant] } : {}), ...(member ? { member_id: [member] } : {}) },
   credentials: [{ type: 'password', value: DEMO_PASSWORD, temporary: false }],
   realmRoles: [role],
 });
@@ -48,7 +50,7 @@ const realm = {
   bruteForceProtected: true,
   accessTokenLifespan: 300,
   ssoSessionIdleTimeout: 1800,
-  roles: { realm: ['Member', 'Operator', 'TenantAdmin'].map((name) => ({ name })) },
+  roles: { realm: ['Member', 'Operator', 'TenantAdmin', 'PlatformAdmin'].map((name) => ({ name })) },
   // A realm import with its own clientScopes does not get Keycloak's built-in ones: "basic" (sub) and "profile" are declared here.
   // Un import de realm con clientScopes propios no recibe los de Keycloak: "basic" (sub) y "profile" se declaran acá.
   clientScopes: [{
@@ -82,9 +84,10 @@ const realm = {
       implicitFlowEnabled: false,
       directAccessGrantsEnabled: false,
       serviceAccountsEnabled: false,
-      redirectUris: ['http://localhost:4200/*', 'http://127.0.0.1:4200/*'],
-      webOrigins: ['http://localhost:4200', 'http://127.0.0.1:4200'],
-      attributes: { 'pkce.code.challenge.method': 'S256', 'post.logout.redirect.uris': 'http://localhost:4200/*##http://127.0.0.1:4200/*' },
+      // 4200 Angular dev, 4210/4220 Angular e2e, 4300 React e2e (keep in step with the front configs). / 4200 Angular dev, 4210/4220 e2e de Angular, 4300 e2e de React (mantener junto a las configs de los fronts).
+      redirectUris: FRONT_ORIGINS.map((o) => o + '/*'),
+      webOrigins: FRONT_ORIGINS,
+      attributes: { 'pkce.code.challenge.method': 'S256', 'post.logout.redirect.uris': FRONT_ORIGINS.map((o) => o + '/*').join('##') },
       defaultClientScopes: ['basic', 'profile', 'faro-api'],
     },
     {
@@ -111,6 +114,7 @@ const realm = {
     user('olga', 'Operator', TENANT_A),
     user('tomas', 'TenantAdmin', TENANT_A),
     user('beto', 'Member', TENANT_B, MEMBER_B),
+    user('paula', 'PlatformAdmin', null),
   ],
 };
 

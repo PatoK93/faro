@@ -17,6 +17,9 @@
       },
       {
         "name": "TenantAdmin"
+      },
+      {
+        "name": "PlatformAdmin"
       }
     ]
   },
@@ -287,6 +290,25 @@
       ],
       "realmRoles": [
         "Member"
+      ]
+    },
+    {
+      "username": "paula",
+      "email": "paula@example.test",
+      "firstName": "paula",
+      "lastName": "Prueba",
+      "enabled": true,
+      "emailVerified": true,
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Faro-demo-2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PlatformAdmin"
       ]
     }
   ]

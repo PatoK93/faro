@@ -13,6 +13,9 @@ internal static class FaroRoles
     public const string Member = "Member";
     public const string Operator = "Operator";
     public const string TenantAdmin = "TenantAdmin";
+
+    /// <summary>Operator of the platform itself, outside every tenant: creates tenants and reads across them (BR-63). It is not a tenant role and opens no tenant's data. / Operador de la plataforma, fuera de todo tenant: crea tenants y los lee entre sí (BR-63). No es un rol de tenant y no abre los datos de ningún tenant.</summary>
+    public const string PlatformAdmin = "PlatformAdmin";
 }
 
 /// <summary>Policy names (UC-72). / Nombres de policies (UC-72).</summary>
@@ -27,7 +30,7 @@ internal static class FaroPolicies
     /// <summary>TenantAdmin of the route's tenant. / TenantAdmin del tenant de la ruta.</summary>
     public const string Admin = "admin";
 
-    /// <summary>TenantAdmin, with no tenant in the route (creating tenants, administering queues). / TenantAdmin, sin tenant en la ruta (alta de tenants, administración de colas).</summary>
+    /// <summary>PlatformAdmin only (creating tenants, listing them, Hangfire, dead letters); a TenantAdmin is not enough since step 10 of the gaps (BR-63). / Solo PlatformAdmin (alta y listado de tenants, Hangfire, dead letters); un TenantAdmin ya no alcanza desde el paso 10 de los gaps (BR-63).</summary>
     public const string Platform = "platform";
 }
 
@@ -107,6 +110,9 @@ internal sealed class TenantRouteHandler(IHttpContextAccessor accessor) : Author
 
 internal static partial class AuthLog
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "Platform access: {Method} {Path} by {Subject}")]
+    public static partial void PlatformAccess(ILogger logger, string method, string path, string subject);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Token rejected: {Reason}")]
     public static partial void TokenRejected(ILogger logger, string reason);
 }
@@ -194,7 +200,7 @@ internal static class FaroAuthExtensions
             .AddPolicy(FaroPolicies.Tenant, p => p.RequireAuthenticatedUser().RequireRole(FaroRoles.Member, FaroRoles.Operator, FaroRoles.TenantAdmin).AddRequirements(new TenantRouteRequirement()))
             .AddPolicy(FaroPolicies.Staff, p => p.RequireAuthenticatedUser().RequireRole(FaroRoles.Operator, FaroRoles.TenantAdmin).AddRequirements(new TenantRouteRequirement()))
             .AddPolicy(FaroPolicies.Admin, p => p.RequireAuthenticatedUser().RequireRole(FaroRoles.TenantAdmin).AddRequirements(new TenantRouteRequirement()))
-            .AddPolicy(FaroPolicies.Platform, p => p.RequireAuthenticatedUser().RequireRole(FaroRoles.TenantAdmin));
+            .AddPolicy(FaroPolicies.Platform, p => p.RequireAuthenticatedUser().RequireRole(FaroRoles.PlatformAdmin));
         return services;
     }
 }

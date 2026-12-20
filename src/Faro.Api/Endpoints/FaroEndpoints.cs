@@ -20,7 +20,15 @@ internal static class FaroEndpoints
         {
             var t = await mediator.Send(new CreateTenantCommand(r.Name, r.Currency, r.VatRate, r.CleaningBufferMinutes), ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/tenants/{t.Id}", t.ToResponse());
-        }).RequireAuthorization(FaroPolicies.Platform).WithName("CreateTenant").WithSummary("Create a tenant / Crear un tenant");
+        }).RequireAuthorization(FaroPolicies.Platform).AddEndpointFilter<PlatformAuditFilter>().WithName("CreateTenant").WithSummary("Create a tenant / Crear un tenant");
+
+        // Platform operator surface (BR-63, UC-228): read-only, across tenants, audited. Kept out of the OpenAPI document like the dead-letter admin: no front calls it.
+        // Superficie del operador de plataforma (BR-63, UC-228): solo lectura, entre tenants, auditada. Fuera del documento OpenAPI igual que la administración de dead-letter: ningún front la llama.
+        app.MapGet("/api/v{version:apiVersion}/platform/tenants", async (ISender mediator, CancellationToken ct, [Range(1, int.MaxValue)] int page = 1, [Range(1, 100)] int pageSize = 20) =>
+        {
+            var (items, total) = await mediator.Send(new ListTenantsQuery(page, pageSize), ct).ConfigureAwait(false);
+            return TypedResults.Ok(new PagedResult<TenantSummary>(items, page, pageSize, total));
+        }).WithApiVersionSet(versions).RequireRateLimiting("per-client").RequireAuthorization(FaroPolicies.Platform).AddEndpointFilter<PlatformAuditFilter>().ExcludeFromDescription().WithName("ListTenantsAsPlatform");
 
         v1.MapGet("/{tenantId:guid}", async (Guid tenantId, ISender mediator, CancellationToken ct) => TypedResults.Ok((await mediator.Send(new GetTenantQuery(tenantId), ct).ConfigureAwait(false)).ToResponse()))
             .RequireAuthorization(FaroPolicies.Tenant).WithName("GetTenant");

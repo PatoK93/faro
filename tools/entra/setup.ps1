@@ -12,7 +12,7 @@
 [CmdletBinding()]
 param(
     [string]$SpaRedirectUri = 'http://localhost:4200/',
-    [ValidateSet('None', 'Member', 'Operator', 'Admin')][string]$AssignMe = 'None',
+    [ValidateSet('None', 'Member', 'Operator', 'Admin', 'Platform')][string]$AssignMe = 'None',
     # Synthetic ids of the seeded tenant and member (DevSeeder). / Ids sintéticos del tenant y miembro de la semilla (DevSeeder).
     [string]$TenantId = '11111111-1111-4111-8111-111111111111',
     [string]$MemberId = '22222222-2222-4222-8222-222222222222',
@@ -27,7 +27,8 @@ $scopeId = '5a6f1c2e-3b4d-4e5f-8a9b-0c1d2e3f4a50'
 $roles = @(
     @{ id = '6b7a2d3f-4c5e-4f60-9b0c-1d2e3f4a5b61'; value = 'Member'; name = 'Member' },
     @{ id = '7c8b3e4a-5d6f-4071-8c1d-2e3f4a5b6c72'; value = 'Operator'; name = 'Operator' },
-    @{ id = '8d9c4f5b-6e70-4182-9d2e-3f4a5b6c7d83'; value = 'TenantAdmin'; name = 'Tenant administrator' }
+    @{ id = '8d9c4f5b-6e70-4182-9d2e-3f4a5b6c7d83'; value = 'TenantAdmin'; name = 'Tenant administrator' },
+    @{ id = '9eadb06c-7f81-4293-8e3f-4a5b6c7d8e94'; value = 'PlatformAdmin'; name = 'Platform administrator' }
 )
 
 function Invoke-Graph([string]$Method, [string]$Path, $Body) {
@@ -100,13 +101,14 @@ if (-not (az ad sp list --filter "appId eq '$($spa.appId)'" --query "[0].id" -o 
 
 # --- Optionally give the signed-in user a role and the synthetic tenant/member ids ---
 if ($AssignMe -ne 'None') {
-    $roleValue = @{ Member = 'Member'; Operator = 'Operator'; Admin = 'TenantAdmin' }[$AssignMe]
+    $roleValue = @{ Member = 'Member'; Operator = 'Operator'; Admin = 'TenantAdmin'; Platform = 'PlatformAdmin' }[$AssignMe]
     $role = $roles | Where-Object { $_.value -eq $roleValue }
     $me = az ad signed-in-user show --query id -o tsv
     $sp = az ad sp list --filter "appId eq '$appId'" --query "[0].id" -o tsv
     $assigned = (Invoke-Graph GET "/users/$me/appRoleAssignments").value | Where-Object { $_.resourceId -eq $sp -and $_.appRoleId -eq $role.id }
     if (-not $assigned) { Invoke-Graph POST "/users/$me/appRoleAssignments" @{ principalId = $me; resourceId = $sp; appRoleId = $role.id } | Out-Null }
-    Invoke-Graph PATCH "/users/$me" @{ "extension_${noDashes}_tenantId" = $TenantId; "extension_${noDashes}_memberId" = $MemberId } | Out-Null
+    # A platform operator has no tenant (BR-63): no extension attributes. / Un operador de plataforma no tiene tenant (BR-63): sin atributos de extensión.
+    if ($AssignMe -ne 'Platform') { Invoke-Graph PATCH "/users/$me" @{ "extension_${noDashes}_tenantId" = $TenantId; "extension_${noDashes}_memberId" = $MemberId } | Out-Null }
 }
 
 $tenant = az account show --query tenantId -o tsv

@@ -6,8 +6,8 @@
   ./tools/dead-letters.ps1 -Service billing -Queue billing.commands -Replay    # replay / reprocesar
   ./tools/dead-letters.ps1 -Service api -Queue bookings.replies -Replay
 .NOTES
-  Credentials (step 10): billing wants the service key (-ServiceKey or $env:FARO_SERVICE_KEY); the API wants a TenantAdmin access token (-Token or $env:FARO_API_TOKEN). Neither is ever written in the repo.
-  Credenciales (paso 10): billing pide la clave de servicio (-ServiceKey o $env:FARO_SERVICE_KEY); la API pide un token de acceso de TenantAdmin (-Token o $env:FARO_API_TOKEN). Ninguna se escribe en el repo.
+  Credentials (step 10): billing wants the service key (-ServiceKey or $env:FARO_SERVICE_KEY); the API wants a PlatformAdmin access token (user paula in the dev realm; a TenantAdmin gets 403, BR-63) (-Token or $env:FARO_API_TOKEN). Neither is ever written in the repo.
+  Credenciales (paso 10): billing pide la clave de servicio (-ServiceKey o $env:FARO_SERVICE_KEY); la API pide un token de acceso de PlatformAdmin (usuario paula en el realm de desarrollo; un TenantAdmin recibe 403, BR-63) (-Token o $env:FARO_API_TOKEN). Ninguna se escribe en el repo.
   The service must run with Messaging:AdminEndpoints=true (on in Development). Fix the cause first: a replayed message that fails again returns to the dead-letter queue after five more deliveries.
   El servicio debe correr con Messaging:AdminEndpoints=true (activo en Development). Arreglar primero la causa: un mensaje reprocesado que vuelve a fallar regresa a la cola de muertos tras cinco entregas más.
 #>

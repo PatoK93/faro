@@ -16,7 +16,7 @@ Status: current
 
 | Risk / Riesgo | Why accepted for now / Por qué se acepta por ahora | Next / Siguiente |
 |---|---|---|
-| No platform role: any TenantAdmin can create tenants and administer dead-letter (BR-60). / Sin rol de plataforma. | Needs a new role and a decision on who operates the platform. | Platform role (step 12 with Entra ID). |
+| The platform operator (PlatformAdmin, BR-63, ADR-038) crosses tenants by design: it creates tenants, lists them with counts and opens Hangfire and dead letters. Closed since v0.30: a TenantAdmin of any tenant could do it (old BR-60 shortcut). / El operador de plataforma cruza tenants a propósito; cerrado desde v0.30: antes lo podía cualquier TenantAdmin. | It reads no tenant data and writes an audit line per call; Hangfire writes none, and there is no MFA or just-in-time elevation for it. | Support access with approval and time limit, MFA for the role, audit of Hangfire (TD-79). |
 | XSS would expose the token in sessionStorage. / Un XSS expondría el token. | Angular escapes by default, no `innerHTML`. The front host now sends a strict CSP (step 21, F-01). | `connect-src` with the exact origins per environment (TD-47 closed). |
 | Public OpenAPI and Scalar. / OpenAPI y Scalar públicos. | Contract is not secret; no data. | Restrict in production if desired. |
 | Dev realm has a password-grant client `faro-tests`. / El realm de desarrollo tiene un cliente con password grant. | Local only, synthetic users. | Never import it outside local/CI. |

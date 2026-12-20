@@ -25,7 +25,6 @@ Status: current
 | TD-14 | 12 | Bicep nunca desplegado; identidades administradas, Key Vault, App Configuration, KEDA, Azure SQL free y Static Web Apps sin probar | Premisa 17; compila pero un deploy real puede rechazar valores | `docs/costs.md` (presupuesto) y `deploy/bicep/README.md`; crear-probar-destruir | open |
 | TD-15 | 12 | Migraciones en producción: `MigrateOnStartup=false`, paso manual | No automatizado | Paso de despliegue con identidad con permisos de esquema | open |
 | TD-16 | 11 | Compose sin healthchecks en imágenes chiseled; `sa` solo local | Aceptado en local | Healthcheck por sidecar o probe externo si hace falta | open |
-| TD-17 | 10 | Crear tenants y administrar dead-letter exige TenantAdmin de cualquier tenant (BR-60) | Falta un rol de plataforma | Rol de plataforma o scope aparte | open |
 | TD-18 | 10 | Sin BFF con cookies; Entra ID por configuración sin probar | Ver ADR-011/013 | Decidir en paso de seguridad (21) | open |
 | TD-19 | 7 | Stryker: 153 mutantes sobrevivientes sin analizar | Ver `docs/testing-strategy.md` | Analizarlos (lo hace Patricio) y reforzar tests | open |
 | TD-20 | Todos | Videos y cobertura sin práctica listados en `private/GAPS.md` | No es deuda de código sino de aprendizaje | Seguir `private/GAPS.md` | open |
@@ -80,11 +79,15 @@ Status: current
 | TD-75 | gaps 5B | La suite completa de Playwright no se corrió en Node 26 con Playwright 1.66.1 (solo una prueba de sonda): el puerto 8180 lo ocupaba un Keycloak ajeno (se bajó con OK de Patricio) y después Playwright 1.66.1 pidió bajar su Chromium nuevo (`npx playwright install chromium`, descarga que no se hizo sin OK): 34 tests no arrancaron por eso, no por Node 26 | No se paró un contenedor que la sesión no inició; el CI corre la suite en Node 24 con 1.66.1 | `npx playwright install chromium`, luego `bash tools/e2e-containers.sh` cambiando `e2e:node24` por `e2e`; si pasa, ajustar ADR-001 y ADR-032 | open |
 | TD-76 | gaps 6 | La política de seguridad por fila no cubre Outbox, Inbox, las tablas de Hangfire ni la base de Facturación (ADR-033) | El despachador del outbox y Hangfire leen sin tenant a propósito; Facturación es otro servicio con su base | Si el outbox pasa a guardar datos que un tenant pueda consultar, agregarlo a la política con la marca CrossTenant para el despachador | open |
 | TD-77 | gaps 9 | La nota de crédito (BR-52) no se ve en las pantallas de los dos fronts: solo por la API (`GET /bookings/{id}/credit-note`) | Mostrarla pide un campo nuevo en la reserva (como `invoiceNumber`), un mensaje de respuesta de Facturación a Reservas, una migración, FE nuevo en Angular y React y pruebas de punta a punta: un cambio aparte (ADR-037) | Cuando Patricio ordene la pantalla: `CreditNoteIssued` de Facturación a Reservas, `creditNoteNumber` en la reserva y `data-testid="credit-note"` junto a la factura en Mis reservas |
+| TD-79 | gaps 10 | El operador de plataforma (BR-63, ADR-038) no tiene pantalla en los fronts, ni acceso de soporte con aprobación y tiempo límite, ni MFA propio para el rol; el dashboard de Hangfire no deja la línea de auditoría de las otras rutas | Cuatro endpoints se operan con la API y `tools/dead-letters.ps1`; el acceso a datos de un tenant pide diseño de aprobación | Pantalla de plataforma, acceso de soporte con motivo, aprobación y vencimiento, MFA en Entra, filtro de Hangfire que audite | open |
+| TD-80 | gaps 10 | El BFF con cookies queda en el lab `dotnet-labs/step-10-bff` y no en Faro (ADR-039): los dos fronts siguen con código + PKCE y token en sessionStorage | Pasarlos a cookie toca Angular, React, el gateway, Keycloak, Helm y los e2e; el riesgo de XSS está acotado por la CSP estricta | Si el threat model sube la prioridad de XSS: el gateway YARP hace de BFF (ADR-039) | open |
 | TD-78 | gaps 9 | El reembolso de una cancelación sigue siendo un número: la nota de crédito lo documenta pero no se devuelve dinero por el proveedor simulado en reembolsos parciales, ni se emite nota por no-show (ADR-037) | El proveedor simulado devuelve un cobro entero por clave; modelar el parcial es dominio nuevo | Si BR-30 a BR-33 pasan a mover dinero: `IPaymentProvider.RefundAsync(key, amount)` y la nota emitida recién cuando el proveedor confirma |
 
 ## Cerrados / Closed
 
 TD-50 a TD-56 (paso 22, 2026-12-17) / TD-50 to TD-56 (step 22): ver filas arriba / see rows above.
+
+TD-17 (paso 10, cerrada el 2026-12-19 en v0.30 / closed): **EN:** the platform role exists (`PlatformAdmin`, BR-63, ADR-038); a TenantAdmin of any tenant no longer creates tenants or administers dead letters. **ES:** existe el rol de plataforma.
 
 TD-66 a TD-70 (paso 25, cerradas el 2026-12-18 / closed) :
 
