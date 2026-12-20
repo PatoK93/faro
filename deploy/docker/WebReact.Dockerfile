@@ -24,5 +24,7 @@ COPY deploy/docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY deploy/docker/csp.conf /etc/nginx/csp.conf
 COPY --from=build /web/dist /usr/share/nginx/html
+# Links the new GHCR package to this repository so the workflow token may create and push it (CD denied the first push of faro-web-react without it). / Vincula el paquete nuevo de GHCR a este repositorio para que el token del workflow pueda crearlo y subir (CD negó el primer push de faro-web-react sin esto).
+LABEL org.opencontainers.image.source="https://github.com/PatoK93/faro"
 EXPOSE 8080
 USER 101
