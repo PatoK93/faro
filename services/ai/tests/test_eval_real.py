@@ -45,6 +45,9 @@ async def test_a_real_model_passes_the_dataset_and_the_judge_agrees_with_the_hum
         rig.settings.timeout_seconds = 240
         rig.settings.embedding_dimensions = 768
         rig.settings.min_similarity = 0.35
+        # Gaps step 15 (UC-234): hybrid search is on by default; FARO_EVAL_HYBRID=0 and FARO_EVAL_RERANK=llm compare the variants. / Comparar variantes.
+        rig.settings.hybrid_search = os.environ.get("FARO_EVAL_HYBRID", "1") == "1"
+        rig.settings.rerank = os.environ.get("FARO_EVAL_RERANK", "none")
         rig.embedder = OllamaEmbedder(http, "nomic-embed-text")
 
         cases: dict[str, Any] = {}
@@ -82,12 +85,22 @@ async def test_a_real_model_passes_the_dataset_and_the_judge_agrees_with_the_hum
         "model": model,
         "judgeModel": judge_model,
         "embeddings": "nomic-embed-text",
+        "retrieval": {"hybrid": rig.settings.hybrid_search, "rerank": rig.settings.rerank},
         "recordedAt": datetime.now(UTC).isoformat(timespec="seconds"),
         "cases": cases,
         "judgeValidation": {k: {"faithful": v.faithful, "answersQuestion": v.answers_question} for k, v in verdicts.items()},
     }
     rate, failed = pass_rate(recorded)
-    recorded["summary"] = {"passRate": round(rate, 4), "failed": failed, "judgeAgreement": round(agreement(LABELS, verdicts), 4)}
+    relevant = [c["contextRelevant"] for c in cases.values() if c.get("contextRelevant") is not None]
+    recorded["summary"] = {
+        "passRate": round(rate, 4),
+        "failed": failed,
+        "judgeAgreement": round(agreement(LABELS, verdicts), 4),
+        "contextRelevance": f"{sum(relevant)}/{len(relevant)}",
+        "seconds": round(sum(c["seconds"] for c in cases.values()), 1),
+        "modelCalls": sum(c["modelCalls"] for c in cases.values()),
+    }
+    print(json.dumps(recorded["summary"], ensure_ascii=False))  # noqa: T201 - the opt-in run reports its numbers / la corrida opt-in informa sus números
     if os.environ.get("FARO_EVAL_RECORD") == "1":
         RECORDING.write_text(json.dumps(recorded, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     assert rate >= PASS_MIN_REAL, f"pass rate {rate:.0%} < {PASS_MIN_REAL:.0%}; failed: {failed}"

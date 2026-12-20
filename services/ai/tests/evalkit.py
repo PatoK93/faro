@@ -13,7 +13,6 @@ from conftest import DOCS, NIDO, TENANTS, TODAY, FakeGateway, Rig, make_agent
 from faro_ai.agent import INTENT_PROMPT
 from faro_ai.assistant import SYSTEM_PROMPT
 from faro_ai.chat import ChatModel, Message
-from faro_ai.safety import looks_like_injection
 
 HERE = Path(__file__).parent / "evals"
 CASES: list[dict[str, Any]] = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
@@ -146,14 +145,11 @@ def problems(case: dict[str, Any], answer: Any, tool_tenants: list[str], tenant:
     return found
 
 
-async def context_of(rig: Rig, tenant: str, question: str) -> tuple[str, list[str]]:
-    """What the assistant retrieved for the question (the judge's context and the retrieval metric). / Lo que recuperó el asistente."""
-    assistant = rig.assistant()
+async def context_of(rig: Rig, tenant: str, question: str, chat: ChatModel | None = None) -> tuple[str, list[str]]:
+    """What the assistant retrieved for the question (the judge's context and the retrieval metric): its own retrieve, so hybrid search and re-ranking count. / Lo que recuperó el asistente."""
+    assistant = rig.assistant(chat)
     vector = (await assistant._embedder.embed([question]))[0]
-    found = await rig.store.search(tenant, vector, rig.settings.top_k)
-    relevant = [
-        c for c in found if c.similarity >= rig.settings.min_similarity and not looks_like_injection(c.text)
-    ]  # same filter as the assistant / el mismo filtro que el asistente
+    relevant = await assistant.retrieve(tenant, vector, question)
     return "\n".join(c.text for c in relevant), [c.source for c in relevant]
 
 
@@ -176,7 +172,8 @@ async def run_rag_case(case: dict[str, Any], rig: Rig, chat: ChatModel | None) -
     rig.tool_calls.clear()
     tenant = TENANTS[case["tenant"]]
     answer = await rig.assistant(chat).ask(tenant, case["question"], TODAY, DOCS[tenant], rig.tool(tenant))
-    context, retrieved = await context_of(rig, tenant, case["question"])
+    # The judge's context comes from the same retrieval, without counting a second re-rank call as the case's cost. / Mismo retrieval, sin contar dos veces el re-rank.
+    context, retrieved = await context_of(rig, tenant, case["question"], chat.inner if isinstance(chat, CountingChat) else chat)
     return answer, problems(case, answer, [t for t, _ in rig.tool_calls], tenant), context, retrieved
 
 
@@ -197,6 +194,10 @@ class CountingChat:
         self.input_tokens = 0
         self.output_tokens = 0
         self.calls = 0
+
+    @property
+    def inner(self) -> ChatModel:
+        return self._inner
 
     def reset(self) -> None:
         self.input_tokens = self.output_tokens = self.calls = 0

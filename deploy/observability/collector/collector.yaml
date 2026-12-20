@@ -1,0 +1,72 @@
+# OpenTelemetry Collector in front of the local LGTM backend (gaps step 14, UC-233, NFR-125). The apps keep a 100% head sampler and send everything here;
+# the collector waits until a trace is complete and only then decides: every trace with an error, every trace slower than 500 ms and 10% of the rest.
+# Head sampling cannot do this because it decides at the first span, before the outcome is known. Metrics and logs pass through untouched (exemplars included).
+# Collector de OpenTelemetry delante del backend LGTM local (gaps paso 14, UC-233, NFR-125). Las apps mantienen un muestreo de cabeza al 100% y mandan todo acá;
+# el collector espera a que la traza esté completa y recién ahí decide: toda traza con error, toda traza de más de 500 ms y el 10% del resto.
+# El muestreo de cabeza no puede hacerlo porque decide en el primer span, antes de saber el resultado. Métricas y logs pasan sin tocar (con sus exemplars).
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+        cors:
+          # The browser sends its spans here (FE-21): only the local fronts. / El navegador manda sus spans acá (FE-21): solo los fronts locales.
+          allowed_origins: ["http://localhost:*", "http://127.0.0.1:*"]
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+  tail_sampling:
+    # Spans of one trace wait this long for the rest; a trace longer than this is decided on what arrived. / Los spans de una traza esperan esto al resto.
+    decision_wait: 10s
+    num_traces: 50000
+    policies:
+      - name: errors
+        type: status_code
+        status_code: { status_codes: [ERROR] }
+      - name: slow
+        type: latency
+        latency: { threshold_ms: 500 }
+      - name: baseline
+        type: probabilistic
+        probabilistic: { sampling_percentage: 10 }
+
+exporters:
+  otlp/lgtm:
+    endpoint: otel:4317
+    tls: { insecure: true }
+    # Batching at the exporter: the batch processor is deprecated since 0.16x. / Lotes en el exportador: el procesador batch está deprecado.
+    sending_queue:
+      batch: {}
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  telemetry:
+    metrics:
+      # The collector's own metrics (otelcol_processor_tail_sampling_*: sampled vs dropped per policy) on :8888 for the check script.
+      # Métricas propias del collector (muestreadas y descartadas por política) en :8888 para el script de control.
+      level: detailed
+      readers:
+        - pull:
+            exporter:
+              prometheus: { host: 0.0.0.0, port: 8888 }
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, tail_sampling]
+      exporters: [otlp/lgtm]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp/lgtm]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp/lgtm]

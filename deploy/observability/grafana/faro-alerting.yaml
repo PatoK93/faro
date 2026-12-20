@@ -9,7 +9,7 @@ groups:
     interval: 1m
     rules:
       - uid: faro-slo1-fast-burn
-        title: SLO-1 fast burn (5m and 1h above 14.4x)
+        title: 'SLO-1 fast burn (5m and 1h above 14.4x)'
         condition: C
         data:
           - refId: A
@@ -31,7 +31,7 @@ groups:
           summary: 'Bookings API is spending the 0.5% error budget 14x too fast (5xx)'
           runbook: docs/ops/runbooks.md#slo-1-fast-burn
       - uid: faro-slo1-slow-burn
-        title: SLO-1 slow burn (30m and 6h above 6x)
+        title: 'SLO-1 slow burn (30m and 6h above 6x)'
         condition: C
         data:
           - refId: A
@@ -53,7 +53,7 @@ groups:
           summary: 'Bookings API is spending the error budget 6x too fast (5xx)'
           runbook: docs/ops/runbooks.md#slo-1-slow-burn
       - uid: faro-slo2-latency
-        title: SLO-2 p95 create booking above 300 ms (5m and 1h)
+        title: 'SLO-2 p95 create booking above 300 ms (5m and 1h)'
         condition: C
         data:
           - refId: A
@@ -75,7 +75,7 @@ groups:
           summary: 'p95 of POST bookings is above 300 ms in both windows'
           runbook: docs/ops/runbooks.md#slo-2-latency
       - uid: faro-api-failing
-        title: API failing: over 50% of non-429 booking requests are 5xx (2m and 5m)
+        title: 'API failing: over 50% of non-429 booking requests are 5xx (2m and 5m)'
         condition: C
         data:
           - refId: A
@@ -97,7 +97,7 @@ groups:
           summary: 'More than half of booking requests fail with 5xx, regardless of traffic volume or 429 floods'
           runbook: docs/ops/runbooks.md#api-failing
       - uid: faro-job-failed
-        title: Background job failed for good (5m and 15m)
+        title: 'Background job failed for good (5m and 15m)'
         condition: C
         data:
           - refId: A

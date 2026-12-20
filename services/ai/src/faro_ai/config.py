@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     timeout_seconds: float = Field(60, gt=0, le=300)
     top_k: int = Field(4, ge=1, le=20)
     min_similarity: float = Field(0.35, ge=0, le=1)
+    # Hybrid search (gaps step 15, UC-234): vector + full text fused with RRF; off = the plain vector search. / Búsqueda híbrida; apagada = solo vectorial.
+    hybrid_search: bool = True
+    # A fragment the full-text search also found passes with this lower cosine floor (an exact term the embedding missed). / Piso de coseno para un fragmento que también encontró el texto completo.
+    keyword_min_similarity: float = Field(0.2, ge=0, le=1)
+    # Re-ranking of 2 x top_k candidates: none (fused order) or llm (one extra model call). / Re-ranking: none o llm (una llamada más al modelo).
+    rerank: str = Field("none", pattern="^(none|llm)$")
     max_question_chars: int = Field(500, ge=10, le=4000)
     max_output_tokens: int = Field(2000, ge=100)  # 600 cut a thinking model off (step 15) / 600 cortaban a un modelo que piensa
     max_tool_rounds: int = Field(3, ge=1, le=6)

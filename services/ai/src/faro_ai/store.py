@@ -1,5 +1,11 @@
 """Vector store of chunks, always filtered by tenant (UC-121, NFR-57). PostgreSQL + pgvector (cosine, HNSW) or in memory for tests.
-Almacén vectorial de fragmentos, siempre filtrado por tenant. PostgreSQL + pgvector (coseno, HNSW) o en memoria para tests."""
+Hybrid search (gaps step 15, UC-234): with the question's text, the store also runs a full-text search and fuses both rankings with
+Reciprocal Rank Fusion (score = sum of 1 / (60 + rank)): a chunk found by both lists goes first, and an exact term (a room name, a code)
+that the embedding misses still gets in. Without text it is the plain vector search of before.
+Almacén vectorial de fragmentos, siempre filtrado por tenant. PostgreSQL + pgvector (coseno, HNSW) o en memoria para tests.
+Búsqueda híbrida (gaps paso 15, UC-234): con el texto de la pregunta también corre una búsqueda de texto completo y fusiona los dos rankings
+con Reciprocal Rank Fusion: lo que aparece en las dos listas va primero, y un término exacto que el embedding no ve igual entra. Sin texto
+es la búsqueda vectorial de antes."""
 
 import math
 from collections.abc import Sequence
@@ -11,9 +17,12 @@ from pgvector import Vector
 from pgvector.psycopg import register_vector_async
 from psycopg_pool import AsyncConnectionPool
 
+from faro_ai.embeddings import words
 from faro_ai.models import Chunk, Retrieved
 
 Item = tuple[Chunk, list[float] | None]
+RRF_K = 60  # the constant of the original RRF paper (Cormack et al., 2009) / la constante del paper original
+CANDIDATES = 20  # per list before fusing / por lista antes de fusionar
 
 
 class PolicyStore(Protocol):
@@ -23,7 +32,7 @@ class PolicyStore(Protocol):
         """Replace the tenant's chunks with these; None embedding = already stored. Returns (added, removed). / Reemplaza los fragmentos del tenant; embedding None = ya guardado."""
         ...
 
-    async def search(self, tenant_id: str, query: list[float], k: int) -> list[Retrieved]: ...
+    async def search(self, tenant_id: str, query: list[float], k: int, text: str = "") -> list[Retrieved]: ...
 
     async def ping(self) -> None: ...
 
@@ -48,12 +57,30 @@ class InMemoryStore:
                 added += 1
         return added, len(removed)
 
-    async def search(self, tenant_id: str, query: list[float], k: int) -> list[Retrieved]:
-        scored = [Retrieved(c.source, c.ordinal, c.text, _cosine(query, v)) for c, v in self._rows.get(tenant_id, {}).values()]
-        return sorted(scored, key=lambda r: -r.similarity)[:k]
+    async def search(self, tenant_id: str, query: list[float], k: int, text: str = "") -> list[Retrieved]:
+        rows = list(self._rows.get(tenant_id, {}).values())
+        by_vector = sorted(rows, key=lambda row: -_cosine(query, row[1]))[:CANDIDATES]
+        terms = set(words(text))
+        # Same idea as Postgres' OR query: more distinct question terms in the chunk ranks higher; no term, no hit. / Más términos distintos de la pregunta, más arriba.
+        hits = [(len(terms & set(words(c.text))), c) for c, _ in rows] if terms else []
+        by_text = [c for n, c in sorted(hits, key=lambda h: -h[0]) if n > 0][:CANDIDATES]
+        fused = rrf([[c.hash for c, _ in by_vector], [c.hash for c in by_text]])
+        lookup = {c.hash: (c, v) for c, v in rows}
+        keyword = {c.hash for c in by_text}
+        found = [(lookup[h][0], lookup[h][1], h in keyword) for h in fused[:k]]
+        return [Retrieved(c.source, c.ordinal, c.text, _cosine(query, v), kw) for c, v, kw in found]
 
     async def ping(self) -> None:
         return None
+
+
+def rrf(rankings: Sequence[Sequence[str]]) -> list[str]:
+    """Reciprocal Rank Fusion: ids ordered by the sum of 1 / (RRF_K + rank) over the lists they appear in (rank from 1). / Ids ordenados por la suma de 1 / (RRF_K + puesto)."""
+    score: dict[str, float] = {}
+    for ranking in rankings:
+        for rank, item in enumerate(ranking, start=1):
+            score[item] = score.get(item, 0.0) + 1.0 / (RRF_K + rank)
+    return sorted(score, key=lambda i: -score[i])
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -82,6 +109,9 @@ class PgVectorStore:
             )
             await conn.execute("CREATE INDEX IF NOT EXISTS ix_policy_chunks_embedding ON policy_chunks USING hnsw (embedding vector_cosine_ops)")
             await conn.execute("CREATE INDEX IF NOT EXISTS ix_policy_chunks_tenant ON policy_chunks (tenant_id)")
+            # Full-text column for the hybrid search (UC-234), computed by Postgres with the Spanish dictionary (stemming, stop words). / Columna de texto completo.
+            await conn.execute("ALTER TABLE policy_chunks ADD COLUMN IF NOT EXISTS tsv tsvector GENERATED ALWAYS AS (to_tsvector('spanish', text)) STORED")
+            await conn.execute("CREATE INDEX IF NOT EXISTS ix_policy_chunks_tsv ON policy_chunks USING gin (tsv)")
         pool = AsyncConnectionPool(dsn, min_size=1, max_size=10, configure=register_vector_async, open=False)
         await pool.open(wait=True)
         return cls(pool)
@@ -115,11 +145,25 @@ class PgVectorStore:
                 added += cur.rowcount
         return added, removed
 
-    async def search(self, tenant_id: str, query: list[float], k: int) -> list[Retrieved]:
-        vector = Vector(query)
+    async def search(self, tenant_id: str, query: list[float], k: int, text: str = "") -> list[Retrieved]:
+        args = {"q": Vector(query), "t": UUID(tenant_id), "text": text, "n": CANDIDATES, "k": k, "rrf": RRF_K}
         async with self._pool.connection() as conn:
+            # Two candidate lists, both filtered by tenant, fused with RRF in one query. The question becomes an OR of its stemmed terms
+            # (plainto_tsquery joins them with AND, which a natural question almost never matches). An empty text gives an empty list.
+            # Dos listas de candidatos, ambas filtradas por tenant, fusionadas con RRF en una consulta. La pregunta pasa a un OR de sus términos.
             cur = await conn.execute(
-                "SELECT source, ordinal, text, 1 - (embedding <=> %s) AS similarity FROM policy_chunks WHERE tenant_id = %s ORDER BY embedding <=> %s LIMIT %s",
-                (vector, UUID(tenant_id), vector, k),
+                """WITH v AS (
+                     SELECT id, row_number() OVER (ORDER BY embedding <=> %(q)s) AS r FROM policy_chunks
+                     WHERE tenant_id = %(t)s ORDER BY embedding <=> %(q)s LIMIT %(n)s),
+                   tq AS (SELECT NULLIF(replace(plainto_tsquery('spanish', %(text)s)::text, '&', '|'), '')::tsquery AS q),
+                   f AS (
+                     SELECT c.id, row_number() OVER (ORDER BY ts_rank_cd(c.tsv, tq.q) DESC, c.id) AS r FROM policy_chunks c, tq
+                     WHERE c.tenant_id = %(t)s AND tq.q IS NOT NULL AND c.tsv @@ tq.q ORDER BY ts_rank_cd(c.tsv, tq.q) DESC, c.id LIMIT %(n)s)
+                   SELECT c.source, c.ordinal, c.text, 1 - (c.embedding <=> %(q)s) AS similarity, f.r IS NOT NULL AS keyword,
+                          COALESCE(1.0 / (%(rrf)s + v.r), 0) + COALESCE(1.0 / (%(rrf)s + f.r), 0) AS score
+                   FROM policy_chunks c LEFT JOIN v ON v.id = c.id LEFT JOIN f ON f.id = c.id
+                   WHERE c.tenant_id = %(t)s AND (v.id IS NOT NULL OR f.id IS NOT NULL)
+                   ORDER BY score DESC, similarity DESC LIMIT %(k)s""",
+                args,
             )
-            return [Retrieved(r[0], r[1], r[2], float(r[3])) for r in await cur.fetchall()]
+            return [Retrieved(r[0], r[1], r[2], float(r[3]), bool(r[4])) for r in await cur.fetchall()]

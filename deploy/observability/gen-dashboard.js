@@ -9,6 +9,8 @@ const P95 = (w) => `histogram_quantile(0.95, sum by (le) (rate(http_server_reque
 let id = 1;
 const panel = (type, title, x, y, w, h, targets, extra = {}) => ({ id: id++, type, title, datasource: P, gridPos: { x, y, w, h }, targets: targets.map((t, i) => ({ refId: String.fromCharCode(65 + i), datasource: P, ...t })), ...extra });
 const q = (expr, legendFormat) => ({ expr, legendFormat: legendFormat || '__auto' });
+// Exemplars on (gaps step 14, UC-233): the dots on the latency series carry a trace id; clicking one opens the trace in Tempo. / Exemplars: los puntos llevan trace id y abren la traza en Tempo.
+const qx = (expr, legendFormat) => ({ ...q(expr, legendFormat), exemplar: true });
 const row = (title, y) => ({ id: id++, type: 'row', title, gridPos: { x: 0, y, w: 24, h: 1 }, collapsed: false, panels: [] });
 const panels = [
   panel('timeseries', 'Requests refused by the rate limiter (429) per second', 0, 57, 12, 6, [q('sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name="faro-api",http_response_status_code="429"}[1m]))', '{{http_route}}')], { fieldConfig: { defaults: { unit: 'reqps' }, overrides: [] } }), // TD-50
@@ -20,7 +22,7 @@ const panels = [
   row('RED · faro-api', 6),
   panel('timeseries', 'Requests per second by route', 0, 7, 8, 8, [q('sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name="faro-api",http_route!~"/health.*"}[1m]))', '{{http_route}}')], { fieldConfig: { defaults: { unit: 'reqps' }, overrides: [] } }),
   panel('timeseries', 'Errors (5xx) per second', 8, 7, 8, 8, [q('sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name="faro-api",http_response_status_code=~"5.."}[1m]))', '{{http_route}}')], { fieldConfig: { defaults: { unit: 'reqps' }, overrides: [] } }),
-  panel('timeseries', 'Duration p50 / p95 / p99', 16, 7, 8, 8, ['0.5', '0.95', '0.99'].map((p) => q(`histogram_quantile(${p}, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="faro-api",http_route!~"/health.*"}[1m])))`, 'p' + Number(p) * 100)), { fieldConfig: { defaults: { unit: 's' }, overrides: [] } }),
+  panel('timeseries', 'Duration p50 / p95 / p99', 16, 7, 8, 8, ['0.5', '0.95', '0.99'].map((p) => qx(`histogram_quantile(${p}, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="faro-api",http_route!~"/health.*"}[1m])))`, 'p' + Number(p) * 100)), { fieldConfig: { defaults: { unit: 's' }, overrides: [] } }),
   row('Saga · bookings, payments, messages', 15),
   panel('timeseries', 'Bookings created / min', 0, 16, 6, 7, [q('sum(rate(faro_bookings_created_total[1m])) * 60')]),
   panel('timeseries', 'Payment results / min', 6, 16, 6, 7, [q('sum by (result) (rate(faro_payments_results_total[1m])) * 60', '{{result}}')]),

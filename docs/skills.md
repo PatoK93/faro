@@ -28,6 +28,12 @@ Status: current
 - `faro-analytics-checks`: the whole analytics chain: Faro event tests, then `faro-analytics` lint, unit tests, dbt build with its quality tests, and `run.ps1` (with or without Faro) / la cadena de analytics completa: pruebas del evento en Faro y los controles de `faro-analytics`.
 - `faro-architecture-checks`: step 25 checks: gateway and Polly tests, Hangfire jobs, MCP agent, Aspire AppHost build, front end-to-end through the gateway and the `stage4-architecture` lab / controles del paso 25: gateway, Hangfire, agente MCP, AppHost de Aspire, e2e por el gateway y el lab.
 
+## Gaps 13 to 15 tools / Herramientas de gaps 13 a 15
+
+- `tools/quality/sonar.ps1`: SonarQube Community in a throwaway container, analysis with domain coverage, gate and measures, container removed (`-Keep` to browse) / SonarQube local descartable con gate y medidas.
+- `deploy/observability/check-sampling.js [-exemplars]`: proves the collector's tail sampling (and the exemplars) against the running Compose stack / prueba el muestreo por cola y los exemplars.
+- `dotnet-labs/step-13-delivery/run.sh`: Argo Rollouts canary, forced failure and blue-green in a throwaway kind cluster / canary, falla forzada y blue-green en un kind descartable.
+
 ## Agents / Agentes
 
 - `faro-spec-reviewer` (read-only): spec, code, tests and docs consistency / consistencia entre spec, código, tests y docs.

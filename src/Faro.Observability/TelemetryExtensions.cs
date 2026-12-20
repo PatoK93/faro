@@ -67,6 +67,9 @@ public static class TelemetryExtensions
             .WithMetrics(m =>
             {
                 m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddRuntimeInstrumentation().AddMeter(FaroTelemetry.SourceName);
+                // Exemplars (gaps step 14, UC-233): a measurement taken inside a sampled span keeps its trace id, so a latency spike in Grafana links to the trace in Tempo.
+                // Exemplars (gaps paso 14, UC-233): una medición tomada dentro de un span muestreado guarda su trace id; un pico de latencia en Grafana lleva a la traza en Tempo.
+                m.SetExemplarFilter(ExemplarFilterType.TraceBased);
                 if (otlp)
                 {
                     m.AddOtlpExporter(e => Configure(e, options));
