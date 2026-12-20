@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Faro Billing service image (UC-80). Build from the repo root: docker build -f deploy/docker/Billing.Dockerfile -t faro-billing:dev .
 # Imagen del servicio de Facturación (UC-80). Construir desde la raíz del repo. Misma estrategia que la API.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 # Optional extra root CA for build machines behind an HTTPS-inspecting antivirus or proxy (deploy/docker/extra-ca/README.md). Build stage only.
 # CA raíz extra opcional para máquinas con antivirus o proxy que inspecciona HTTPS. Solo la etapa de build.
