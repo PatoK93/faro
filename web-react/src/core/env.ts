@@ -6,6 +6,8 @@
 export const environment = {
   version: 'dev',
   apiBaseUrl: 'http://localhost:5080',
+  /** Browser telemetry is off by default (FE-21, FE-30). / La telemetría del navegador viene apagada (FE-21, FE-30). */
+  telemetry: { otlpEndpoint: '' },
   oidc: {
     issuer: 'http://localhost:8180/realms/faro',
     clientId: 'faro-web',
@@ -20,6 +22,7 @@ export type Environment = typeof environment;
 interface RuntimeConfig {
   version?: string;
   apiBaseUrl?: string;
+  telemetry?: { otlpEndpoint?: string };
   oidc?: Partial<Environment['oidc']>;
 }
 
@@ -36,6 +39,7 @@ export async function loadRuntimeConfig(
     const cfg = (await res.json()) as RuntimeConfig;
     if (typeof cfg.version === 'string') target.version = cfg.version;
     if (typeof cfg.apiBaseUrl === 'string') target.apiBaseUrl = cfg.apiBaseUrl.replace(/\/$/, '');
+    if (typeof cfg.telemetry?.otlpEndpoint === 'string') target.telemetry.otlpEndpoint = cfg.telemetry.otlpEndpoint;
     for (const k of keys) {
       const v = cfg.oidc?.[k];
       if (typeof v === typeof target.oidc[k]) (target.oidc as Record<string, unknown>)[k] = v;

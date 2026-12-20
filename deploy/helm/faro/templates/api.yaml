@@ -15,6 +15,7 @@ data:
   Auth__Audience: faro-api
   Auth__RequireHttpsMetadata: "false"
   Cors__AllowedOrigins__0: {{ .Values.public.webOrigin | quote }}
+  Cors__AllowedOrigins__1: {{ .Values.public.webReactOrigin | quote }}
   BillingService__BaseUrl: "http://billing:5090/"
   Messaging__ServiceBusConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
   Messaging__AdminEndpoints: "true"

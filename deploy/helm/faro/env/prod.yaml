@@ -2,8 +2,9 @@
 # Entorno "prod" en el clúster de entrega: dos réplicas de la API y presupuesto de disrupción, como uno real. Sin secretos.
 secrets: { existingSecret: faro-env-secrets }
 ingress: { enabled: false }
-public: { webOrigin: "http://localhost:4220", apiOrigin: "http://localhost:5120", issuer: "http://localhost:8200/realms/faro" }
+public: { webOrigin: "http://localhost:4220", webReactOrigin: "http://localhost:4221", apiOrigin: "http://localhost:5120", issuer: "http://localhost:8200/realms/faro" }
 web: { nodePort: 30220, replicas: 2 }
+webReact: { nodePort: 30223, replicas: 2 }
 gateway: { nodePort: 30221, replicas: 2 }
 api: { nodePort: 0, replicas: 2, hpa: { enabled: false, minReplicas: 2, maxReplicas: 2, targetCPUUtilizationPercentage: 70 }, pdb: { minAvailable: 1 } }
 keycloak: { nodePort: 30222 }

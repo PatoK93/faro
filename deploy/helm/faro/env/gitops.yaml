@@ -7,6 +7,8 @@ deps: { enabled: true, acceptEula: "Y" }
 gateway: { enabled: false }
 ingress: { enabled: false }
 web: { nodePort: 0, replicas: 1 }
+# The pinned images predate the React image: off until Argo CD pins a release that has it. / Las imágenes fijadas son anteriores a la de React: apagado hasta fijar un release que la tenga.
+webReact: { enabled: false }
 api: { nodePort: 0, replicas: 1, hpa: { enabled: false, minReplicas: 1, maxReplicas: 1, targetCPUUtilizationPercentage: 70 }, pdb: { minAvailable: 0 } }
 keycloak: { nodePort: 0 }
 migrateOnStartup: true

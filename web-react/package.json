@@ -15,6 +15,15 @@
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\""
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+    "@opentelemetry/instrumentation": "^0.302.0",
+    "@opentelemetry/instrumentation-document-load": "^0.71.1",
+    "@opentelemetry/instrumentation-fetch": "^0.302.0",
+    "@opentelemetry/instrumentation-xml-http-request": "^0.302.0",
+    "@opentelemetry/resources": "^2.12.2",
+    "@opentelemetry/sdk-trace-web": "^2.12.2",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
     "oidc-client-ts": "^3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -32,5 +41,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@opentelemetry/api": "$@opentelemetry/api"
   }
 }

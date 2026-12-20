@@ -7,5 +7,6 @@ nodes:
   - role: control-plane
     extraPortMappings:
       - { containerPort: 30200, hostPort: 4200, protocol: TCP }
+      - { containerPort: 30300, hostPort: 4300, protocol: TCP }
       - { containerPort: 30080, hostPort: 5080, protocol: TCP }
       - { containerPort: 30180, hostPort: 8180, protocol: TCP }

@@ -9,6 +9,7 @@ param([Parameter(Mandatory)][ValidateSet('dev', 'prod')][string]$Env, [Parameter
 . "$PSScriptRoot/common.ps1"
 $api = "http://localhost:$($Ports[$Env].api)"
 $web = "http://localhost:$($Ports[$Env].web)"
+$webReact = "http://localhost:$($Ports[$Env].webReact)"
 $ns = Get-Namespace $Env
 $failures = New-Object System.Collections.Generic.List[string]
 
@@ -34,6 +35,8 @@ Check 'billing ready replicas' { $r = kubectl -n $ns get deploy billing -o jsonp
 if (@(kubectl -n $ns get deploy -o name) -contains 'deployment.apps/ai') { Check 'ai ready replicas' { $r = kubectl -n $ns get deploy ai -o jsonpath='{.status.readyReplicas}/{.spec.replicas}'; $a, $b = $r -split '/'; ($a -ne '') -and ($a -eq $b) } }
 Check 'web serves the site' { (Get-Status "$web/") -eq 200 }
 Check "web config version = $ExpectedVersion" { try { (Invoke-RestMethod "$web/config.json" -TimeoutSec 10).version -eq $ExpectedVersion } catch { $false } }
+Check 'web react serves the site (TD-57)' { (Get-Status "$webReact/") -eq 200 }
+Check "web react config version = $ExpectedVersion" { try { (Invoke-RestMethod "$webReact/config.json" -TimeoutSec 10).version -eq $ExpectedVersion } catch { $false } }
 
 if ($failures.Count -gt 0) { "SMOKE FAILED in $Env : $($failures -join '; ')"; exit 1 }
 "SMOKE OK in $Env at $ExpectedVersion"

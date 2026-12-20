@@ -125,6 +125,28 @@ public sealed class GatewayTests
         }
     }
 
+    [Fact]
+    public async Task Requests_the_client_gives_up_on_do_not_open_the_circuit()
+    {
+        // A browser cancels a request when the page changes: that says nothing about the API. Six cancelled calls (the minimum is 3) must leave the circuit closed. / El navegador cancela un pedido al cambiar de página: no dice nada de la API. Seis cancelados (el mínimo es 3) dejan el circuito cerrado.
+        var calls = 0;
+        using var factory = new GatewayFactory(async req =>
+        {
+            calls++;
+            await Task.Delay(Timeout.Infinite, req.Options.TryGetValue(new HttpRequestOptionsKey<CancellationToken>("ct"), out var t) ? t : Ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        using var http = factory.CreateClient();
+
+        for (var i = 0; i < 6; i++)
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+            await Should.ThrowAsync<OperationCanceledException>(() => http.GetAsync(new Uri("/api/v1/tenants", UriKind.Relative), cts.Token));
+        }
+
+        calls.ShouldBe(6); // every call reached the API: the circuit never opened / todas llegaron a la API: el circuito no se abrió
+    }
+
     /// <summary>The gateway in memory, with the API replaced by a function and a frozen clock. / El gateway en memoria, con la API reemplazada por una función y reloj congelado.</summary>
     private sealed class GatewayFactory(Func<HttpRequestMessage, Task<HttpResponseMessage>> api) : WebApplicationFactory<Program>
     {
@@ -156,6 +178,10 @@ public sealed class GatewayTests
 
     private sealed class FuncHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> api) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => api(request);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.Options.Set(new HttpRequestOptionsKey<CancellationToken>("ct"), cancellationToken); // lets a fake API see when the proxy cancels / deja que una API falsa vea cuándo el proxy cancela
+        return api(request);
+    }
     }
 }

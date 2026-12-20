@@ -33,6 +33,13 @@ internal sealed class UpstreamBreakerMiddleware(RequestDelegate next, Resilience
             await pipeline.ExecuteAsync(async _ =>
             {
                 await next(context).ConfigureAwait(false);
+                // A browser that leaves (a page change, a cancelled request) is not the API failing: count it and the circuit opens on a healthy API, and every later call gets a 503 with no CORS headers (found in step 23, TD-86).
+                // Un navegador que se va (cambio de página, pedido cancelado) no es la API fallando: si se cuenta, el circuito se abre con la API sana y los pedidos siguientes reciben un 503 sin cabeceras CORS (hallado en el paso 23, TD-86).
+                if (context.RequestAborted.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 if (context.Features.Get<IForwarderErrorFeature>() is not null || context.Response.StatusCode is 502 or 503 or 504)
                 {
                     throw new UpstreamFailedException();
