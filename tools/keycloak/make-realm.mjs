@@ -8,6 +8,7 @@ const TENANT_B = '33333333-3333-4333-8333-333333333333'; // Brújula Hub (anothe
 const MEMBER_B = '44444444-4444-4444-8444-444444444444';
 const DEMO_PASSWORD = 'Faro-demo-2026!'; // synthetic, dev realm only / sintética, solo realm de desarrollo
 
+const FRONT_ORIGINS = ['http://localhost:4200', 'http://127.0.0.1:4200', 'http://localhost:4210', 'http://localhost:4220', 'http://localhost:4300'];
 const user = (username, role, tenant, member) => ({
   username,
   email: `${username}@example.test`,
@@ -83,9 +84,10 @@ const realm = {
       implicitFlowEnabled: false,
       directAccessGrantsEnabled: false,
       serviceAccountsEnabled: false,
-      redirectUris: ['http://localhost:4200/*', 'http://127.0.0.1:4200/*'],
-      webOrigins: ['http://localhost:4200', 'http://127.0.0.1:4200'],
-      attributes: { 'pkce.code.challenge.method': 'S256', 'post.logout.redirect.uris': 'http://localhost:4200/*##http://127.0.0.1:4200/*' },
+      // 4200 Angular dev, 4210/4220 Angular e2e, 4300 React e2e (keep in step with the front configs). / 4200 Angular dev, 4210/4220 e2e de Angular, 4300 e2e de React (mantener junto a las configs de los fronts).
+      redirectUris: FRONT_ORIGINS.map((o) => o + '/*'),
+      webOrigins: FRONT_ORIGINS,
+      attributes: { 'pkce.code.challenge.method': 'S256', 'post.logout.redirect.uris': FRONT_ORIGINS.map((o) => o + '/*').join('##') },
       defaultClientScopes: ['basic', 'profile', 'faro-api'],
     },
     {
