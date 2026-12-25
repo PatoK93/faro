@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Faro Web image (UC-80, FE-15). Build from the repo root: docker build -f deploy/docker/Web.Dockerfile -t faro-web:dev .
 # Imagen del front (UC-80, FE-15). Construir desde la raíz del repo. Angular se compila en una etapa y nginx sin privilegios sirve solo los archivos estáticos.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /web
 COPY src/Faro.Web/package.json src/Faro.Web/package-lock.json ./
 # Optional extra root CA (deploy/docker/extra-ca/README.md); build stage only. / CA raíz extra opcional; solo la etapa de build.
